@@ -1,0 +1,185 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedEmail() && (
+        request.auth.token.email == 'jacktayden@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUrlOrEmpty(val) {
+      return val is string && val.size() <= 500 && (
+        val.size() == 0 ||
+        val.matches('^https?://.*') ||
+        val.matches('^/src/assets/.*')
+      );
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll([
+          'slug', 'titleVi', 'titleEn', 'categoryVi', 'categoryEn',
+          'clientName', 'year', 'coverImage', 'sandboxKey', 'techStack',
+          'challengeVi', 'challengeEn', 'processVi', 'processEn',
+          'resultVi', 'resultEn', 'lighthouseScore', 'loadTimeSec',
+          'fpsTarget', 'deliveryDays', 'orderIndex', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'slug', 'titleVi', 'titleEn', 'categoryVi', 'categoryEn',
+          'clientName', 'year', 'coverImage', 'sandboxKey', 'liveUrl', 'techStack',
+          'challengeVi', 'challengeEn', 'processVi', 'processEn',
+          'resultVi', 'resultEn', 'lighthouseScore', 'loadTimeSec',
+          'fpsTarget', 'deliveryDays', 'orderIndex', 'createdAt', 'updatedAt'
+        ])
+        && data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 80 && data.slug.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.titleVi is string && data.titleVi.size() >= 2 && data.titleVi.size() <= 140
+        && data.titleEn is string && data.titleEn.size() >= 2 && data.titleEn.size() <= 140
+        && data.categoryVi is string && data.categoryVi.size() >= 2 && data.categoryVi.size() <= 80
+        && data.categoryEn is string && data.categoryEn.size() >= 2 && data.categoryEn.size() <= 80
+        && data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 100
+        && data.year is string && data.year.size() >= 4 && data.year.size() <= 10
+        && isValidUrlOrEmpty(data.coverImage) && data.coverImage.size() >= 1
+        && data.sandboxKey is string && data.sandboxKey.size() >= 1 && data.sandboxKey.size() <= 60
+        && (!('liveUrl' in data) || isValidUrlOrEmpty(data.liveUrl))
+        && data.techStack is list && data.techStack.size() >= 1 && data.techStack.size() <= 8 && data.techStack[0] is string
+        && data.challengeVi is string && data.challengeVi.size() >= 5 && data.challengeVi.size() <= 1500
+        && data.challengeEn is string && data.challengeEn.size() >= 5 && data.challengeEn.size() <= 1500
+        && data.processVi is string && data.processVi.size() >= 5 && data.processVi.size() <= 1500
+        && data.processEn is string && data.processEn.size() >= 5 && data.processEn.size() <= 1500
+        && data.resultVi is string && data.resultVi.size() >= 5 && data.resultVi.size() <= 1500
+        && data.resultEn is string && data.resultEn.size() >= 5 && data.resultEn.size() <= 1500
+        && data.lighthouseScore is number && data.lighthouseScore >= 0 && data.lighthouseScore <= 100
+        && data.loadTimeSec is string && data.loadTimeSec.size() >= 1 && data.loadTimeSec.size() <= 20
+        && data.fpsTarget is number && data.fpsTarget >= 1 && data.fpsTarget <= 240
+        && data.deliveryDays is number && data.deliveryDays >= 1 && data.deliveryDays <= 365
+        && data.orderIndex is number && data.orderIndex >= 0 && data.orderIndex <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidComparison(data) {
+      return data.keys().hasAll([
+          'slug', 'titleVi', 'titleEn', 'summaryVi', 'summaryEn',
+          'desktopImage', 'sandboxKey', 'fidelityPercent', 'turnaroundDays',
+          'pins', 'orderIndex', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'slug', 'titleVi', 'titleEn', 'summaryVi', 'summaryEn',
+          'desktopImage', 'tabletImage', 'mobileImage', 'sandboxKey',
+          'liveUrl', 'fidelityPercent', 'turnaroundDays', 'pins',
+          'orderIndex', 'createdAt', 'updatedAt'
+        ])
+        && data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 80 && data.slug.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.titleVi is string && data.titleVi.size() >= 2 && data.titleVi.size() <= 140
+        && data.titleEn is string && data.titleEn.size() >= 2 && data.titleEn.size() <= 140
+        && data.summaryVi is string && data.summaryVi.size() >= 5 && data.summaryVi.size() <= 600
+        && data.summaryEn is string && data.summaryEn.size() >= 5 && data.summaryEn.size() <= 600
+        && isValidUrlOrEmpty(data.desktopImage) && data.desktopImage.size() >= 1
+        && (!('tabletImage' in data) || isValidUrlOrEmpty(data.tabletImage))
+        && (!('mobileImage' in data) || isValidUrlOrEmpty(data.mobileImage))
+        && data.sandboxKey is string && data.sandboxKey.size() >= 1 && data.sandboxKey.size() <= 60
+        && (!('liveUrl' in data) || isValidUrlOrEmpty(data.liveUrl))
+        && data.fidelityPercent is string && data.fidelityPercent.size() >= 1 && data.fidelityPercent.size() <= 20
+        && data.turnaroundDays is number && data.turnaroundDays >= 1 && data.turnaroundDays <= 365
+        && data.pins is list && data.pins.size() <= 10
+        && data.orderIndex is number && data.orderIndex >= 0 && data.orderIndex <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInquiry(data) {
+      return data.keys().hasAll([
+          'clientName', 'contactChannel', 'contactValue',
+          'budgetTier', 'notes', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'clientName', 'contactChannel', 'contactValue',
+          'referenceUrl', 'mockupPreview', 'budgetTier',
+          'preferredCallSlot', 'notes', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.clientName is string && data.clientName.size() >= 2 && data.clientName.size() <= 120
+        && data.contactChannel in ['email', 'zalo', 'telegram']
+        && data.contactValue is string && data.contactValue.size() >= 3 && data.contactValue.size() <= 160
+        && (!('referenceUrl' in data) || isValidUrlOrEmpty(data.referenceUrl))
+        && (!('mockupPreview' in data) || (
+          data.mockupPreview is string && data.mockupPreview.size() <= 220000 && (
+            data.mockupPreview.size() == 0 ||
+            data.mockupPreview.matches('^data:image/(png|jpeg|webp);base64,.*')
+          )
+        ))
+        && data.budgetTier is string && data.budgetTier.size() >= 2 && data.budgetTier.size() <= 80
+        && (!('preferredCallSlot' in data) || (data.preferredCallSlot is string && data.preferredCallSlot.size() <= 100))
+        && data.notes is string && data.notes.size() >= 3 && data.notes.size() <= 2000
+        && data.status in ['new', 'contacted', 'booked', 'archived']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Connection probe document
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Portfolio projects: public read, admin write
+    match /projects/{projectId} {
+      allow list: if true;
+      allow get: if isValidId(projectId);
+      allow create: if isAdmin() && isValidId(projectId) && isValidProject(incoming())
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(projectId) && isValidProject(incoming())
+        && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(projectId);
+    }
+
+    // Comparison pairs: public read, admin write
+    match /comparisons/{comparisonId} {
+      allow list: if true;
+      allow get: if isValidId(comparisonId);
+      allow create: if isAdmin() && isValidId(comparisonId) && isValidComparison(incoming())
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(comparisonId) && isValidComparison(incoming())
+        && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(comparisonId);
+    }
+
+    // Client inquiries (contains PII): public create with strict schema, admin-only read/update/delete
+    match /inquiries/{inquiryId} {
+      allow create: if isValidId(inquiryId) && isValidInquiry(incoming())
+        && incoming().status == 'new'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow list: if isAdmin();
+      allow get: if isAdmin() && isValidId(inquiryId);
+      allow update: if isAdmin() && isValidId(inquiryId) && isValidInquiry(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(inquiryId);
+    }
+  }
+}

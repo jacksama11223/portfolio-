@@ -1,0 +1,150 @@
+{
+  "entities": {
+    "Project": {
+      "title": "Portfolio Project",
+      "description": "A featured UI-to-Code / WebGL portfolio project with bilingual narrative, performance metrics, and live preview target.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "titleVi": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "titleEn": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "categoryVi": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "categoryEn": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "clientName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "year": { "type": "string", "minLength": 4, "maxLength": 10 },
+        "coverImage": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "sandboxKey": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "liveUrl": { "type": "string", "maxLength": 500 },
+        "techStack": { "type": "array", "description": "Up to 8 technology tags." },
+        "challengeVi": { "type": "string", "minLength": 5, "maxLength": 1500 },
+        "challengeEn": { "type": "string", "minLength": 5, "maxLength": 1500 },
+        "processVi": { "type": "string", "minLength": 5, "maxLength": 1500 },
+        "processEn": { "type": "string", "minLength": 5, "maxLength": 1500 },
+        "resultVi": { "type": "string", "minLength": 5, "maxLength": 1500 },
+        "resultEn": { "type": "string", "minLength": 5, "maxLength": 1500 },
+        "lighthouseScore": { "type": "number" },
+        "loadTimeSec": { "type": "string", "maxLength": 20 },
+        "fpsTarget": { "type": "number" },
+        "deliveryDays": { "type": "number" },
+        "orderIndex": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "slug",
+        "titleVi",
+        "titleEn",
+        "categoryVi",
+        "categoryEn",
+        "clientName",
+        "year",
+        "coverImage",
+        "sandboxKey",
+        "techStack",
+        "challengeVi",
+        "challengeEn",
+        "processVi",
+        "processEn",
+        "resultVi",
+        "resultEn",
+        "lighthouseScore",
+        "loadTimeSec",
+        "fpsTarget",
+        "deliveryDays",
+        "orderIndex",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ComparisonPair": {
+      "title": "Figma vs Live Web Comparison",
+      "description": "A side-by-side / split-slider comparison pairing a Figma or reference web mockup with the implemented live product.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "titleVi": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "titleEn": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "summaryVi": { "type": "string", "minLength": 5, "maxLength": 600 },
+        "summaryEn": { "type": "string", "minLength": 5, "maxLength": 600 },
+        "desktopImage": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "tabletImage": { "type": "string", "maxLength": 500 },
+        "mobileImage": { "type": "string", "maxLength": 500 },
+        "sandboxKey": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "liveUrl": { "type": "string", "maxLength": 500 },
+        "fidelityPercent": { "type": "string", "maxLength": 20 },
+        "turnaroundDays": { "type": "number" },
+        "pins": { "type": "array", "description": "Up to 10 interactive annotation pins." },
+        "orderIndex": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "slug",
+        "titleVi",
+        "titleEn",
+        "summaryVi",
+        "summaryEn",
+        "desktopImage",
+        "sandboxKey",
+        "fidelityPercent",
+        "turnaroundDays",
+        "pins",
+        "orderIndex",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ClientInquiry": {
+      "title": "Client Quote & Call Inquiry",
+      "description": "Lead submission containing client contact handle, Figma/reference URL, optional compressed mockup preview, budget tier, and preferred call slot.",
+      "type": "object",
+      "properties": {
+        "clientName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "contactChannel": { "type": "string", "enum": ["email", "zalo", "telegram"] },
+        "contactValue": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "referenceUrl": { "type": "string", "maxLength": 500 },
+        "mockupPreview": { "type": "string", "maxLength": 220000 },
+        "budgetTier": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "preferredCallSlot": { "type": "string", "maxLength": 100 },
+        "notes": { "type": "string", "minLength": 3, "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["new", "contacted", "booked", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "clientName",
+        "contactChannel",
+        "contactValue",
+        "budgetTier",
+        "notes",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Publicly readable portfolio projects managed by the authenticated JackDEV admin."
+    },
+    "/comparisons/{comparisonId}": {
+      "schema": { "$ref": "#/entities/ComparisonPair" },
+      "description": "Publicly readable Figma-vs-Live comparison pairs managed by the authenticated JackDEV admin."
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/ClientInquiry" },
+      "description": "Client quote and booking requests; public create with strict validation, admin-only read/update/delete."
+    }
+  }
+}
