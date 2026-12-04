@@ -148,7 +148,17 @@ async function run() {
         assert.ok(fs.statSync(assetPath).size > 1000, `Empty cover image: ${project.coverImage}`);
       }
 
-      assert.ok(seedMod.SEED_COMPARISONS.length >= 3, 'Must provide multiple Figma comparison pairs');
+      const ducEnglish = seedMod.SEED_PROJECTS.find((p) => p.id === 'duc-english');
+      assert.ok(ducEnglish, 'SEED_PROJECTS must include duc-english');
+      assert.equal(ducEnglish.liveUrl, 'https://ducenglish.vercel.app');
+      assert.equal(ducEnglish.coverImage, '/src/assets/images/ducenglish_preview.jpg');
+
+      const ducCmp = seedMod.SEED_COMPARISONS.find((c) => c.id === 'cmp-duc-english');
+      assert.ok(ducCmp, 'SEED_COMPARISONS must include cmp-duc-english');
+      assert.equal(ducCmp.liveUrl, 'https://ducenglish.vercel.app');
+      assert.equal(ducCmp.desktopImage, '/src/assets/images/ducenglish_preview.jpg');
+
+      assert.ok(seedMod.SEED_COMPARISONS.length >= 4, 'Must provide multiple Figma comparison pairs');
       for (const cmp of seedMod.SEED_COMPARISONS) {
         assert.match(cmp.slug, slugPattern, `Invalid comparison slug: ${cmp.slug}`);
         assert.ok(Array.isArray(cmp.pins) && cmp.pins.length > 0 && cmp.pins.length <= 10);
@@ -230,9 +240,10 @@ async function run() {
       );
       assert.ok(
         !projectsSrc.includes('bg-white/75') &&
+          !projectsSrc.includes('rounded-2xl border border-[#0A2540]/12 bg-white') &&
           !trustSrc.includes('bg-white/75') &&
           !appSrc.includes('bg-white/85'),
-        'Extra white/grey section backdrops must be removed for seamless ocean shader canvas flow'
+        'Extra white/grey section & card backdrops must be removed for seamless ocean shader canvas flow'
       );
       assert.ok(
         !globeScene.includes('EffectComposer') &&
@@ -243,35 +254,90 @@ async function run() {
       );
     });
 
-    await step('6. Full Unseen.co scroll choreography, CurtainsJS wave & 3D Vietnam Destination World', async () => {
+    await step('6. Visible OGL Previews, Hidden Bottom Dock, TopNav VI/EN & Vivid Ocean World', async () => {
       const backdropSrc = readText('src/components/webgl/UnseenOceanBackdrop.tsx');
       const globeScene = readText('src/components/webgl/VietnamGlobeScene.tsx');
       const reactGlobe = readText('src/components/webgl/ReactGlobeOverlay.tsx');
       const heroCanvas = readText('src/components/webgl/HeroWebGLCanvas.tsx');
       const vietnamModal = readText('src/components/webgl/VietnamDestination3DModal.tsx');
-      const curtainsGallery = readText('src/components/webgl/CurtainsWaveGallery.tsx');
       const marqueeSrc = readText('src/components/motion/UnseenVelocityMarquee.tsx');
       const studioCursor = readText('src/components/webgl/StudioCursor.tsx');
       const liquidShader = readText('src/components/webgl/LiquidShaderImage.tsx');
       const projectsSrc = readText('src/components/sections/ProjectsSection.tsx');
       const trustSrc = readText('src/components/sections/TrustAndPackages.tsx');
+      const topNavSrc = readText('src/components/layout/TopNav.tsx');
       const appSrc = readText('src/App.tsx');
 
-      // Full-viewport synchronized GLSL ocean wave + tsparticles backdrop
+      // High-contrast full-viewport synchronized GLSL ocean wave + tsparticles backdrop
       assert.ok(
         backdropSrc.includes('simplexNoise3d') &&
           backdropSrc.includes('uScroll') &&
           backdropSrc.includes('uVelocity') &&
-          backdropSrc.includes('uMouse'),
-        'UnseenOceanBackdrop must drive GLSL wave uniforms from scroll & pointer'
+          backdropSrc.includes('uMouse') &&
+          backdropSrc.includes('swell') &&
+          backdropSrc.includes('caustic * (0.42'),
+        'UnseenOceanBackdrop must render vivid scroll-reactive ocean wave bands & caustics'
       );
       assert.ok(
-        backdropSrc.includes('ParticlesProvider') && backdropSrc.includes('loadSlim'),
-        'UnseenOceanBackdrop must mount @tsparticles/react + @tsparticles/slim'
+        backdropSrc.includes('ParticlesProvider') &&
+          backdropSrc.includes('loadSlim') &&
+          backdropSrc.includes('number: { value: 52'),
+        'UnseenOceanBackdrop must mount bright high-visibility @tsparticles motes'
       );
       assert.ok(
         appSrc.includes('UnseenOceanBackdrop'),
         'App must render UnseenOceanBackdrop persistently across the page'
+      );
+
+      // Hidden bottom floating white bars & compact VI/EN inside TopNav
+      assert.ok(
+        !appSrc.includes('StudioDock'),
+        'Bottom floating white StudioDock bars must be completely removed from App.tsx'
+      );
+      assert.ok(
+        topNavSrc.includes('toggleLocale') &&
+          topNavSrc.includes('VI / EN') &&
+          topNavSrc.includes('EN / VI'),
+        'TopNav must provide compact VI / EN language switching'
+      );
+
+      // Project previews always visible (no CurtainsJS opacity-0 blanking) + alpha-pure OGL wave overlay
+      assert.ok(
+        !projectsSrc.includes('CurtainsWaveImage') &&
+          projectsSrc.includes('LiquidShaderImage') &&
+          projectsSrc.includes('react-parallax-tilt') &&
+          projectsSrc.includes('KineticHeading') &&
+          projectsSrc.includes('ScrollTrigger.create') &&
+          projectsSrc.includes('highlightedProjectId'),
+        'ProjectsSection must use permanently visible LiquidShaderImage previews with Tilt & ScrollTrigger'
+      );
+      assert.ok(
+        liquidShader.includes('opacity-100') &&
+          !liquidShader.includes('pointer-events-none opacity-0 absolute inset-0') &&
+          liquidShader.includes('alpha: true') &&
+          liquidShader.includes('textureUploaded = true') &&
+          liquidShader.includes('scrollBridge.velocity'),
+        'LiquidShaderImage must keep semantic preview img opacity-100 and fade OGL wave canvas only after GPU upload'
+      );
+
+      const comparisonLabSrc = readText('src/components/sections/ComparisonLab.tsx');
+      const drawerSrc = readText('src/components/modals/ProjectCaseStudyDrawer.tsx');
+
+      // Quick jump action: ProjectsSection & Drawer -> ComparisonLab
+      assert.ok(
+        projectsSrc.includes('handleJumpToComparison') &&
+          projectsSrc.includes('copy.compareFigmaBtn') &&
+          drawerSrc.includes('copy.compareFigmaBtn') &&
+          drawerSrc.includes('setSelectedComparisonId'),
+        'ProjectsSection and ProjectCaseStudyDrawer must render Figma ↔ Web quick jump buttons'
+      );
+
+      // ComparisonLab: drag shield, scrollable Figma mockup & view ratio presets
+      assert.ok(
+        comparisonLabSrc.includes('isDraggingSlider') &&
+          comparisonLabSrc.includes('studio-scroll h-full w-full overflow-y-auto') &&
+          comparisonLabSrc.includes('100% Web thật'),
+        'ComparisonLab must feature drag-shield, scrollable Figma mockup, and ratio presets'
       );
 
       // Borderless 3-layer Earth + GSAP dive + 3D Vietnam World Modal
@@ -304,7 +370,7 @@ async function run() {
         'Interactive 3D Vietnam destination modal with CameraControls, Sky, Ocean GLSL & Troika Text required'
       );
 
-      // Unseen.co Scroll Choreography: CurtainsJS wave, GSAP ScrollTrigger pin, Observer marquee & Rellax
+      // Unseen.co Scroll Choreography: Lenis, Observer marquee & Rellax
       assert.ok(
         appSrc.includes('Lenis') &&
           appSrc.includes('scrollBridge.progress') &&
@@ -316,27 +382,7 @@ async function run() {
         marqueeSrc.includes('Observer') && marqueeSrc.includes('ScrollTrigger'),
         'UnseenVelocityMarquee must respond to scroll velocity with GSAP Observer + ScrollTrigger'
       );
-      assert.ok(
-        curtainsGallery.includes("from 'curtainsjs'") &&
-          curtainsGallery.includes('uVelocity') &&
-          curtainsGallery.includes('Plane'),
-        'CurtainsWaveGallery must bind CurtainsJS Plane uniforms to scroll velocity'
-      );
       assert.ok(studioCursor.includes('data-cursor'), 'StudioCursor must read data-cursor labels');
-      assert.ok(
-        liquidShader.includes('uMouse') &&
-          liquidShader.includes('uHover') &&
-          liquidShader.includes('scrollBridge.velocity'),
-        'LiquidShaderImage must remain synced with mouse & scroll velocity'
-      );
-      assert.ok(
-        projectsSrc.includes('react-parallax-tilt') &&
-          projectsSrc.includes('KineticHeading') &&
-          projectsSrc.includes('ScrollTrigger.create') &&
-          projectsSrc.includes('CurtainsWaveImage') &&
-          projectsSrc.includes('highlightedProjectId'),
-        'ProjectsSection must pair GSAP ScrollTrigger pinning, CurtainsJS wave media, Parallax Tilt, and Earth highlighting'
-      );
       assert.ok(
         trustSrc.includes('KineticHeading') &&
           trustSrc.includes('highlightedTestimonialIndex') &&

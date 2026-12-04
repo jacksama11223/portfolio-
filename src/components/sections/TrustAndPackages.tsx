@@ -90,10 +90,10 @@ export function TrustAndPackages() {
               return (
                 <blockquote
                   key={item.name}
-                  className={`flex flex-col justify-between rounded-2xl border p-8 transition-all ${
+                  className={`flex flex-col justify-between rounded-2xl border p-8 transition-all backdrop-blur-sm ${
                     isIlluminated
-                      ? 'border-[#0284C7] bg-white/95 shadow-lg ring-2 ring-[#0284C7]'
-                      : 'border-[#0A2540]/12 bg-white/60'
+                      ? 'border-[#0284C7] bg-[#E8F6FE]/85 shadow-lg ring-2 ring-[#0284C7]'
+                      : 'border-[#0A2540]/14 bg-[#E8F6FE]/45'
                   }`}
                 >
                   <div>
@@ -143,10 +143,10 @@ export function TrustAndPackages() {
             {copy.packages.items.map((pkg, idx) => (
               <div
                 key={pkg.name}
-                className={`flex flex-col justify-between rounded-2xl border p-8 ${
+                className={`flex flex-col justify-between rounded-2xl border p-8 backdrop-blur-sm ${
                   idx === 1
-                    ? 'border-[#0284C7] bg-white/90 shadow-sm'
-                    : 'border-[#0A2540]/12 bg-white/60'
+                    ? 'border-[#0284C7] bg-[#E8F6FE]/80 shadow-sm'
+                    : 'border-[#0A2540]/14 bg-[#E8F6FE]/45'
                 }`}
               >
                 <div>
@@ -178,7 +178,7 @@ export function TrustAndPackages() {
                   className={`mt-8 inline-flex w-full items-center justify-center gap-2 rounded-lg px-5 py-3.5 text-lg font-semibold transition-colors ${
                     idx === 1
                       ? 'bg-[#0284C7] text-white hover:bg-[#0369A1]'
-                      : 'border border-[#0A2540]/20 bg-white text-[#0A2540] hover:border-[#0284C7] hover:text-[#0284C7]'
+                      : 'border border-[#0A2540]/20 bg-transparent text-[#0A2540] hover:border-[#0284C7] hover:text-[#0284C7]'
                   }`}
                 >
                   <span>{locale === 'vi' ? 'Chọn gói' : 'Select'}</span>

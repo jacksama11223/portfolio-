@@ -39,16 +39,16 @@ export function LiveSandboxFrame({
 }: LiveSandboxProps) {
   if (isSafeHttpUrl(liveUrl)) {
     return (
-      <div className="relative flex h-full w-full flex-col bg-[#0A0C12]">
-        <div className="flex items-center justify-between border-b border-white/10 bg-[#111520] px-3 py-2 text-xs text-[#9CA3AF]">
-          <span className="truncate font-mono-tech">{liveUrl}</span>
+      <div className="relative flex h-full w-full flex-col bg-white">
+        <div className="flex items-center justify-between border-b border-[#0A2540]/12 bg-[#ECF6FD] px-4 py-2.5 text-sm text-[#335470]">
+          <span className="truncate font-mono-tech font-medium text-[#0A2540]">{liveUrl}</span>
           <a
             href={liveUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-[#EAB308] hover:underline whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 font-semibold text-[#0284C7] hover:underline whitespace-nowrap shrink-0"
           >
-            <ExternalLink className="h-3 w-3" />
+            <ExternalLink className="h-4 w-4" />
             <span>Open</span>
           </a>
         </div>
@@ -60,7 +60,7 @@ export function LiveSandboxFrame({
           referrerPolicy="no-referrer"
         />
         {iframeHint && (
-          <div className="border-t border-white/10 bg-[#0D1017] px-3 py-1.5 text-[11px] text-[#9CA3AF]">
+          <div className="border-t border-[#0A2540]/10 bg-[#F4FAFF] px-4 py-2 text-xs text-[#335470]">
             {iframeHint}
           </div>
         )}
@@ -74,14 +74,128 @@ export function LiveSandboxFrame({
       onScroll={onScroll}
       className="studio-scroll h-full w-full overflow-y-auto bg-[#0B0E14] text-[#F4F4F6]"
     >
+      {sandboxKey === 'duc-english' && <DucEnglishSandbox />}
       {sandboxKey === 'fintech' && <FintechSandbox />}
       {sandboxKey === 'luxury-commerce' && <LuxuryCommerceSandbox />}
       {sandboxKey === 'motion-workspace' && <MotionWorkspaceSandbox />}
       {sandboxKey === 'vietnam-resort' && <VietnamResortSandbox />}
       {(sandboxKey === 'morphic-agency' ||
-        !['fintech', 'luxury-commerce', 'motion-workspace', 'vietnam-resort'].includes(
+        !['duc-english', 'fintech', 'luxury-commerce', 'motion-workspace', 'vietnam-resort'].includes(
           sandboxKey
         )) && <MorphicAgencySandbox />}
+    </div>
+  );
+}
+
+function DucEnglishSandbox() {
+  const [playing, setPlaying] = useState(false);
+  const [inputVal, setInputVal] = useState('');
+  const [score, setScore] = useState(92);
+  const [activePart, setActivePart] = useState('Part 1');
+
+  const targetSentence =
+    'The presentation has been scheduled for Thursday afternoon in conference room B.';
+
+  return (
+    <div className="min-h-[680px] bg-[#0E1524] p-5 text-white">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0284C7] font-display font-bold text-white">
+            DE
+          </div>
+          <div>
+            <h4 className="font-display text-base font-bold text-white">
+              Duc English — TOEIC 4-Skill
+            </h4>
+            <p className="text-xs text-[#94A3B8]">ducenglish.vercel.app · Interactive Dictation</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-1.5 rounded-lg border border-white/12 bg-white/5 p-1 text-xs">
+          {['Part 1', 'Part 2', 'Part 3', 'Part 4', '600 FSRS'].map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setActivePart(tab)}
+              className={`rounded px-2.5 py-1 font-medium transition-colors ${
+                activePart === tab
+                  ? 'bg-[#0284C7] text-white font-semibold'
+                  : 'text-[#94A3B8] hover:text-white'
+              }`}
+            >
+              {tab}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        <div className="rounded-xl border border-white/10 bg-[#162136] p-5">
+          <div className="flex items-center justify-between text-xs text-[#94A3B8]">
+            <span className="font-mono-tech text-[#38BDF8]">Audio Clip #14 · ETS 2024</span>
+            <span>Speed: 1.0x · Waveform Ready</span>
+          </div>
+
+          <div className="mt-4 flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setPlaying(!playing)}
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-[#0284C7] text-white shadow-md hover:bg-[#0369A1]"
+            >
+              {playing ? <Pause className="h-5 w-5" /> : <Play className="ml-0.5 h-5 w-5" />}
+            </button>
+            <div className="flex h-8 flex-1 items-center gap-1 rounded-lg bg-black/30 px-2">
+              {[12, 28, 44, 20, 36, 60, 48, 24, 70, 52, 38, 64, 42, 30, 56, 32, 48, 22, 60, 40].map(
+                (h, i) => (
+                  <div
+                    key={i}
+                    className={`flex-1 rounded-full transition-all duration-300 ${
+                      playing ? 'bg-[#38BDF8]' : 'bg-white/25'
+                    }`}
+                    style={{ height: `${h}%` }}
+                  />
+                )
+              )}
+            </div>
+            <span className="font-mono-tech text-xs text-[#94A3B8]">00:04 / 00:08</span>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-white/10 bg-[#162136] p-5">
+          <label className="block text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
+            Type What You Hear (Nghe chép chính tả):
+          </label>
+          <textarea
+            rows={3}
+            value={inputVal}
+            onChange={(e) => {
+              setInputVal(e.target.value);
+              setScore(
+                Math.min(
+                  100,
+                  Math.max(
+                    70,
+                    Math.round((e.target.value.length / targetSentence.length) * 100)
+                  )
+                )
+              );
+            }}
+            placeholder="Listen and type the sentence here..."
+            className="mt-2 w-full rounded-lg border border-white/15 bg-black/30 p-3 text-sm text-white placeholder-white/30 outline-none focus:border-[#0284C7]"
+          />
+          <div className="mt-3 flex items-center justify-between text-xs">
+            <span className="text-[#94A3B8]">
+              Accuracy: <strong className="font-mono-tech text-[#38BDF8]">{score}%</strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => setInputVal(targetSentence)}
+              className="font-medium text-[#38BDF8] hover:underline"
+            >
+              Fill target sentence
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

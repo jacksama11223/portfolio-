@@ -2,6 +2,7 @@ import {
   ArrowRight,
   Columns2,
   Copy,
+  ExternalLink,
   Link2,
   Lock,
   LockOpen,
@@ -60,6 +61,7 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
   const setPrefilledQuote = usePortfolioStore((s) => s.setPrefilledQuote);
 
   const [splitPercent, setSplitPercent] = useState(50);
+  const [isDraggingSlider, setIsDraggingSlider] = useState(false);
   const [activePin, setActivePin] = useState<AnnotationPin | null>(null);
   const [tryOwnMode, setTryOwnMode] = useState(false);
   const [customMockupImage, setCustomMockupImage] = useState<string>('');
@@ -206,7 +208,7 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
           <button
             type="button"
             onClick={handleCopyShare}
-            className="inline-flex items-center gap-2 self-start rounded-lg border border-[#0A2540]/18 bg-white/95 px-5 py-3 text-base font-semibold text-[#0A2540] transition-colors hover:border-[#0284C7] hover:text-[#0284C7] whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2 self-start rounded-lg border border-[#0A2540]/18 bg-[#F4FAFF]/80 px-5 py-3 text-base font-semibold text-[#0A2540] backdrop-blur-sm transition-colors hover:border-[#0284C7] hover:text-[#0284C7] whitespace-nowrap shrink-0"
           >
             <Copy className="h-4 w-4 text-[#0284C7]" />
             <span>{copy.copyShare}</span>
@@ -214,7 +216,7 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
         </div>
 
         {/* Controls Panel */}
-        <div className="mt-8 flex flex-col gap-4 rounded-2xl border border-[#0A2540]/15 bg-white p-5 shadow-sm">
+        <div className="mt-8 flex flex-col gap-4 rounded-2xl border border-[#0A2540]/15 bg-[#F4FAFF]/80 p-5 shadow-sm backdrop-blur-sm">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               {comparisons.map((pair) => {
@@ -390,20 +392,103 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
           )}
         </div>
 
+        {/* Quick Ratio Presets for Split View */}
+        {comparisonViewMode === 'split' && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#335470]">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono-tech font-semibold text-[#0284C7]">
+                {locale === 'vi' ? 'Chế độ xem:' : 'View Ratio:'}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.playClick();
+                  setSplitPercent(5);
+                }}
+                className={`rounded-md px-3 py-1 font-mono-tech text-xs transition-colors whitespace-nowrap shrink-0 ${
+                  splitPercent <= 10
+                    ? 'bg-[#0284C7] text-white font-semibold'
+                    : 'border border-[#0A2540]/15 bg-white/70 hover:border-[#0284C7]'
+                }`}
+              >
+                {locale === 'vi' ? '100% Web thật (Tương tác đầy đủ)' : '100% Live Web (Full Interactive)'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.playClick();
+                  setSplitPercent(50);
+                }}
+                className={`rounded-md px-3 py-1 font-mono-tech text-xs transition-colors whitespace-nowrap shrink-0 ${
+                  splitPercent >= 42 && splitPercent <= 58
+                    ? 'bg-[#0284C7] text-white font-semibold'
+                    : 'border border-[#0A2540]/15 bg-white/70 hover:border-[#0284C7]'
+                }`}
+              >
+                50 / 50 Split Slider
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.playClick();
+                  setSplitPercent(95);
+                }}
+                className={`rounded-md px-3 py-1 font-mono-tech text-xs transition-colors whitespace-nowrap shrink-0 ${
+                  splitPercent >= 90
+                    ? 'bg-[#0284C7] text-white font-semibold'
+                    : 'border border-[#0A2540]/15 bg-white/70 hover:border-[#0284C7]'
+                }`}
+              >
+                {locale === 'vi' ? '100% Bản vẽ Figma' : '100% Figma Spec'}
+              </button>
+            </div>
+
+            <span className="font-mono-tech text-[#335470]">
+              {locale === 'vi'
+                ? 'Kéo thanh chia hoặc click lướt trực tiếp trên web thật'
+                : 'Drag center slider or interact freely on the live web'}
+            </span>
+          </div>
+        )}
+
         {/* Comparison Viewport */}
-        <div className="mt-6">
+        <div className="mt-4">
           {comparisonViewMode === 'split' ? (
             <div
               ref={splitStageRef}
-              data-cursor="DRAG SLIDER"
               onPointerMove={(e) => {
-                if (e.buttons === 1) updateSplitFromClientX(e.clientX);
+                if (isDraggingSlider || e.buttons === 1) updateSplitFromClientX(e.clientX);
               }}
-              className="relative h-[580px] w-full select-none overflow-hidden rounded-2xl border border-[#0A2540]/15 bg-white shadow-sm"
+              onPointerUp={() => {
+                if (isDraggingSlider) setIsDraggingSlider(false);
+              }}
+              className="relative h-[620px] w-full overflow-hidden rounded-2xl border border-[#0A2540]/15 bg-[#E8F6FE] shadow-sm"
             >
-              <div className="absolute inset-0">
-                <div className="absolute right-4 top-4 z-20 rounded-lg border border-[#0284C7]/35 bg-white/95 px-3.5 py-1.5 text-sm font-semibold text-[#0284C7] shadow-sm">
-                  {copy.rightLabel}
+              {/* Transient drag shield overlay: active ONLY during slider dragging so iframe never drops mouse events */}
+              {isDraggingSlider && (
+                <div
+                  className="absolute inset-0 z-35 cursor-ew-resize select-none bg-transparent"
+                  onPointerMove={(e) => updateSplitFromClientX(e.clientX)}
+                  onPointerUp={() => setIsDraggingSlider(false)}
+                />
+              )}
+
+              {/* Right: Live Interactive Web Sandbox */}
+              <div className="absolute inset-0 z-0">
+                <div className="absolute right-4 top-4 z-20 flex items-center gap-2 rounded-lg border border-[#0284C7]/35 bg-[#F4FAFF]/92 px-3.5 py-1.5 text-sm font-semibold text-[#0284C7] shadow-sm backdrop-blur-md">
+                  <span>{copy.rightLabel}</span>
+                  {activePair.liveUrl && (
+                    <a
+                      href={activePair.liveUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="inline-flex items-center text-[#0284C7] hover:underline"
+                      title={activePair.liveUrl}
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  )}
                 </div>
                 <LiveSandboxFrame
                   sandboxKey={activePair.sandboxKey}
@@ -411,23 +496,26 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
                 />
               </div>
 
+              {/* Left: Figma Design Mockup (Scrollable down the full page) */}
               <div
-                className="pointer-events-none absolute inset-0 z-10 overflow-hidden bg-[#F4FAFF]"
+                className="absolute inset-0 z-10 overflow-hidden bg-[#F4FAFF]"
                 style={{ clipPath: `inset(0 ${100 - splitPercent}% 0 0)` }}
               >
-                <div className="absolute left-4 top-4 z-20 rounded-lg border border-[#0A2540]/15 bg-white/95 px-3.5 py-1.5 text-sm font-semibold text-[#0A2540] shadow-sm">
-                  {copy.leftLabel}
+                <div className="absolute left-4 top-4 z-20 rounded-lg border border-[#0A2540]/15 bg-[#F4FAFF]/92 px-3.5 py-1.5 text-sm font-semibold text-[#0A2540] shadow-sm backdrop-blur-md">
+                  {locale === 'vi' ? 'Bản thiết kế Figma / Ý tưởng' : copy.leftLabel}
                 </div>
-                <img
-                  src={
-                    tryOwnMode && customMockupImage
-                      ? customMockupImage
-                      : activePair.desktopImage
-                  }
-                  alt={copy.leftLabel}
-                  referrerPolicy="no-referrer"
-                  className="h-full w-full object-cover object-top"
-                />
+                <div className="studio-scroll h-full w-full overflow-y-auto">
+                  <img
+                    src={
+                      tryOwnMode && customMockupImage
+                        ? customMockupImage
+                        : activePair.desktopImage
+                    }
+                    alt={copy.leftLabel}
+                    referrerPolicy="no-referrer"
+                    className="w-full object-cover object-top"
+                  />
+                </div>
               </div>
 
               {!tryOwnMode &&
@@ -447,6 +535,7 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
                   </button>
                 ))}
 
+              {/* Center Split Slider Handle with Pointer Capture & Keyboard Support */}
               <div
                 role="slider"
                 tabIndex={0}
@@ -459,25 +548,34 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
                   if (e.key === 'ArrowRight') setSplitPercent((p) => Math.min(95, p + 3));
                 }}
                 onPointerDown={(e) => {
+                  setIsDraggingSlider(true);
                   (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
                   updateSplitFromClientX(e.clientX);
                 }}
                 onPointerMove={(e) => {
-                  if ((e.currentTarget as HTMLElement).hasPointerCapture(e.pointerId)) {
+                  if (isDraggingSlider || (e.currentTarget as HTMLElement).hasPointerCapture(e.pointerId)) {
                     updateSplitFromClientX(e.clientX);
+                  }
+                }}
+                onPointerUp={(e) => {
+                  setIsDraggingSlider(false);
+                  try {
+                    (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+                  } catch {
+                    // ignore
                   }
                 }}
                 style={{ left: `${splitPercent}%` }}
                 className="absolute bottom-0 top-0 z-30 w-1 -translate-x-1/2 cursor-ew-resize bg-[#0284C7]"
               >
-                <div className="absolute left-1/2 top-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-[#0284C7] text-white shadow-xl">
+                <div className="absolute left-1/2 top-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-[#0284C7] text-white shadow-xl transition-transform hover:scale-110 active:scale-95">
                   <MoveHorizontal className="h-5 w-5" />
                 </div>
               </div>
             </div>
           ) : (
             <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
-              <div className="flex h-[580px] flex-col overflow-hidden rounded-2xl border border-[#0A2540]/15 bg-white">
+              <div className="flex h-[580px] flex-col overflow-hidden rounded-2xl border border-[#0A2540]/15 bg-[#F4FAFF]/85 backdrop-blur-sm">
                 <div className="flex items-center justify-between border-b border-[#0A2540]/12 px-5 py-3.5 text-sm">
                   <span className="font-semibold text-[#0A2540]">{copy.leftLabel}</span>
                   <span className="font-mono-tech text-[#335470]">Figma Multi-Screen</span>
@@ -485,7 +583,7 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
                 <div
                   ref={leftScrollRef}
                   onScroll={() => handleSyncScroll('left')}
-                  className="studio-scroll flex-1 overflow-y-auto bg-[#F4FAFF]"
+                  className="studio-scroll flex-1 overflow-y-auto bg-[#E8F6FE]"
                 >
                   {tryOwnMode && customMockupImage ? (
                     <img
@@ -502,7 +600,7 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
                       {screens.map((scr) => (
                         <SwiperSlide key={scr.label}>
                           <div>
-                            <div className="border-b border-[#0A2540]/10 bg-white px-4 py-2 font-mono-tech text-sm font-semibold text-[#0284C7]">
+                            <div className="border-b border-[#0A2540]/10 bg-[#F4FAFF] px-4 py-2 font-mono-tech text-sm font-semibold text-[#0284C7]">
                               {scr.label}
                             </div>
                             <img
@@ -519,7 +617,7 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
                 </div>
               </div>
 
-              <div className="flex h-[580px] flex-col overflow-hidden rounded-2xl border border-[#0284C7]/45 bg-white">
+              <div className="flex h-[580px] flex-col overflow-hidden rounded-2xl border border-[#0284C7]/45 bg-[#F4FAFF]/85 backdrop-blur-sm">
                 <div className="flex items-center justify-between border-b border-[#0A2540]/12 px-5 py-3.5 text-sm">
                   <span className="font-semibold text-[#0284C7]">{copy.rightLabel}</span>
                   <span className="font-mono-tech text-[#335470]">Interactive Build</span>

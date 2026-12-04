@@ -156,9 +156,78 @@ export const SEED_PROJECTS: PortfolioProject[] = [
     deliveryDays: 10,
     orderIndex: 5,
   },
+  {
+    id: 'duc-english',
+    slug: 'duc-english',
+    titleVi: 'Duc English — Nền tảng Luyện Nghe Chép & Ôn Thi TOEIC 4 Kỹ Năng',
+    titleEn: 'Duc English — TOEIC 4-Skill & Dictation Platform',
+    categoryVi: 'EdTech Web App · PWA',
+    categoryEn: 'EdTech Web App · PWA',
+    clientName: 'Duc English',
+    year: '2026',
+    coverImage: '/src/assets/images/ducenglish_preview.jpg',
+    sandboxKey: 'duc-english',
+    liveUrl: 'https://ducenglish.vercel.app',
+    techStack: ['React', 'TypeScript', 'Tailwind', 'PWA'],
+    challengeVi:
+      'Xây dựng nền tảng học TOEIC đủ 4 kỹ năng (Nghe chép chính tả Part 1–4, Đọc ngữ pháp, Nói, Viết chuẩn IIG) kèm bộ 600 từ vựng thuật toán FSRS đồng bộ tiến độ mượt mà trên cả desktop lẫn điện thoại.',
+    challengeEn:
+      'Architect a full 4-skill TOEIC study app (Part 1–4 dictation, reading grammar, speaking & writing, plus 600 FSRS spaced-repetition vocabulary cards) with seamless mobile PWA responsiveness.',
+    processVi:
+      'Thiết kế giao diện sáng rõ tập trung vào trải nghiệm luyện nghe tương tác tức thì, trình phát audio sóng âm, chấm điểm dự đoán theo thời gian thực và cài đặt PWA offline.',
+    processEn:
+      'Crafted a crisp distraction-free study UI featuring real-time dictation audio waveform playback, live score estimation, FSRS review scheduling, and installable PWA caching.',
+    resultVi:
+      'Vận hành thực tế tại ducenglish.vercel.app với tốc độ tải nhanh, giao diện đồng bộ đa thiết bị và hỗ trợ người học luyện đề TOEIC mọi lúc mọi nơi.',
+    resultEn:
+      'Live in production at ducenglish.vercel.app with instant page loads, synchronized FSRS study streaks, and responsive 4-skill practice across devices.',
+    lighthouseScore: 99,
+    loadTimeSec: '0.5s',
+    fpsTarget: 60,
+    deliveryDays: 8,
+    orderIndex: 6,
+  },
 ];
 
 export const SEED_COMPARISONS: ComparisonPair[] = [
+  {
+    id: 'cmp-duc-english',
+    slug: 'duc-english-figma-to-live',
+    titleVi: 'Duc English — Thiết kế Figma ↔ Web Thật (ducenglish.vercel.app)',
+    titleEn: 'Duc English — Figma Design ↔ Live Web (ducenglish.vercel.app)',
+    summaryVi:
+      'Chuyển đổi từ bản vẽ giao diện học tiếng Anh sang web app PWA chạy thật: nghe chép chính tả TOEIC Part 1–4, luyện thi 4 kỹ năng và thuật toán lặp từ vựng FSRS.',
+    summaryEn:
+      'Seamless translation from Figma study mockup to live PWA: real-time TOEIC Part 1–4 dictation audio, 4-skill testing, and synchronized FSRS spaced repetition.',
+    desktopImage: '/src/assets/images/ducenglish_preview.jpg',
+    tabletImage: '/src/assets/images/ducenglish_preview.jpg',
+    mobileImage: '/src/assets/images/ducenglish_preview.jpg',
+    sandboxKey: 'duc-english',
+    liveUrl: 'https://ducenglish.vercel.app',
+    fidelityPercent: '99.8%',
+    turnaroundDays: 8,
+    orderIndex: 0,
+    pins: [
+      {
+        id: 'pin-de1',
+        x: 35,
+        y: 28,
+        titleVi: 'Nghe Chép Chính Tả TOEIC Thời Gian Thực',
+        titleEn: 'Real-Time TOEIC Dictation Audio',
+        detailVi: 'Tích hợp audio player sóng âm và chấm lỗi từng từ tức thì theo chuẩn IIG.',
+        detailEn: 'Interactive waveform audio player with live sentence-by-sentence error checking.',
+      },
+      {
+        id: 'pin-de2',
+        x: 68,
+        y: 52,
+        titleVi: 'Luyện 4 Kỹ Năng & Thẻ Từ Vựng FSRS',
+        titleEn: '4-Skill Practice & FSRS Spaced Repetition',
+        detailVi: 'Giao diện trực quan đồng bộ tiến độ học tập trên cả máy tính lẫn điện thoại PWA.',
+        detailEn: 'Distraction-free interface with synchronized study progress across desktop and mobile PWA.',
+      },
+    ],
+  },
   {
     id: 'cmp-fintech',
     slug: 'treasury-flow-figma-to-live',
@@ -308,6 +377,35 @@ export const SEED_COMPARISONS: ComparisonPair[] = [
         titleEn: 'Live Availability Booking Bar',
         detailVi: 'Tăng giảm số khách, đổi ngày nhận phòng và bấm Check Availability nhận kết quả tức thì.',
         detailEn: 'Adjust guests, dates, and trigger instant villa availability feedback.',
+      },
+    ],
+  },
+  {
+    id: 'cmp-morphic',
+    slug: 'morphic-digital-figma-to-live',
+    titleVi: 'Morphic Digital — Thiết kế Figma ↔ Không gian 3D WebGL',
+    titleEn: 'Morphic Digital — Figma Design ↔ Interactive 3D WebGL',
+    summaryVi:
+      'Chuyển từ khung vẽ Figma tĩnh sang khối điêu khắc kính 3D tương tác theo vận tốc chuột và typography Unseen Studio sắc nét.',
+    summaryEn:
+      'Translated static Figma frames into a cursor-reactive refractive 3D glass centerpiece and oversized typography in the spirit of Unseen Studio.',
+    desktopImage: '/src/assets/images/project_creative_agency_1796313413876.jpg',
+    tabletImage: '/src/assets/images/project_creative_agency_1796313413876.jpg',
+    mobileImage: '/src/assets/images/project_creative_agency_1796313413876.jpg',
+    sandboxKey: 'morphic-agency',
+    liveUrl: '',
+    fidelityPercent: '99.5%',
+    turnaroundDays: 10,
+    orderIndex: 5,
+    pins: [
+      {
+        id: 'pin-m1',
+        x: 50,
+        y: 40,
+        titleVi: 'Khối Điêu khắc Thủy tinh 3D Khúc xạ',
+        titleEn: 'Refractive 3D Glass Centerpiece',
+        detailVi: 'Tái tạo chuẩn góc ánh sáng và chuyển động xoay tự nhiên theo con trỏ chuột.',
+        detailEn: 'Recreated exact transmission materials and fluid rotation reacting to cursor velocity.',
       },
     ],
   },

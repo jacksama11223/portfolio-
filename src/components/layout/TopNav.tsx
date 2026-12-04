@@ -1,3 +1,4 @@
+import { Globe } from 'lucide-react';
 import { getCopy } from '../../data/i18n';
 import { audioEngine } from '../../lib/audioEngine';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
@@ -8,6 +9,7 @@ interface TopNavProps {
 
 export function TopNav({ onOpenAdmin }: TopNavProps) {
   const locale = usePortfolioStore((s) => s.locale);
+  const toggleLocale = usePortfolioStore((s) => s.toggleLocale);
   const copy = getCopy(locale).nav;
 
   const scrollToSection = (id: string) => {
@@ -16,7 +18,7 @@ export function TopNav({ onOpenAdmin }: TopNavProps) {
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[#0A2540]/8 bg-[#ECF6FD]/82">
+    <header className="sticky top-0 z-30 border-b border-[#0A2540]/10 bg-[#DFF2FE]/78 backdrop-blur-md">
       <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-8 px-6 py-4">
         <a
           href="#hero"
@@ -82,7 +84,20 @@ export function TopNav({ onOpenAdmin }: TopNavProps) {
           </button>
         </nav>
 
-        <div className="flex items-center shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            aria-label={locale === 'vi' ? 'Switch to English' : 'Chuyển sang Tiếng Việt'}
+            onClick={() => {
+              audioEngine.playClick();
+              toggleLocale();
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#0A2540]/18 px-3 py-2 text-sm font-semibold text-[#0A2540] transition-colors hover:border-[#0284C7] hover:text-[#0284C7] whitespace-nowrap shrink-0"
+          >
+            <Globe className="h-4 w-4 text-[#0284C7]" />
+            <span>{locale === 'vi' ? 'VI / EN' : 'EN / VI'}</span>
+          </button>
+
           <button
             type="button"
             onClick={() => scrollToSection('contact')}

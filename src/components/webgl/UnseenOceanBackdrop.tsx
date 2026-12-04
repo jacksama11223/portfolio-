@@ -38,24 +38,25 @@ void main() {
 
   vec2 mouseNorm = vec2(uMouse.x * 0.5 * aspect, uMouse.y * 0.5);
   float mouseDist = length(p - mouseNorm);
-  float mouseRipple = sin(mouseDist * 11.0 - uTime * 2.4) * exp(-mouseDist * 2.3) * 0.045;
+  float mouseRipple = sin(mouseDist * 12.0 - uTime * 2.6) * exp(-mouseDist * 2.1) * 0.065;
 
-  float scrollPhase = uScroll * 3.6;
-  float warp = snoise(vec3(p * 1.45 + vec2(0.0, scrollPhase * 0.35), uTime * 0.14));
-  float flow = snoise(vec3(p * 2.4 + vec2(warp * 0.55, -scrollPhase * 0.45) + mouseRipple, uTime * 0.22));
-  float caustic = pow(clamp(0.5 + 0.5 * sin(flow * 4.5 + p.x * 2.2 - scrollPhase + mouseRipple * 8.0), 0.0, 1.0), 2.4);
+  float scrollPhase = uScroll * 4.4;
+  float warp = snoise(vec3(p * 1.45 + vec2(uTime * 0.06, scrollPhase * 0.4), uTime * 0.16));
+  float flow = snoise(vec3(p * 2.5 + vec2(warp * 0.65, -scrollPhase * 0.52) + mouseRipple, uTime * 0.24));
+  float swell = 0.5 + 0.5 * sin(p.y * 5.2 + warp * 2.8 - scrollPhase * 1.4 + uTime * 0.75);
+  float caustic = pow(clamp(0.5 + 0.5 * sin(flow * 4.8 + p.x * 2.4 - scrollPhase + mouseRipple * 9.0), 0.0, 1.0), 2.1);
 
-  vec3 canvasBase = vec3(0.925, 0.965, 0.992);
-  vec3 oceanMist  = vec3(0.790, 0.915, 0.985);
-  vec3 ceruleanSilk = vec3(0.220, 0.741, 0.973);
-  vec3 deepWave   = vec3(0.008, 0.518, 0.780);
+  vec3 canvasBase   = vec3(0.865, 0.949, 0.996);
+  vec3 oceanMist    = vec3(0.660, 0.875, 0.988);
+  vec3 ceruleanSilk = vec3(0.180, 0.710, 0.968);
+  vec3 deepWave     = vec3(0.008, 0.518, 0.780);
 
-  float waveBand = smoothstep(-0.35, 0.85, warp * 0.65 + flow * 0.45);
-  vec3 col = mix(canvasBase, oceanMist, waveBand * 0.75);
-  col = mix(col, ceruleanSilk, caustic * (0.20 + min(abs(uVelocity) * 0.025, 0.14)));
-  col = mix(col, deepWave, smoothstep(0.68, 0.98, caustic) * 0.16);
+  float waveBand = smoothstep(-0.35, 0.75, warp * 0.72 + flow * 0.52);
+  vec3 col = mix(canvasBase, oceanMist, waveBand * 0.88);
+  col = mix(col, ceruleanSilk, clamp(swell * 0.24 + caustic * (0.42 + min(abs(uVelocity) * 0.035, 0.22)), 0.0, 0.72));
+  col = mix(col, deepWave, smoothstep(0.55, 0.95, caustic) * 0.30);
 
-  float grain = (hash(gl_FragCoord.xy + fract(uTime) * 100.0) - 0.5) * 0.018;
+  float grain = (hash(gl_FragCoord.xy + fract(uTime) * 100.0) - 0.5) * 0.016;
   col += grain;
 
   gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
@@ -96,7 +97,7 @@ export function UnseenOceanBackdrop() {
 
     try {
       renderer = new Renderer({
-        dpr: Math.min(window.devicePixelRatio, 1.25),
+        dpr: Math.min(window.devicePixelRatio || 1, 1.25),
         alpha: false,
       });
     } catch {
@@ -171,22 +172,22 @@ export function UnseenOceanBackdrop() {
       fpsLimit: 60,
       detectRetina: true,
       particles: {
-        number: { value: 36, density: { enable: true } },
-        color: { value: ['#0284c7', '#38bdf8', '#ffffff'] },
-        opacity: { value: { min: 0.22, max: 0.65 } },
-        size: { value: { min: 1.5, max: 3.6 } },
+        number: { value: 52, density: { enable: true } },
+        color: { value: ['#0284c7', '#0ea5e9', '#38bdf8', '#ffffff'] },
+        opacity: { value: { min: 0.38, max: 0.85 } },
+        size: { value: { min: 2.0, max: 4.8 } },
         move: {
           enable: true,
-          speed: 0.75,
+          speed: 1.05,
           direction: 'top-right' as const,
           outModes: { default: 'out' as const },
         },
         links: {
           enable: true,
-          distance: 135,
-          color: '#38bdf8',
-          opacity: 0.18,
-          width: 1,
+          distance: 150,
+          color: '#0ea5e9',
+          opacity: 0.34,
+          width: 1.2,
         },
       },
       interactivity: {
@@ -194,7 +195,7 @@ export function UnseenOceanBackdrop() {
           onHover: { enable: true, mode: 'grab' },
         },
         modes: {
-          grab: { distance: 150, links: { opacity: 0.35 } },
+          grab: { distance: 170, links: { opacity: 0.55 } },
         },
       },
     }),
@@ -204,10 +205,10 @@ export function UnseenOceanBackdrop() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#ECF6FD]"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#DFF2FE]"
       style={{
         backgroundImage:
-          'radial-gradient(circle at 75% 22%, rgba(56, 189, 248, 0.24), transparent 55%), radial-gradient(circle at 18% 78%, rgba(2, 132, 199, 0.14), transparent 60%)',
+          'radial-gradient(circle at 78% 18%, rgba(56, 189, 248, 0.45), transparent 52%), radial-gradient(circle at 15% 76%, rgba(2, 132, 199, 0.28), transparent 58%), radial-gradient(circle at 50% 45%, rgba(125, 211, 252, 0.32), transparent 65%)',
       }}
     >
       {!isLite && <div ref={glHostRef} className="absolute inset-0 h-full w-full" />}

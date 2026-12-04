@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  Columns2,
   Copy,
   ExternalLink,
   Gauge,
@@ -24,6 +25,7 @@ export function ProjectCaseStudyDrawer({ projects }: ProjectCaseStudyDrawerProps
   const locale = usePortfolioStore((s) => s.locale);
   const selectedProjectId = usePortfolioStore((s) => s.selectedProjectId);
   const setSelectedProjectId = usePortfolioStore((s) => s.setSelectedProjectId);
+  const setSelectedComparisonId = usePortfolioStore((s) => s.setSelectedComparisonId);
   const setPrefilledQuote = usePortfolioStore((s) => s.setPrefilledQuote);
   const [activeTab, setActiveTab] = useState<'live' | 'preview' | 'case'>('live');
   const [reelProgress, setReelProgress] = useState(35);
@@ -90,6 +92,32 @@ export function ProjectCaseStudyDrawer({ projects }: ProjectCaseStudyDrawerProps
             </div>
 
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.playClick();
+                  const map: Record<string, string> = {
+                    'duc-english': 'cmp-duc-english',
+                    'treasury-flow': 'cmp-fintech',
+                    'maison-aura': 'cmp-luxury',
+                    'motionflow-studio': 'cmp-motion',
+                    'lan-rung-sanctuary': 'cmp-resort',
+                    'morphic-studio': 'cmp-morphic',
+                  };
+                  const targetId =
+                    map[project.id] || (project.liveUrl ? 'cmp-duc-english' : 'cmp-fintech');
+                  setSelectedComparisonId(targetId);
+                  setSelectedProjectId(null);
+                  window.setTimeout(() => {
+                    document.getElementById('comparison-lab')?.scrollIntoView({ behavior: 'smooth' });
+                  }, 180);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#0284C7]/35 bg-[#E0F2FE]/80 px-3.5 py-2 text-sm font-semibold text-[#0284C7] hover:bg-[#0284C7] hover:text-white transition-colors whitespace-nowrap shrink-0"
+                title={locale === 'vi' ? 'Xem đối chiếu Figma ↔ Web thật' : 'Compare Figma spec with live web'}
+              >
+                <Columns2 className="h-4 w-4" />
+                <span>{copy.compareFigmaBtn}</span>
+              </button>
               <button
                 type="button"
                 onClick={handleCopyShare}
@@ -172,7 +200,7 @@ export function ProjectCaseStudyDrawer({ projects }: ProjectCaseStudyDrawerProps
                     src={project.coverImage}
                     alt={title}
                     referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover transition-transform duration-300"
+                    className="h-full w-full object-contain transition-transform duration-300"
                     style={{
                       transform: `scale(${1 + (reelProgress / 100) * 0.08}) translateX(${
                         (reelProgress - 50) * -0.06

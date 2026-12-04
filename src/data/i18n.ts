@@ -58,6 +58,7 @@ export const COPY = {
       copyLink: 'Sao chép link',
       openExternal: 'Mở web gốc',
       requestSimilar: 'Làm tương tự',
+      compareFigmaBtn: 'Figma ↔ Web Thật',
     },
     compare: {
       kicker: 'Kiểm chứng từng pixel',
@@ -251,6 +252,7 @@ export const COPY = {
       copyLink: 'Copy Link',
       openExternal: 'Live Site',
       requestSimilar: 'Build Similar',
+      compareFigmaBtn: 'Figma ↔ Live Web',
     },
     compare: {
       kicker: 'Pixel Fidelity',

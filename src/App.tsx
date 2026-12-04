@@ -9,7 +9,6 @@ import Rellax from 'rellax';
 import { Toaster } from 'sonner';
 import { AdminPanel } from './components/admin/AdminPanel';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { StudioDock } from './components/layout/StudioDock';
 import { TopNav } from './components/layout/TopNav';
 import { ProjectCaseStudyDrawer } from './components/modals/ProjectCaseStudyDrawer';
 import { UnseenVelocityMarquee } from './components/motion/UnseenVelocityMarquee';
@@ -217,7 +216,7 @@ function PortfolioApp() {
   };
 
   return (
-    <div className="relative min-h-screen bg-[#ECF6FD] text-[#0A2540]">
+    <div className="relative min-h-screen bg-[#DFF2FE] text-[#0A2540]">
       <UnseenOceanBackdrop />
       <StudioCursor />
       <ShaderTransitionOverlay
@@ -244,8 +243,8 @@ function PortfolioApp() {
           reverseDefault
           items={
             locale === 'vi'
-              ? ['GSAP ScrollTrigger', 'CurtainsJS Wave', 'Lenis Quán Tính', 'WebGL Trải Nghiệm']
-              : ['GSAP ScrollTrigger', 'CurtainsJS Wave', 'Lenis Inertia', 'Interactive WebGL']
+              ? ['GSAP ScrollTrigger', 'Sóng OGL Wave', 'Lenis Quán Tính', 'WebGL Trải Nghiệm']
+              : ['GSAP ScrollTrigger', 'OGL Liquid Wave', 'Lenis Inertia', 'Interactive WebGL']
           }
         />
         <ComparisonLab comparisons={mergedComparisons} />
@@ -253,7 +252,7 @@ function PortfolioApp() {
         <ConversionHub />
       </main>
 
-      <footer className="relative z-10 border-t border-[#0A2540]/10 bg-transparent px-6 py-10 text-base text-[#335470]">
+      <footer className="relative z-10 border-t border-[#0A2540]/12 bg-transparent px-6 py-10 text-base text-[#335470]">
         <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-4">
           <span className="font-semibold text-[#0A2540]">
             © 2026 JackDEV — Frontend UI-to-Code Specialist
@@ -262,7 +261,6 @@ function PortfolioApp() {
         </div>
       </footer>
 
-      <StudioDock />
       <VietnamDestination3DModal projects={mergedProjects} />
       <ProjectCaseStudyDrawer projects={mergedProjects} />
       <AdminPanel

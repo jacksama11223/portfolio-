@@ -107,7 +107,7 @@ export function ConversionHub() {
   return (
     <section
       id="contact"
-      className="relative z-10 bg-transparent px-6 pb-32 pt-24 sm:pt-28"
+      className="relative z-10 bg-transparent px-6 pb-20 pt-24 sm:pt-28"
     >
       <div className="mx-auto grid max-w-[1360px] grid-cols-1 gap-12 lg:grid-cols-12">
         <div className="lg:col-span-5">
@@ -127,7 +127,7 @@ export function ConversionHub() {
             <div className="text-sm font-semibold text-[#335470]">{copy.directLabel}</div>
             <a
               href="mailto:jacktayden@gmail.com?subject=JackDEV%20Project%20Inquiry"
-              className="flex items-center justify-between rounded-xl border border-[#0A2540]/15 bg-white px-5 py-3.5 text-base font-medium text-[#0A2540] transition-colors hover:border-[#0284C7]"
+              className="flex items-center justify-between rounded-xl border border-[#0A2540]/15 bg-[#F4FAFF]/75 backdrop-blur-sm px-5 py-3.5 text-base font-medium text-[#0A2540] transition-colors hover:border-[#0284C7]"
             >
               <span className="inline-flex items-center gap-3">
                 <Mail className="h-5 w-5 text-[#0284C7]" />
@@ -140,7 +140,7 @@ export function ConversionHub() {
               href="https://zalo.me"
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-between rounded-xl border border-[#0A2540]/15 bg-white px-5 py-3.5 text-base font-medium text-[#0A2540] transition-colors hover:border-[#0284C7]"
+              className="flex items-center justify-between rounded-xl border border-[#0A2540]/15 bg-[#F4FAFF]/75 backdrop-blur-sm px-5 py-3.5 text-base font-medium text-[#0A2540] transition-colors hover:border-[#0284C7]"
             >
               <span className="inline-flex items-center gap-3">
                 <MessageCircle className="h-5 w-5 text-[#0284C7]" />
@@ -153,7 +153,7 @@ export function ConversionHub() {
               href="https://t.me"
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-between rounded-xl border border-[#0A2540]/15 bg-white px-5 py-3.5 text-base font-medium text-[#0A2540] transition-colors hover:border-[#0284C7]"
+              className="flex items-center justify-between rounded-xl border border-[#0A2540]/15 bg-[#F4FAFF]/75 backdrop-blur-sm px-5 py-3.5 text-base font-medium text-[#0A2540] transition-colors hover:border-[#0284C7]"
             >
               <span className="inline-flex items-center gap-3">
                 <Send className="h-5 w-5 text-[#0284C7]" />
@@ -166,7 +166,7 @@ export function ConversionHub() {
 
         <form
           onSubmit={handleSubmit}
-          className="space-y-5 rounded-2xl border border-[#0A2540]/15 bg-white p-6 shadow-sm sm:p-8 lg:col-span-7"
+          className="space-y-5 rounded-2xl border border-[#0A2540]/15 bg-[#F4FAFF]/85 backdrop-blur-sm p-6 shadow-sm sm:p-8 lg:col-span-7"
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
