@@ -15,6 +15,7 @@ import type { GlobeHub } from '../../types/portfolio';
 
 interface VietnamGlobeSceneProps {
   isSoftwareGl: boolean;
+  isMobile?: boolean;
   cameraPreset: number;
   zoomDistance: number;
   autoRotate: boolean;
@@ -29,6 +30,7 @@ const _targetSunPos = new THREE.Vector3(240, 140, 210);
 
 export function VietnamGlobeScene({
   isSoftwareGl,
+  isMobile = false,
   cameraPreset,
   zoomDistance,
   autoRotate,
@@ -37,7 +39,7 @@ export function VietnamGlobeScene({
   onSelectHub,
   onLowFpsDetected,
 }: VietnamGlobeSceneProps) {
-  const { gl, scene, camera } = useThree();
+  const { gl, scene, camera, invalidate } = useThree();
   const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null);
   const globeHostRef = useRef<THREE.Group>(null);
   const earthTiltGroupRef = useRef<THREE.Group>(null);
@@ -48,10 +50,14 @@ export function VietnamGlobeScene({
   const lowFpsStreakRef = useRef(0);
   const lowFpsTriggeredRef = useRef(false);
 
-  // Studio PBR reflection environment with pure transparent background (zero grey backdrop)
+  // Studio PBR reflection environment with pure transparent background (skip heavy PMREM bake on mobile)
   useEffect(() => {
     gl.setClearColor(0x000000, 0);
     scene.background = null;
+    if (isMobile || isSoftwareGl) {
+      scene.environment = null;
+      return;
+    }
     const pmrem = new THREE.PMREMGenerator(gl);
     const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = envTex;
@@ -60,7 +66,17 @@ export function VietnamGlobeScene({
       envTex.dispose();
       pmrem.dispose();
     };
-  }, [gl, scene]);
+  }, [gl, scene, isMobile, isSoftwareGl]);
+
+  // On software WebGL (e.g. SwiftShader), pace invalidations smoothly so UI & scroll never stall
+  useEffect(() => {
+    if (!isSoftwareGl) return;
+    invalidate();
+    const timer = window.setInterval(() => {
+      invalidate();
+    }, 160);
+    return () => window.clearInterval(timer);
+  }, [isSoftwareGl, invalidate, activeHubId, focusHubSignal, cameraPreset]);
 
   // 1. Initialize vasturiano/three-globe with real NASA Earth day, topology bump & water specular maps
   const globeInstance = useMemo(() => {
@@ -103,9 +119,10 @@ export function VietnamGlobeScene({
       host.add(globeInstance);
     }
 
+    const aniso = isMobile || isSoftwareGl ? 1 : gl.capabilities.getMaxAnisotropy();
     const loader = new THREE.TextureLoader();
     const waterTex = loader.load(EARTH_TEXTURE_URLS.water, (tex) => {
-      tex.anisotropy = gl.capabilities.getMaxAnisotropy();
+      tex.anisotropy = aniso;
       const mat = globeInstance.globeMaterial() as THREE.MeshPhongMaterial;
       mat.specularMap = tex;
       mat.specular = new THREE.Color('#7dd3fc');
@@ -121,17 +138,18 @@ export function VietnamGlobeScene({
       if (host) host.remove(globeInstance);
       waterTex.dispose();
     };
-  }, [globeInstance, gl]);
+  }, [globeInstance, gl, isMobile, isSoftwareGl]);
 
   // 2. Load Cloud Map (1.008x layer) & Flag Canvas Texture
   const { cloudsTex, flagTex } = useMemo(() => {
+    const aniso = isMobile || isSoftwareGl ? 1 : gl.capabilities.getMaxAnisotropy();
     const loader = new THREE.TextureLoader();
     const cTex = loader.load(EARTH_TEXTURE_URLS.clouds);
     cTex.colorSpace = THREE.SRGBColorSpace;
-    cTex.anisotropy = gl.capabilities.getMaxAnisotropy();
-    const fTex = createVietnamFlagTexture(gl.capabilities.getMaxAnisotropy());
+    cTex.anisotropy = aniso;
+    const fTex = createVietnamFlagTexture(aniso);
     return { cloudsTex: cTex, flagTex: fTex };
-  }, [gl]);
+  }, [gl, isMobile, isSoftwareGl]);
 
   useEffect(() => {
     return () => {
@@ -267,11 +285,11 @@ export function VietnamGlobeScene({
     const dt = Math.min(delta, 0.05);
     const t = state.clock.getElapsedTime();
 
-    if (!isSoftwareGl && !lowFpsTriggeredRef.current && delta > 0) {
+    if (!isSoftwareGl && !lowFpsTriggeredRef.current && delta > 0 && t > 2.5) {
       const fps = 1 / delta;
-      if (fps < 22) {
+      if (fps < 16) {
         lowFpsStreakRef.current += 1;
-        if (lowFpsStreakRef.current > 45) {
+        if (lowFpsStreakRef.current > 60) {
           lowFpsTriggeredRef.current = true;
           onLowFpsDetected();
         }
@@ -379,7 +397,9 @@ export function VietnamGlobeScene({
 
         {/* Layer 2 (1.008x): Independently Drifting Semi-Transparent Satellite Cloud Shell */}
         <mesh ref={cloudsRef}>
-          <sphereGeometry args={[GLOBE_RADIUS * 1.008, 64, 64]} />
+          <sphereGeometry
+            args={[GLOBE_RADIUS * 1.008, isMobile || isSoftwareGl ? 32 : 56, isMobile || isSoftwareGl ? 32 : 56]}
+          />
           <meshStandardMaterial
             map={cloudsTex}
             transparent
@@ -391,12 +411,14 @@ export function VietnamGlobeScene({
 
         {/* Layer 3 (1.03x): Custom Cyan Rayleigh Fresnel Atmosphere Halo (#22d3ee / #38bdf8) */}
         <mesh material={atmosphereMaterial}>
-          <sphereGeometry args={[GLOBE_RADIUS * 1.03, 64, 64]} />
+          <sphereGeometry
+            args={[GLOBE_RADIUS * 1.03, isMobile || isSoftwareGl ? 32 : 56, isMobile || isSoftwareGl ? 32 : 56]}
+          />
         </mesh>
 
         {/* Subtle Cyan Orbital Meridian */}
         <mesh rotation={[Math.PI / 2.25, 0.22, 0]}>
-          <torusGeometry args={[GLOBE_RADIUS * 1.16, 0.45, 12, 128]} />
+          <torusGeometry args={[GLOBE_RADIUS * 1.16, 0.45, 8, isMobile || isSoftwareGl ? 48 : 96]} />
           <meshStandardMaterial color="#38bdf8" metalness={0.85} roughness={0.22} />
         </mesh>
 

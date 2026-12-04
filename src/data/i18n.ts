@@ -12,6 +12,11 @@ export const COPY = {
     },
     hero: {
       role: 'Frontend UI-to-Code Specialist',
+      typedRoles: [
+        'Frontend UI-to-Code Specialist',
+        'Chuyên gia React, Three.js & GLSL',
+        'Biến thiết kế Figma thành Web 60 FPS',
+      ],
       headline: 'Hiện thực hóa mọi ý tưởng của bạn',
       subcopy:
         'Biến thiết kế Figma thành trải nghiệm React, Three.js & GLSL chuẩn 60fps.',
@@ -111,6 +116,56 @@ export const COPY = {
           desc: 'Đạt chuẩn Lighthouse và giao mã nguồn sạch.',
         },
       ],
+      skills: {
+        kicker: 'Năng lực chuyên sâu',
+        title: 'Kỹ năng Frontend & 3D WebGL',
+        subtitle:
+          'Kết hợp kiến trúc UI React sắc nét và đồ họa shader thời gian thực chuẩn 60 khung hình/giây.',
+        columns: [
+          {
+            group: 'Frontend Architecture',
+            badge: 'UI-to-Code',
+            items: [
+              {
+                name: 'React 19, TypeScript & Tailwind v4',
+                level: 99,
+                detail: 'Hệ thống Design Token, Component sạch và không sai số pixel.',
+              },
+              {
+                name: 'GSAP ScrollTrigger, Motion & Lenis',
+                level: 97,
+                detail: 'Điều phối cuộn mượt, hiện chữ theo lớp blur và lọc lưới tự động.',
+              },
+              {
+                name: 'Tối ưu GPU & Core Web Vitals',
+                level: 98,
+                detail: 'Lighthouse 99+, tách lớp compositor và giảm tải mobile.',
+              },
+            ],
+          },
+          {
+            group: '3D Spatial & Shaders',
+            badge: 'WebGL Craft',
+            items: [
+              {
+                name: 'Three.js & React Three Fiber',
+                level: 96,
+                detail: 'Cảnh 3D Địa cầu tương tác, ánh sáng studio và tải asset gọn nhẹ.',
+              },
+              {
+                name: 'GLSL Shader & OGL Liquid',
+                level: 95,
+                detail: 'Sóng đại dương phản hồi vận tốc cuộn và biến dạng ảnh thời gian thực.',
+              },
+              {
+                name: 'SplitType, Splitting & Anime.js',
+                level: 97,
+                detail: 'Tách chữ điện ảnh, vẽ đường nét vector SVG và đếm số liệu mượt.',
+              },
+            ],
+          },
+        ],
+      },
     },
     testimonials: {
       kicker: 'Khách hàng nói gì',
@@ -206,6 +261,11 @@ export const COPY = {
     },
     hero: {
       role: 'Frontend UI-to-Code Specialist',
+      typedRoles: [
+        'Frontend UI-to-Code Specialist',
+        'React, Three.js & GLSL Engineer',
+        'Pixel-Perfect Figma to 60 FPS Web',
+      ],
       headline: 'Bringing Every Idea to Life',
       subcopy:
         'Translating Figma files into fluid 60fps React, Three.js & GLSL builds.',
@@ -305,6 +365,56 @@ export const COPY = {
           desc: 'Lighthouse tuning and clean repository delivery.',
         },
       ],
+      skills: {
+        kicker: 'Core Engineering',
+        title: 'Frontend & 3D WebGL Stack',
+        subtitle:
+          'Pairing crisp React interface engineering with real-time 60fps shaders and typographic motion.',
+        columns: [
+          {
+            group: 'Frontend Architecture',
+            badge: 'UI-to-Code',
+            items: [
+              {
+                name: 'React 19, TypeScript & Tailwind v4',
+                level: 99,
+                detail: 'Design-token systems and modular UI under 1px Figma variance.',
+              },
+              {
+                name: 'GSAP ScrollTrigger, Motion & Lenis',
+                level: 97,
+                detail: 'Choreographed scroll inertia, blur-to-clear typography, and grid transitions.',
+              },
+              {
+                name: 'GPU Compositing & Core Web Vitals',
+                level: 98,
+                detail: '99+ Lighthouse tuning with mobile layer isolation.',
+              },
+            ],
+          },
+          {
+            group: '3D Spatial & Shaders',
+            badge: 'WebGL Craft',
+            items: [
+              {
+                name: 'Three.js & React Three Fiber',
+                level: 96,
+                detail: 'Interactive 3D Earth scenes, studio lighting, and viewport-paused loops.',
+              },
+              {
+                name: 'GLSL Shaders & OGL Liquid',
+                level: 95,
+                detail: 'Scroll-reactive ocean waves and real-time distortion planes.',
+              },
+              {
+                name: 'SplitType, Splitting & Anime.js',
+                level: 97,
+                detail: 'Kinetic headline choreography, SVG vector strokes, and stat counters.',
+              },
+            ],
+          },
+        ],
+      },
     },
     testimonials: {
       kicker: 'Endorsements',

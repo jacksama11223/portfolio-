@@ -65,112 +65,165 @@ export function LiquidShaderImage({ src, alt, className = '' }: LiquidShaderImag
       window.innerWidth < 768 ||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    if (isLite) return;
-
-    const container = containerRef.current;
-    if (!container) return;
-
-    let renderer: Renderer;
-    let rafId = 0;
-    let disposed = false;
-    let textureUploaded = false;
-
+    let isSoftwareGl = false;
     try {
-      renderer = new Renderer({
-        dpr: Math.min(window.devicePixelRatio || 1, 1.5),
-        alpha: true,
-        premultipliedAlpha: false,
-      });
+      const probe = document.createElement('canvas');
+      const pgl = probe.getContext('webgl2') || probe.getContext('webgl');
+      if (pgl) {
+        const ext = pgl.getExtension('WEBGL_debug_renderer_info');
+        const gpu = String(pgl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : pgl.RENDERER));
+        isSoftwareGl = /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+        pgl.getExtension('WEBGL_lose_context')?.loseContext();
+      }
     } catch {
-      return;
+      isSoftwareGl = false;
     }
 
-    const gl = renderer.gl;
-    gl.clearColor(0, 0, 0, 0);
-    gl.canvas.style.position = 'absolute';
-    gl.canvas.style.inset = '0';
-    gl.canvas.style.width = '100%';
-    gl.canvas.style.height = '100%';
-    gl.canvas.style.display = 'block';
-    gl.canvas.style.pointerEvents = 'none';
-    gl.canvas.style.transition = 'opacity 320ms ease';
-    gl.canvas.style.opacity = '0';
-    container.appendChild(gl.canvas);
+    if (isLite || isSoftwareGl) return;
 
-    const texture = new Texture(gl, { generateMipmaps: false });
-    const geometry = new Triangle(gl);
-    const program = new Program(gl, {
-      vertex: VERTEX,
-      fragment: FRAGMENT,
-      transparent: true,
-      uniforms: {
-        tMap: { value: texture },
-        uTime: { value: 0 },
-        uHover: { value: 0 },
-        uMouse: { value: [0.5, 0.5] },
-      },
-    });
-    const mesh = new Mesh(gl, { geometry, program });
+    const container = containerRef.current;
+    if (!container || typeof IntersectionObserver === 'undefined') return;
 
-    const resize = () => {
-      if (!container || disposed) return;
-      const w = container.clientWidth || 640;
-      const h = container.clientHeight || 360;
-      renderer.setSize(w, h);
-    };
-    resize();
+    let disposed = false;
+    let activeCleanup: (() => void) | null = null;
+    let mountTimer = 0;
 
-    const ro = new ResizeObserver(resize);
-    ro.observe(container);
-    window.addEventListener('resize', resize);
+    const mountWebGL = () => {
+      if (disposed || activeCleanup) return;
 
-    const texImg = new Image();
-    texImg.crossOrigin = 'anonymous';
-    texImg.referrerPolicy = 'no-referrer';
-    texImg.onload = () => {
-      if (disposed || texImg.naturalWidth === 0) return;
+      let renderer: Renderer;
+      let rafId = 0;
+      let mountedDisposed = false;
+      let textureUploaded = false;
+
       try {
-        texture.image = texImg;
-        textureUploaded = true;
-        renderer.render({ scene: mesh });
-        gl.canvas.style.opacity = '1';
-        setTextureReady(true);
+        renderer = new Renderer({
+          dpr: Math.min(window.devicePixelRatio || 1, 1.25),
+          alpha: true,
+          premultipliedAlpha: false,
+        });
       } catch {
+        return;
+      }
+
+      const gl = renderer.gl;
+      gl.clearColor(0, 0, 0, 0);
+      gl.canvas.style.position = 'absolute';
+      gl.canvas.style.inset = '0';
+      gl.canvas.style.width = '100%';
+      gl.canvas.style.height = '100%';
+      gl.canvas.style.display = 'block';
+      gl.canvas.style.pointerEvents = 'none';
+      gl.canvas.style.transition = 'opacity 260ms ease';
+      gl.canvas.style.opacity = '0';
+      container.appendChild(gl.canvas);
+
+      const texture = new Texture(gl, { generateMipmaps: false });
+      const geometry = new Triangle(gl);
+      const program = new Program(gl, {
+        vertex: VERTEX,
+        fragment: FRAGMENT,
+        transparent: true,
+        uniforms: {
+          tMap: { value: texture },
+          uTime: { value: 0 },
+          uHover: { value: 0 },
+          uMouse: { value: [0.5, 0.5] },
+        },
+      });
+      const mesh = new Mesh(gl, { geometry, program });
+
+      const resize = () => {
+        if (!container || mountedDisposed) return;
+        const w = container.clientWidth || 640;
+        const h = container.clientHeight || 360;
+        renderer.setSize(w, h);
+      };
+      resize();
+
+      const ro = new ResizeObserver(resize);
+      ro.observe(container);
+
+      const texImg = new Image();
+      texImg.crossOrigin = 'anonymous';
+      texImg.referrerPolicy = 'no-referrer';
+      texImg.onload = () => {
+        if (mountedDisposed || texImg.naturalWidth === 0) return;
+        try {
+          texture.image = texImg;
+          textureUploaded = true;
+          renderer.render({ scene: mesh });
+          gl.canvas.style.opacity = '1';
+          setTextureReady(true);
+        } catch {
+          gl.canvas.style.opacity = '0';
+          setTextureReady(false);
+        }
+      };
+      texImg.onerror = () => {
         gl.canvas.style.opacity = '0';
         setTextureReady(false);
-      }
-    };
-    texImg.onerror = () => {
-      gl.canvas.style.opacity = '0';
-      setTextureReady(false);
-    };
-    texImg.src = src;
+      };
+      texImg.src = src;
 
-    let hoverCurrent = 0;
-    const renderLoop = (time: number) => {
-      if (disposed) return;
-      if (textureUploaded) {
-        const scrollBoost = Math.min(Math.abs(scrollBridge.velocity) * 0.015, 0.42);
-        const targetHover = Math.max(hoverTargetRef.current, scrollBoost);
-        hoverCurrent += (targetHover - hoverCurrent) * 0.12;
-        program.uniforms.uTime.value = time * 0.001;
-        program.uniforms.uHover.value = hoverCurrent;
-        program.uniforms.uMouse.value = mouseRef.current;
-        renderer.render({ scene: mesh });
-      }
+      let hoverCurrent = 0;
+      const renderLoop = (time: number) => {
+        if (mountedDisposed) return;
+        if (textureUploaded) {
+          const scrollBoost = Math.min(Math.abs(scrollBridge.velocity) * 0.015, 0.42);
+          const targetHover = Math.max(hoverTargetRef.current, scrollBoost);
+          if (targetHover > 0.002 || hoverCurrent > 0.002) {
+            hoverCurrent += (targetHover - hoverCurrent) * 0.12;
+            program.uniforms.uTime.value = time * 0.001;
+            program.uniforms.uHover.value = hoverCurrent;
+            program.uniforms.uMouse.value = mouseRef.current;
+            renderer.render({ scene: mesh });
+          }
+        }
+        rafId = window.requestAnimationFrame(renderLoop);
+      };
       rafId = window.requestAnimationFrame(renderLoop);
+
+      activeCleanup = () => {
+        mountedDisposed = true;
+        if (rafId) window.cancelAnimationFrame(rafId);
+        ro.disconnect();
+        if (gl.canvas.parentNode === container) {
+          container.removeChild(gl.canvas);
+        }
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+        activeCleanup = null;
+      };
     };
-    rafId = window.requestAnimationFrame(renderLoop);
+
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          if (!mountTimer && !activeCleanup) {
+            mountTimer = window.setTimeout(() => {
+              mountTimer = 0;
+              mountWebGL();
+            }, 60);
+          }
+        } else {
+          if (mountTimer) {
+            window.clearTimeout(mountTimer);
+            mountTimer = 0;
+          }
+          if (activeCleanup) {
+            activeCleanup();
+          }
+        }
+      },
+      { threshold: 0.02, rootMargin: '40px' }
+    );
+    io.observe(container);
 
     return () => {
       disposed = true;
-      window.cancelAnimationFrame(rafId);
-      ro.disconnect();
-      window.removeEventListener('resize', resize);
-      if (gl.canvas.parentNode === container) {
-        container.removeChild(gl.canvas);
-      }
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      if (mountTimer) window.clearTimeout(mountTimer);
+      io.disconnect();
+      activeCleanup?.();
     };
   }, [src, performanceMode, detectedLowFps]);
 

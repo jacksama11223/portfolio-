@@ -17,7 +17,7 @@ void main() {
 `;
 
 const FRAGMENT_SHADER = `
-precision highp float;
+precision mediump float;
 uniform float uTime;
 uniform float uScroll;
 uniform float uVelocity;
@@ -95,9 +95,24 @@ export function UnseenOceanBackdrop() {
     let rafId = 0;
     let disposed = false;
 
+    let softwareGl = false;
+    try {
+      const probe = document.createElement('canvas');
+      const pgl = probe.getContext('webgl2') || probe.getContext('webgl');
+      if (pgl) {
+        const ext = pgl.getExtension('WEBGL_debug_renderer_info');
+        const gpu = String(pgl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : pgl.RENDERER));
+        softwareGl = /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+        pgl.getExtension('WEBGL_lose_context')?.loseContext();
+      }
+    } catch {
+      softwareGl = false;
+    }
+
+    const isCompact = window.innerWidth < 1024;
     try {
       renderer = new Renderer({
-        dpr: Math.min(window.devicePixelRatio || 1, 1.25),
+        dpr: softwareGl ? 0.3 : isCompact ? 0.65 : 0.8,
         alpha: false,
       });
     } catch {
@@ -137,9 +152,14 @@ export function UnseenOceanBackdrop() {
     let my = 0;
     let scrollS = 0;
     let velS = 0;
+    let isDocVisible = true;
 
     const tick = (now: number) => {
       if (disposed) return;
+      if (!isDocVisible) {
+        rafId = 0;
+        return;
+      }
       mx += (scrollBridge.pointerX - mx) * 0.06;
       my += (scrollBridge.pointerY - my) * 0.06;
       scrollS += (scrollBridge.progress - scrollS) * 0.08;
@@ -151,13 +171,31 @@ export function UnseenOceanBackdrop() {
       program.uniforms.uMouse.value = [mx, my];
 
       renderer.render({ scene: mesh });
-      rafId = window.requestAnimationFrame(tick);
+      if (softwareGl) {
+        rafId = window.setTimeout(() => {
+          if (!disposed && isDocVisible) tick(performance.now());
+        }, 180);
+      } else {
+        rafId = window.requestAnimationFrame(tick);
+      }
     };
     rafId = window.requestAnimationFrame(tick);
 
+    const onVisibilityChange = () => {
+      isDocVisible = typeof document !== 'undefined' ? !document.hidden : true;
+      if (isDocVisible && !rafId && !disposed) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
     return () => {
       disposed = true;
-      window.cancelAnimationFrame(rafId);
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        window.clearTimeout(rafId);
+      }
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('resize', resize);
       if (gl.canvas.parentNode === host) {
         host.removeChild(gl.canvas);
@@ -166,47 +204,48 @@ export function UnseenOceanBackdrop() {
     };
   }, [isLite]);
 
-  const particleOptions = useMemo(
-    () => ({
+  const particleOptions = useMemo(() => {
+    const mobileViewport = typeof window !== 'undefined' && window.innerWidth < 768;
+    return {
       fullScreen: { enable: false },
-      fpsLimit: 60,
-      detectRetina: true,
+      fpsLimit: mobileViewport ? 24 : 30,
+      detectRetina: false,
       particles: {
-        number: { value: 52, density: { enable: true } },
+        number: { value: mobileViewport ? 18 : 36, density: { enable: true } },
         color: { value: ['#0284c7', '#0ea5e9', '#38bdf8', '#ffffff'] },
         opacity: { value: { min: 0.38, max: 0.85 } },
-        size: { value: { min: 2.0, max: 4.8 } },
+        size: { value: { min: 2.0, max: 4.6 } },
         move: {
           enable: true,
-          speed: 1.05,
+          speed: 1.0,
           direction: 'top-right' as const,
           outModes: { default: 'out' as const },
         },
         links: {
           enable: true,
-          distance: 150,
+          distance: 145,
           color: '#0ea5e9',
-          opacity: 0.34,
-          width: 1.2,
+          opacity: 0.32,
+          width: 1.1,
         },
       },
       interactivity: {
         events: {
-          onHover: { enable: true, mode: 'grab' },
+          onHover: { enable: !mobileViewport, mode: 'grab' },
         },
         modes: {
-          grab: { distance: 170, links: { opacity: 0.55 } },
+          grab: { distance: 160, links: { opacity: 0.5 } },
         },
       },
-    }),
-    []
-  );
+    };
+  }, []);
 
   return (
     <div
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#DFF2FE]"
       style={{
+        contain: 'strict',
         backgroundImage:
           'radial-gradient(circle at 78% 18%, rgba(56, 189, 248, 0.45), transparent 52%), radial-gradient(circle at 15% 76%, rgba(2, 132, 199, 0.28), transparent 58%), radial-gradient(circle at 50% 45%, rgba(125, 211, 252, 0.32), transparent 65%)',
       }}

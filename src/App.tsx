@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { collection, onSnapshot, orderBy, query } from 'firebase/firestore';
+import AOS from 'aos';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
@@ -50,6 +51,13 @@ function PortfolioApp() {
   const setSelectedComparisonId = usePortfolioStore((s) => s.setSelectedComparisonId);
 
   useEffect(() => {
+    AOS.init({
+      duration: 650,
+      easing: 'ease-out-cubic',
+      once: true,
+      offset: 36,
+    });
+
     const onPointerMove = (e: MouseEvent) => {
       scrollBridge.pointerX = (e.clientX / window.innerWidth) * 2 - 1;
       scrollBridge.pointerY = -(e.clientY / window.innerHeight) * 2 + 1;
@@ -61,8 +69,10 @@ function PortfolioApp() {
       return () => window.removeEventListener('mousemove', onPointerMove);
     }
 
+    const isMobileViewport = window.innerWidth < 768;
     const lenis = new Lenis({
-      duration: 1.15,
+      duration: isMobileViewport ? 0.85 : 0.95,
+      lerp: isMobileViewport ? 0.14 : 0.1,
       smoothWheel: true,
     });
     lenis.on('scroll', (e: { progress?: number; velocity?: number }) => {
@@ -75,7 +85,7 @@ function PortfolioApp() {
       lenis.raf(time * 1000);
     };
     gsap.ticker.add(tickerFn);
-    gsap.ticker.lagSmoothing(0);
+    gsap.ticker.lagSmoothing(500, 33);
 
     let rellaxInstance: any = null;
     if (window.innerWidth >= 1024 && document.querySelector('.rellax-layer')) {
@@ -252,8 +262,8 @@ function PortfolioApp() {
         <ConversionHub />
       </main>
 
-      <footer className="relative z-10 border-t border-[#0A2540]/12 bg-transparent px-6 py-10 text-base text-[#335470]">
-        <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-4">
+      <footer className="relative z-10 border-t border-[#0A2540]/12 bg-transparent px-4 py-6 text-xs text-[#335470] sm:px-6 sm:py-10 sm:text-base">
+        <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-3 sm:gap-4">
           <span className="font-semibold text-[#0A2540]">
             © 2026 JackDEV — Frontend UI-to-Code Specialist
           </span>

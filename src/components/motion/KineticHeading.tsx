@@ -29,6 +29,8 @@ export function KineticHeading({
       return;
     }
 
+    const isMobile = window.innerWidth < 768;
+
     const split = new SplitType(el, {
       types: 'lines,words,chars',
       lineClass: 'split-line overflow-hidden block',
@@ -45,21 +47,36 @@ export function KineticHeading({
     const ctx = gsap.context(() => {
       gsap.fromTo(
         chars,
-        { yPercent: 110, opacity: 0, rotateX: -28 },
+        isMobile
+          ? {
+              yPercent: 75,
+              opacity: 0,
+              filter: 'blur(5px)',
+              willChange: 'transform, opacity, filter',
+            }
+          : {
+              yPercent: 100,
+              opacity: 0,
+              rotateX: -24,
+              filter: 'blur(6px)',
+              willChange: 'transform, opacity, filter',
+            },
         {
           yPercent: 0,
           opacity: 1,
-          rotateX: 0,
-          duration: 0.78,
-          stagger: 0.014,
-          ease: 'power4.out',
-          clearProps: 'transform',
+          filter: 'blur(0px)',
+          ...(isMobile ? {} : { rotateX: 0 }),
+          duration: isMobile ? 0.56 : 0.66,
+          stagger: isMobile ? 0.008 : 0.013,
+          ease: isMobile ? 'power3.out' : 'power4.out',
+          force3D: true,
+          clearProps: 'transform,filter,willChange',
           ...(immediate
             ? {}
             : {
                 scrollTrigger: {
                   trigger: el,
-                  start: 'top 90%',
+                  start: 'top 92%',
                   once: true,
                 },
               }),

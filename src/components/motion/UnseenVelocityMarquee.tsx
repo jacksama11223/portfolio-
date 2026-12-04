@@ -1,8 +1,13 @@
 import gsap from 'gsap';
 import { Observer } from 'gsap/Observer';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import MarqueePkg from 'react-fast-marquee';
+import { cn } from '../../lib/cn';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
+
+const Marquee = ((MarqueePkg as unknown as { default?: typeof MarqueePkg }).default ??
+  MarqueePkg) as typeof MarqueePkg;
 
 gsap.registerPlugin(Observer, ScrollTrigger);
 
@@ -12,51 +17,68 @@ interface UnseenVelocityMarqueeProps {
   reverseDefault?: boolean;
 }
 
+/**
+ * Combines react-fast-marquee smooth infinite track with GSAP Observer + ScrollTrigger.
+ * Modulates Web Animation playbackRate directly on compositor without React state re-renders.
+ */
 export function UnseenVelocityMarquee({
   items,
   accent = false,
   reverseDefault = false,
 }: UnseenVelocityMarqueeProps) {
-  const trackRef = useRef<HTMLDivElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const performanceMode = usePortfolioStore((s) => s.performanceMode);
 
+  const [direction, setDirection] = useState<'left' | 'right'>(
+    reverseDefault ? 'right' : 'left'
+  );
+  const lastDirectionRef = useRef<'left' | 'right'>(reverseDefault ? 'right' : 'left');
+
   useEffect(() => {
-    const track = trackRef.current;
     const wrap = wrapRef.current;
-    if (!track || !wrap) return;
+    if (!wrap) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-    const baseDirection = reverseDefault ? 1 : -1;
-    let direction = baseDirection;
-    let velocityBoost = 1;
+    const baseDirection: 'left' | 'right' = reverseDefault ? 'right' : 'left';
+    const oppositeDirection: 'left' | 'right' = reverseDefault ? 'left' : 'right';
+    const rateState = { value: 1 };
+
+    const applyPlaybackRate = (rate: number) => {
+      const tracks = wrap.querySelectorAll<HTMLElement>('.rfm-marquee');
+      tracks.forEach((track) => {
+        track.getAnimations?.().forEach((anim) => {
+          try {
+            anim.updatePlaybackRate(rate);
+          } catch {
+            // fallback safely on browsers without updatePlaybackRate
+          }
+        });
+      });
+    };
 
     const ctx = gsap.context(() => {
-      const loopAnim = gsap.to(track, {
-        xPercent: -50,
-        repeat: -1,
-        duration: 24,
-        ease: 'none',
-      });
-      loopAnim.timeScale(direction);
-
       const obs = Observer.create({
         target: window,
         type: 'wheel,touch,scroll',
         onChangeY(self) {
           if (self.deltaY === 0) return;
-          direction = self.deltaY > 0 ? baseDirection : -baseDirection;
-          const speed = Math.min(Math.abs(self.velocityY) * 0.0022, 3.8);
-          velocityBoost = 1 + speed;
-          gsap.to(loopAnim, {
-            timeScale: direction * velocityBoost,
-            duration: 0.28,
+          const nextDir = self.deltaY > 0 ? baseDirection : oppositeDirection;
+          if (nextDir !== lastDirectionRef.current) {
+            lastDirectionRef.current = nextDir;
+            setDirection(nextDir);
+          }
+          const targetRate = Math.min(2.6, 1 + Math.abs(self.velocityY) * 0.0014);
+          gsap.to(rateState, {
+            value: targetRate,
+            duration: 0.25,
             overwrite: true,
+            onUpdate: () => applyPlaybackRate(rateState.value),
             onComplete: () => {
-              gsap.to(loopAnim, {
-                timeScale: direction,
-                duration: 0.9,
+              gsap.to(rateState, {
+                value: 1,
+                duration: 0.85,
                 ease: 'power2.out',
+                onUpdate: () => applyPlaybackRate(rateState.value),
               });
             },
           });
@@ -68,9 +90,9 @@ export function UnseenVelocityMarquee({
         start: 'top bottom',
         end: 'bottom top',
         onUpdate(self) {
-          const vel = Math.min(Math.abs(self.getVelocity()) / 950, 2.5);
-          if (vel > 0.15) {
-            loopAnim.timeScale(direction * (1 + vel));
+          const boost = Math.min(1.5, Math.abs(self.getVelocity()) / 1200);
+          if (boost > 0.12) {
+            applyPlaybackRate(1 + boost);
           }
         },
       });
@@ -83,37 +105,41 @@ export function UnseenVelocityMarquee({
     return () => ctx.revert();
   }, [reverseDefault, performanceMode]);
 
-  const repeated = [...items, ...items, ...items, ...items];
-
   return (
     <div
       ref={wrapRef}
       aria-hidden="true"
-      className="relative z-10 w-full overflow-hidden py-6 sm:py-8 select-none"
+      data-testid="fast-marquee-strip"
+      className="relative z-10 w-full overflow-hidden py-3.5 select-none sm:py-8"
     >
-      <div
-        ref={trackRef}
-        className="flex w-max items-center whitespace-nowrap will-change-transform"
+      <Marquee
+        autoFill
+        direction={direction}
+        speed={48}
+        gradient={false}
+        pauseOnHover
+        className="overflow-hidden"
       >
-        {repeated.map((label, idx) => (
+        {items.map((label, idx) => (
           <div key={`${label}-${idx}`} className="flex items-center">
             <span
-              className={`font-display text-5xl font-bold tracking-tight sm:text-7xl lg:text-8xl ${
+              className={cn(
+                'font-display text-2xl font-bold tracking-tight sm:text-7xl lg:text-8xl',
                 idx % 2 === 0
                   ? accent
                     ? 'text-[#0284C7]/90'
                     : 'text-[#0A2540]'
                   : 'font-editorial italic font-semibold text-[#0284C7]/45'
-              }`}
+              )}
             >
               {label}
             </span>
-            <span className="mx-6 font-mono-tech text-2xl font-bold text-[#22D3EE] sm:mx-10 sm:text-3xl">
+            <span className="mx-3.5 font-mono-tech text-lg font-bold text-[#22D3EE] sm:mx-10 sm:text-3xl">
               ✦
             </span>
           </div>
         ))}
-      </div>
+      </Marquee>
     </div>
   );
 }

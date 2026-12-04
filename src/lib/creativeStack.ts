@@ -26,7 +26,6 @@ import { Curtains, Plane } from 'curtainsjs';
 import * as OGL from 'ogl';
 import createREGL from 'regl';
 import * as TheatreCore from '@theatre/core';
-import TheatreStudio from '@theatre/studio';
 import * as UIKit from '@react-three/uikit';
 import { Text as TroikaText } from 'troika-three-text';
 import * as Leva from 'leva';
@@ -53,8 +52,7 @@ import * as RadixUI from 'radix-ui';
 import * as SwiperReact from 'swiper/react';
 import * as Vaul from 'vaul';
 import * as LucideIcons from 'lucide-react';
-import { clsx } from 'clsx';
-import { twMerge } from 'tailwind-merge';
+import { cn } from './cn';
 import * as ReactQuery from '@tanstack/react-query';
 import { Toaster, toast } from 'sonner';
 
@@ -97,7 +95,6 @@ export const CREATIVE_STACK_MODULES = {
     OGL,
     createREGL,
     TheatreCore,
-    TheatreStudio,
     UIKit,
     TroikaText,
     Leva,
@@ -124,8 +121,7 @@ export const CREATIVE_STACK_MODULES = {
     SwiperReact,
     Vaul,
     LucideIcons,
-    clsx,
-    twMerge,
+    cn,
     ReactQuery,
     Toaster,
     toast,
@@ -146,6 +142,4 @@ export const CREATIVE_STACK_MODULES = {
   },
 };
 
-export function cn(...inputs: Parameters<typeof clsx>) {
-  return twMerge(clsx(inputs));
-}
+export { cn };

@@ -6,7 +6,10 @@ import { getCopy } from '../../data/i18n';
 import { audioEngine } from '../../lib/audioEngine';
 import { db, handleFirestoreError, OperationType } from '../../lib/firebase';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
+import { BlurReveal } from '../motion/BlurReveal';
 import { KineticHeading } from '../motion/KineticHeading';
+import { ScrambleText } from '../motion/ScrambleText';
+import { SplittingText } from '../motion/SplittingText';
 
 const BUDGET_OPTIONS = [
   '10M – 25M VND / $500 – $1,000',
@@ -107,67 +110,69 @@ export function ConversionHub() {
   return (
     <section
       id="contact"
-      className="relative z-10 bg-transparent px-6 pb-20 pt-24 sm:pt-28"
+      className="relative z-10 bg-transparent px-4 pb-12 pt-12 sm:px-6 sm:pb-20 sm:pt-24 lg:pt-28"
     >
-      <div className="mx-auto grid max-w-[1360px] grid-cols-1 gap-12 lg:grid-cols-12">
+      <div className="mx-auto grid max-w-[1360px] grid-cols-1 gap-6 sm:gap-12 lg:grid-cols-12">
         <div className="lg:col-span-5">
-          <p className="font-mono-tech text-base font-semibold text-[#0284C7]">
+          <p className="font-mono-tech text-xs font-semibold text-[#0284C7] sm:text-base">
             07. {copy.kicker}
           </p>
           <KineticHeading
             as="h2"
             text={copy.title}
-            className="mt-2 font-display text-5xl font-bold leading-[0.98] tracking-tight text-[#0A2540] text-balance sm:text-6xl lg:text-7xl"
+            className="mt-1.5 font-display text-3xl font-bold leading-[1.0] tracking-tight text-[#0A2540] text-balance sm:mt-2 sm:text-6xl lg:text-7xl"
           />
-          <p className="mt-5 text-xl leading-relaxed text-[#335470]">
-            {copy.subtitle}
-          </p>
+          <SplittingText
+            text={copy.subtitle}
+            className="mt-3 text-sm leading-relaxed text-[#335470] sm:mt-5 sm:text-xl"
+          />
 
-          <div className="mt-8 space-y-3">
-            <div className="text-sm font-semibold text-[#335470]">{copy.directLabel}</div>
+          <BlurReveal aos className="mt-5 space-y-2.5 sm:mt-8 sm:space-y-3">
+            <div className="text-xs font-semibold text-[#335470] sm:text-sm">{copy.directLabel}</div>
             <a
               href="mailto:jacktayden@gmail.com?subject=JackDEV%20Project%20Inquiry"
-              className="flex items-center justify-between rounded-xl border border-[#0A2540]/15 bg-[#F4FAFF]/75 backdrop-blur-sm px-5 py-3.5 text-base font-medium text-[#0A2540] transition-colors hover:border-[#0284C7]"
+              className="flex items-center justify-between rounded-xl border border-[#0A2540]/15 isolate bg-[#F4FAFF]/82 backdrop-blur-[4px] px-4 py-2.5 text-sm font-medium text-[#0A2540] transition-colors hover:border-[#0284C7] md:bg-[#F4FAFF]/75 md:backdrop-blur-sm sm:px-5 sm:py-3.5 sm:text-base"
             >
-              <span className="inline-flex items-center gap-3">
-                <Mail className="h-5 w-5 text-[#0284C7]" />
+              <span className="inline-flex items-center gap-2.5 sm:gap-3">
+                <Mail className="h-4 w-4 text-[#0284C7] sm:h-5 sm:w-5" />
                 <span>Email · jacktayden@gmail.com</span>
               </span>
-              <span className="font-mono-tech text-sm font-semibold text-[#0284C7]">Direct</span>
+              <span className="font-mono-tech text-xs font-semibold text-[#0284C7] sm:text-sm">Direct</span>
             </a>
 
             <a
               href="https://zalo.me"
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-between rounded-xl border border-[#0A2540]/15 bg-[#F4FAFF]/75 backdrop-blur-sm px-5 py-3.5 text-base font-medium text-[#0A2540] transition-colors hover:border-[#0284C7]"
+              className="flex items-center justify-between rounded-xl border border-[#0A2540]/15 isolate bg-[#F4FAFF]/82 backdrop-blur-[4px] px-4 py-2.5 text-sm font-medium text-[#0A2540] transition-colors hover:border-[#0284C7] md:bg-[#F4FAFF]/75 md:backdrop-blur-sm sm:px-5 sm:py-3.5 sm:text-base"
             >
-              <span className="inline-flex items-center gap-3">
-                <MessageCircle className="h-5 w-5 text-[#0284C7]" />
+              <span className="inline-flex items-center gap-2.5 sm:gap-3">
+                <MessageCircle className="h-4 w-4 text-[#0284C7] sm:h-5 sm:w-5" />
                 <span>Zalo Studio · JackDEV VN</span>
               </span>
-              <span className="font-mono-tech text-sm text-[#335470]">Chat</span>
+              <span className="font-mono-tech text-xs text-[#335470] sm:text-sm">Chat</span>
             </a>
 
             <a
               href="https://t.me"
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-between rounded-xl border border-[#0A2540]/15 bg-[#F4FAFF]/75 backdrop-blur-sm px-5 py-3.5 text-base font-medium text-[#0A2540] transition-colors hover:border-[#0284C7]"
+              className="flex items-center justify-between rounded-xl border border-[#0A2540]/15 isolate bg-[#F4FAFF]/82 backdrop-blur-[4px] px-4 py-2.5 text-sm font-medium text-[#0A2540] transition-colors hover:border-[#0284C7] md:bg-[#F4FAFF]/75 md:backdrop-blur-sm sm:px-5 sm:py-3.5 sm:text-base"
             >
-              <span className="inline-flex items-center gap-3">
-                <Send className="h-5 w-5 text-[#0284C7]" />
+              <span className="inline-flex items-center gap-2.5 sm:gap-3">
+                <Send className="h-4 w-4 text-[#0284C7] sm:h-5 sm:w-5" />
                 <span>Telegram · @jackdev_studio</span>
               </span>
-              <span className="font-mono-tech text-sm text-[#335470]">Fast</span>
+              <span className="font-mono-tech text-xs text-[#335470] sm:text-sm">Fast</span>
             </a>
-          </div>
+          </BlurReveal>
         </div>
 
-        <form
-          onSubmit={handleSubmit}
-          className="space-y-5 rounded-2xl border border-[#0A2540]/15 bg-[#F4FAFF]/85 backdrop-blur-sm p-6 shadow-sm sm:p-8 lg:col-span-7"
-        >
+        <BlurReveal aos delayMs={80} className="lg:col-span-7">
+          <form
+            onSubmit={handleSubmit}
+            className="space-y-4 rounded-xl border border-[#0A2540]/15 isolate bg-[#F4FAFF]/86 backdrop-blur-[4px] p-4 shadow-sm sm:space-y-5 sm:rounded-2xl sm:p-8 md:bg-[#F4FAFF]/85 md:backdrop-blur-sm"
+          >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-sm font-semibold text-[#0A2540]">
@@ -316,9 +321,10 @@ export function ConversionHub() {
             disabled={submitting}
             className="w-full rounded-lg bg-[#0284C7] px-6 py-3.5 text-base font-semibold text-white transition-colors hover:bg-[#0369A1] disabled:opacity-60"
           >
-            {submitting ? copy.sending : copy.submitBtn}
+            {submitting ? copy.sending : <ScrambleText text={copy.submitBtn} />}
           </button>
-        </form>
+          </form>
+        </BlurReveal>
       </div>
     </section>
   );

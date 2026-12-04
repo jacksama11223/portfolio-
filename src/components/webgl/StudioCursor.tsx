@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 
 export function StudioCursor() {
+  const wrapRef = useRef<HTMLDivElement>(null);
   const dotRef = useRef<HTMLDivElement>(null);
   const ringRef = useRef<HTMLDivElement>(null);
-  const [label, setLabel] = useState<string>('');
-  const [visible, setVisible] = useState(false);
+  const labelRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     const finePointer = window.matchMedia('(pointer: fine)').matches;
@@ -16,22 +16,27 @@ export function StudioCursor() {
     let rx = mx;
     let ry = my;
     let rafId = 0;
+    let currentLabel = '';
 
-    const onMove = (e: MouseEvent) => {
-      mx = e.clientX;
-      my = e.clientY;
-      setVisible(true);
-
-      const target = (e.target as HTMLElement | null)?.closest('[data-cursor]');
-      const nextLabel = target?.getAttribute('data-cursor') || '';
-      setLabel(nextLabel);
+    const setCursorLabel = (nextLabel: string) => {
+      if (nextLabel === currentLabel) return;
+      currentLabel = nextLabel;
+      const ring = ringRef.current;
+      const span = labelRef.current;
+      if (!ring || !span) return;
+      span.textContent = nextLabel;
+      if (nextLabel) {
+        ring.className =
+          'fixed left-0 top-0 -ml-12 -mt-12 flex h-24 w-24 items-center justify-center rounded-full border-2 border-[#0284C7] bg-[#0284C7]/15 transition-[width,height,margin,background-color,border-color] duration-200';
+      } else {
+        ring.className =
+          'fixed left-0 top-0 -ml-5 -mt-5 flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#0A2540]/35 bg-transparent transition-[width,height,margin,background-color,border-color] duration-200';
+      }
     };
 
-    const onLeave = () => setVisible(false);
-
     const tick = () => {
-      rx += (mx - rx) * 0.16;
-      ry += (my - ry) * 0.16;
+      rx += (mx - rx) * 0.18;
+      ry += (my - ry) * 0.18;
 
       if (dotRef.current) {
         dotRef.current.style.transform = `translate3d(${mx}px, ${my}px, 0)`;
@@ -39,41 +44,66 @@ export function StudioCursor() {
       if (ringRef.current) {
         ringRef.current.style.transform = `translate3d(${rx}px, ${ry}px, 0)`;
       }
-      rafId = window.requestAnimationFrame(tick);
+
+      // Stop RAF automatically when cursor settles to save 100% idle CPU/GPU cycles
+      if (Math.abs(mx - rx) > 0.15 || Math.abs(my - ry) > 0.15) {
+        rafId = window.requestAnimationFrame(tick);
+      } else {
+        rafId = 0;
+      }
+    };
+
+    const onMove = (e: MouseEvent) => {
+      mx = e.clientX;
+      my = e.clientY;
+
+      if (wrapRef.current && wrapRef.current.style.opacity !== '1') {
+        wrapRef.current.style.opacity = '1';
+      }
+
+      const target = (e.target as HTMLElement | null)?.closest('[data-cursor]');
+      setCursorLabel(target?.getAttribute('data-cursor') || '');
+
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const onLeave = () => {
+      if (wrapRef.current) {
+        wrapRef.current.style.opacity = '0';
+      }
     };
 
     window.addEventListener('mousemove', onMove, { passive: true });
     document.addEventListener('mouseleave', onLeave);
-    rafId = window.requestAnimationFrame(tick);
 
     return () => {
       window.removeEventListener('mousemove', onMove);
       document.removeEventListener('mouseleave', onLeave);
-      window.cancelAnimationFrame(rafId);
+      if (rafId) window.cancelAnimationFrame(rafId);
     };
   }, []);
 
-  if (!visible) return null;
-
   return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[70] hidden md:block">
+    <div
+      ref={wrapRef}
+      aria-hidden="true"
+      style={{ opacity: 0 }}
+      className="pointer-events-none fixed inset-0 z-[70] hidden transition-opacity duration-150 md:block"
+    >
       <div
         ref={dotRef}
         className="fixed left-0 top-0 -ml-1 -mt-1 h-2.5 w-2.5 rounded-full bg-[#0284C7]"
       />
       <div
         ref={ringRef}
-        className={`fixed left-0 top-0 flex items-center justify-center rounded-full border-2 transition-[width,height,margin,background-color,border-color] duration-200 ${
-          label
-            ? '-ml-12 -mt-12 h-24 w-24 border-[#0284C7] bg-[#0284C7]/15'
-            : '-ml-5 -mt-5 h-10 w-10 border-[#0A2540]/35 bg-transparent'
-        }`}
+        className="fixed left-0 top-0 -ml-5 -mt-5 flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#0A2540]/35 bg-transparent transition-[width,height,margin,background-color,border-color] duration-200"
       >
-        {label && (
-          <span className="px-2 text-center font-mono-tech text-[11px] font-bold tracking-wider text-[#0A2540]">
-            {label}
-          </span>
-        )}
+        <span
+          ref={labelRef}
+          className="px-2 text-center font-mono-tech text-[11px] font-bold tracking-wider text-[#0A2540]"
+        />
       </div>
     </div>
   );

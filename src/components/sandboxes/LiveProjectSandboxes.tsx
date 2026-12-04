@@ -18,6 +18,7 @@ interface LiveSandboxProps {
   scrollRef?: RefObject<HTMLDivElement | null>;
   onScroll?: () => void;
   iframeHint?: string;
+  hideToolbar?: boolean;
 }
 
 function isSafeHttpUrl(url?: string): boolean {
@@ -36,30 +37,34 @@ export function LiveSandboxFrame({
   scrollRef,
   onScroll,
   iframeHint,
+  hideToolbar = false,
 }: LiveSandboxProps) {
   if (isSafeHttpUrl(liveUrl)) {
     return (
       <div className="relative flex h-full w-full flex-col bg-white">
-        <div className="flex items-center justify-between border-b border-[#0A2540]/12 bg-[#ECF6FD] px-4 py-2.5 text-sm text-[#335470]">
-          <span className="truncate font-mono-tech font-medium text-[#0A2540]">{liveUrl}</span>
-          <a
-            href={liveUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 font-semibold text-[#0284C7] hover:underline whitespace-nowrap shrink-0"
-          >
-            <ExternalLink className="h-4 w-4" />
-            <span>Open</span>
-          </a>
-        </div>
+        {!hideToolbar && (
+          <div className="flex items-center justify-between border-b border-[#0A2540]/12 bg-[#ECF6FD] px-4 py-2.5 text-sm text-[#335470]">
+            <span className="truncate font-mono-tech font-medium text-[#0A2540]">{liveUrl}</span>
+            <a
+              href={liveUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 font-semibold text-[#0284C7] hover:underline whitespace-nowrap shrink-0"
+            >
+              <ExternalLink className="h-4 w-4" />
+              <span>Open</span>
+            </a>
+          </div>
+        )}
         <iframe
           src={liveUrl}
           title="Live Web Preview"
+          loading="lazy"
           className="h-full w-full flex-1 border-0 bg-white"
           sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
           referrerPolicy="no-referrer"
         />
-        {iframeHint && (
+        {iframeHint && !hideToolbar && (
           <div className="border-t border-[#0A2540]/10 bg-[#F4FAFF] px-4 py-2 text-xs text-[#335470]">
             {iframeHint}
           </div>

@@ -281,7 +281,7 @@ async function run() {
       assert.ok(
         backdropSrc.includes('ParticlesProvider') &&
           backdropSrc.includes('loadSlim') &&
-          backdropSrc.includes('number: { value: 52'),
+          backdropSrc.includes('mobileViewport ? 18 : 36'),
         'UnseenOceanBackdrop must mount bright high-visibility @tsparticles motes'
       );
       assert.ok(
@@ -412,6 +412,460 @@ async function run() {
         assert.ok(body.includes('<title>JackDEV'), 'Served HTML missing JackDEV title');
         assert.ok(body.includes('<div id="root"></div>'), 'Served HTML missing React root container');
       } finally {
+        await server.close();
+      }
+    });
+
+    await step('8. Mobile 3D Earth, Borderless Comparison Lab & Zero-Lag GPU Optimization', async () => {
+      const heroCanvas = readText('src/components/webgl/HeroWebGLCanvas.tsx');
+      const globeScene = readText('src/components/webgl/VietnamGlobeScene.tsx');
+      const comparisonLab = readText('src/components/sections/ComparisonLab.tsx');
+      const drawerSrc = readText('src/components/modals/ProjectCaseStudyDrawer.tsx');
+      const liquidShader = readText('src/components/webgl/LiquidShaderImage.tsx');
+      const oceanBackdrop = readText('src/components/webgl/UnseenOceanBackdrop.tsx');
+      const studioCursor = readText('src/components/webgl/StudioCursor.tsx');
+
+      // 1. Mobile 3D Earth: lightweight dpr 1.0, geometry scaling, skip PMREM on mobile, frameloop pausing
+      assert.ok(
+        heroCanvas.includes('IntersectionObserver') &&
+          heroCanvas.includes('frameloop={inView ?') &&
+          heroCanvas.includes('isMobile ? 1 :') &&
+          heroCanvas.includes("touchAction: 'pan-y'"),
+        'HeroWebGLCanvas must pause frameloop off-screen, use dpr 1, and allow pan-y scroll on mobile'
+      );
+      assert.ok(
+        globeScene.includes('isMobile || isSoftwareGl ? 32 : 56') &&
+          globeScene.includes('if (isMobile || isSoftwareGl)'),
+        'VietnamGlobeScene must reduce geometry segments and skip PMREM cubemap baking on mobile'
+      );
+
+      // 2. True 100vw x 100vh Fullscreen viewers
+      assert.ok(
+        comparisonLab.includes('Maximize2') &&
+          comparisonLab.includes('h-screen w-screen') &&
+          comparisonLab.includes('setSplitPercent(0)') &&
+          comparisonLab.includes('hideToolbar'),
+        'ComparisonLab must expand edge-to-edge 100vw x 100vh, set 100% Web to 0%, and hide redundant toolbar'
+      );
+      assert.ok(
+        drawerSrc.includes('h-screen w-screen') &&
+          drawerSrc.includes('hideToolbar') &&
+          drawerSrc.includes('data-testid="project-live-viewport"'),
+        'ProjectCaseStudyDrawer must open live websites at true 100vw x 100vh edge-to-edge'
+      );
+
+      // 3. WebGL context pooling, mediump shader & zero-re-render cursor
+      assert.ok(
+        liquidShader.includes('IntersectionObserver') &&
+          liquidShader.includes('mountWebGL') &&
+          liquidShader.includes('activeCleanup'),
+        'LiquidShaderImage must mount WebGL only in view and dispose context off-screen'
+      );
+      assert.ok(
+        oceanBackdrop.includes('precision mediump float') &&
+          oceanBackdrop.includes('visibilitychange') &&
+          oceanBackdrop.includes('fpsLimit: mobileViewport ? 24 : 30'),
+        'UnseenOceanBackdrop must use mediump float, visibility pausing, and capped particle fpsLimit'
+      );
+      assert.ok(
+        !studioCursor.includes('useState') && studioCursor.includes('labelRef'),
+        'StudioCursor must mutate DOM refs directly with zero React state re-renders'
+      );
+    });
+
+    await step('9. Headless Chromium Desktop & Mobile E2E (100vw x 100vh Fullscreen, Mobile 3D Earth & Scroll Pacing)', async () => {
+      const { chromium } = await import('playwright-core');
+      const shellPath = '/ms-playwright/chrome-headless-shell-linux64/chrome-headless-shell';
+      const launchOpts = {
+        headless: true,
+        args: [
+          '--no-sandbox',
+          '--disable-setuid-sandbox',
+          '--disable-dev-shm-usage',
+          '--use-gl=angle',
+          '--use-angle=swiftshader',
+          '--enable-webgl',
+          '--ignore-gpu-blocklist',
+        ],
+      };
+      if (fs.existsSync(shellPath)) {
+        launchOpts.executablePath = shellPath;
+      }
+
+      const { createServer } = await import('vite');
+      const server = await createServer({
+        root: ROOT,
+        logLevel: 'silent',
+        server: { port: 0, host: '127.0.0.1' },
+      });
+      await server.listen();
+
+      const addr = server.httpServer?.address();
+      const port = typeof addr === 'object' && addr ? addr.port : 3099;
+      const baseUrl = `http://127.0.0.1:${port}/`;
+
+      const browser = await chromium.launch(launchOpts);
+      try {
+        // --- A. Desktop (1440 x 900) ---
+        const desktopCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+        const page = await desktopCtx.newPage();
+        const pageErrors = [];
+        const consoleErrors = [];
+        page.on('pageerror', (err) => pageErrors.push(err.message));
+        page.on('console', (msg) => {
+          if (msg.type() === 'error') consoleErrors.push(msg.text());
+        });
+
+        await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 25000 });
+        await page.waitForSelector('#hero', { timeout: 15000 });
+        await page.waitForTimeout(800);
+
+        assert.equal(pageErrors.length, 0, `Desktop page errors: ${pageErrors.join('; ')}`);
+        const appConsoleErrors = consoleErrors.filter(
+          (e) =>
+            !e.includes('ERR_NAME_NOT_RESOLVED') &&
+            !e.includes('Failed to load resource') &&
+            !e.includes('firestore') &&
+            !e.includes('Cross-Origin')
+        );
+        assert.equal(
+          appConsoleErrors.length,
+          0,
+          `Unexpected Desktop console errors: ${appConsoleErrors.join(' | ')}`
+        );
+
+        const desktopOverflow = await page.evaluate(
+          () => document.documentElement.scrollWidth > window.innerWidth
+        );
+        assert.equal(desktopOverflow, false, 'Desktop layout must have zero horizontal overflow');
+
+        // Measure scroll rAF responsiveness on desktop cleanly from top down
+        const scrollPacingDesktop = await page.evaluate(async () => {
+          const deltas = [];
+          const start = performance.now();
+          let last = start;
+          let rafHandle = 0;
+          const loop = (now) => {
+            deltas.push(now - last);
+            last = now;
+            rafHandle = requestAnimationFrame(loop);
+          };
+          rafHandle = requestAnimationFrame(loop);
+          for (let y = 0; y <= 2700; y += 300) {
+            window.scrollTo({ top: y, behavior: 'instant' });
+            await new Promise((r) => setTimeout(r, 85));
+          }
+          cancelAnimationFrame(rafHandle);
+          const totalMs = Math.max(performance.now() - start, 1);
+          const avgFps = Math.round((deltas.length / totalMs) * 1000);
+          return { frames: deltas.length, avgFps, maxDelta: Math.round(Math.max(...deltas, 0)) };
+        });
+        assert.ok(
+          scrollPacingDesktop.frames >= 6,
+          `Desktop scroll frames too low: ${JSON.stringify(scrollPacingDesktop)}`
+        );
+
+        // Return to top, reload clean for deterministic pre-scroll -> post-scroll blur-to-clear probe
+        await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 25000 });
+        await page.waitForSelector('#hero', { timeout: 15000 });
+        await page.waitForTimeout(700);
+
+        // 1. Confirm brand isolation (zero external personal brand strings) + library DOM mounts
+        const initialDesktopProbe = await page.evaluate(() => {
+          const bodyText = (document.body.innerText || '').toLowerCase();
+          const skill0 = document.querySelector('[data-testid="skill-group-0"]');
+          const skill0Style = skill0 ? getComputedStyle(skill0) : null;
+          const typedEl = document.querySelector('[data-testid="hero-typed-role"]');
+          const splittingWords = document.querySelectorAll('#hero [data-splitting-subtitle="true"] .word');
+          const fastMarquee = document.querySelector('[data-testid="fast-marquee-strip"] .rfm-marquee-container');
+          const scrambleNodes = document.querySelectorAll('[data-scramble="true"]').length;
+          return {
+            hasForbiddenBrand: bodyText.includes('phuctoanit'),
+            preRevealAttr: skill0?.getAttribute('data-revealed'),
+            preOpacity: skill0Style?.opacity,
+            preFilter: skill0Style?.filter,
+            typedText: typedEl?.textContent || '',
+            splittingWordCount: splittingWords.length,
+            hasFastMarquee: Boolean(fastMarquee),
+            scrambleNodes,
+          };
+        });
+        assert.equal(initialDesktopProbe.hasForbiddenBrand, false, 'Rendered copy must contain zero forbidden brand strings');
+        assert.equal(initialDesktopProbe.preRevealAttr, 'false', 'Below-fold skill block must start unrevealed before scroll');
+        assert.equal(initialDesktopProbe.preOpacity, '0', `Pre-scroll BlurReveal opacity must be 0, got ${initialDesktopProbe.preOpacity}`);
+        assert.ok(
+          initialDesktopProbe.preFilter && initialDesktopProbe.preFilter.includes('blur(6px)'),
+          `Pre-scroll BlurReveal filter must be blur(6px), got ${initialDesktopProbe.preFilter}`
+        );
+        assert.ok(initialDesktopProbe.typedText.includes('01.'), 'Hero Typed.js role line must mount cleanly');
+        assert.ok(initialDesktopProbe.splittingWordCount >= 4, 'Splitting.js must split Hero subtitle into .word nodes');
+        assert.ok(initialDesktopProbe.hasFastMarquee, 'React Fast Marquee container must be mounted');
+        assert.ok(initialDesktopProbe.scrambleNodes >= 5, 'ScrambleText must bind to nav/CTAs/stats');
+
+        // 2. Scroll to Process & Skills matrix -> verify opacity transitions 0 -> 1 and blur(6px) -> blur(0px)/none
+        await page.locator('[data-testid="skill-group-0"]').scrollIntoViewIfNeeded();
+        await page.waitForFunction(() => {
+          const el = document.querySelector('[data-testid="skill-group-0"]');
+          return el && getComputedStyle(el).opacity === '1';
+        }, null, { timeout: 2500 });
+        const postRevealProbe = await page.evaluate(() => {
+          const skill0 = document.querySelector('[data-testid="skill-group-0"]');
+          const st = skill0 ? getComputedStyle(skill0) : null;
+          return {
+            postRevealAttr: skill0?.getAttribute('data-revealed'),
+            postOpacity: st?.opacity,
+            postFilter: st?.filter,
+          };
+        });
+        assert.equal(postRevealProbe.postRevealAttr, 'true', 'Skill block must reveal when scrolled into viewport');
+        assert.equal(postRevealProbe.postOpacity, '1', `Post-scroll opacity must reach 1, got ${postRevealProbe.postOpacity}`);
+        assert.ok(
+          postRevealProbe.postFilter === 'none' || postRevealProbe.postFilter === 'blur(0px)',
+          `Post-scroll filter must settle to none/blur(0px), got ${postRevealProbe.postFilter}`
+        );
+
+        // 3. Scroll back up to Hero -> verify once:true stays crisp without flickering back to opacity 0
+        await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+        await page.waitForTimeout(250);
+        const reverseScrollOpacity = await page.evaluate(() => {
+          const skill0 = document.querySelector('[data-testid="skill-group-0"]');
+          return {
+            revealed: skill0?.getAttribute('data-revealed'),
+            opacity: skill0 ? getComputedStyle(skill0).opacity : null,
+          };
+        });
+        assert.equal(reverseScrollOpacity.revealed, 'true', 'Reverse scroll must keep revealed blocks visible');
+        assert.equal(reverseScrollOpacity.opacity, '1', 'Reverse scroll must not flicker back to opacity 0');
+
+        // 4. Verify AutoAnimate project tech filtering works interactively
+        const totalProjectsBefore = await page.locator('#projects article').count();
+        await page.locator('[data-testid="tech-filter-three.js"]').click();
+        await page.waitForFunction(
+          (before) => document.querySelectorAll('#projects article').length < before,
+          totalProjectsBefore,
+          { timeout: 2500 }
+        );
+        const filteredProjectsCount = await page.locator('#projects article').count();
+        assert.ok(
+          filteredProjectsCount >= 1 && filteredProjectsCount < totalProjectsBefore,
+          `Three.js filter should narrow projects (before=${totalProjectsBefore}, after=${filteredProjectsCount})`
+        );
+        await page.locator('[data-testid="tech-filter-all"]').click();
+        await page.waitForFunction(
+          (before) => document.querySelectorAll('#projects article').length === before,
+          totalProjectsBefore,
+          { timeout: 2500 }
+        );
+
+        // Verify clicking a project opens true 100vw x 100vh edge-to-edge viewer
+        await page.locator('#project-card-duc-english').scrollIntoViewIfNeeded();
+        await page.locator('#project-card-duc-english').click();
+        await page.waitForSelector('[data-testid="project-live-viewport"]', { timeout: 8000 });
+
+        const drawerBox = await page.locator('[data-testid="project-live-viewport"]').boundingBox();
+        assert.ok(drawerBox, 'Project live viewport boundingBox missing');
+        assert.ok(
+          drawerBox.width >= 1438 && drawerBox.height >= 898 && drawerBox.x <= 1 && drawerBox.y <= 1,
+          `Project live viewport must fill 1440x900 edge-to-edge, got ${JSON.stringify(drawerBox)}`
+        );
+
+        await page.locator('[data-testid="project-drawer-close-btn"]').click();
+        await page.waitForSelector('[data-testid="project-fullscreen-drawer"]', { state: 'detached' });
+
+        // Verify Comparison Lab Fullscreen fills 100vw x 100vh & 100% Web sets split to 0%
+        await page.locator('[data-testid="fullscreen-toggle-btn"]').scrollIntoViewIfNeeded();
+        await page.locator('[data-testid="fullscreen-toggle-btn"]').click();
+        await page.waitForSelector('[data-testid="fullscreen-stage-viewport"]', { timeout: 8000 });
+
+        const fsBox = await page.locator('[data-testid="fullscreen-stage-viewport"]').boundingBox();
+        assert.ok(fsBox, 'Comparison fullscreen stage boundingBox missing');
+        assert.ok(
+          fsBox.width >= 1438 && fsBox.height >= 898 && fsBox.x <= 1 && fsBox.y <= 1,
+          `Comparison fullscreen stage must fill 1440x900 edge-to-edge, got ${JSON.stringify(fsBox)}`
+        );
+
+        await page.locator('[data-testid="fullscreen-100-web-btn"]').click();
+        const sliderVal = await page
+          .locator('[data-testid="comparison-fullscreen-modal"] [role="slider"]')
+          .getAttribute('aria-valuenow');
+        assert.equal(sliderVal, '0', '100% Web button must set split slider to 0% overlap');
+
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('[data-testid="comparison-fullscreen-modal"]', { state: 'detached' });
+        console.log(`INFO: Desktop Scroll FPS Telemetry -> ${JSON.stringify(scrollPacingDesktop)}`);
+        await desktopCtx.close();
+
+        // --- B. Mobile (390 x 844) ---
+        const mobileCtx = await browser.newContext({
+          viewport: { width: 390, height: 844 },
+          hasTouch: true,
+          isMobile: true,
+        });
+        const mPage = await mobileCtx.newPage();
+        const mErrors = [];
+        mPage.on('pageerror', (err) => mErrors.push(err.message));
+
+        await mPage.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 25000 });
+        await mPage.waitForSelector('#hero', { timeout: 15000 });
+        await mPage.waitForTimeout(900);
+
+        assert.equal(mErrors.length, 0, `Mobile page errors: ${mErrors.join('; ')}`);
+
+        const mobileOverflow = await mPage.evaluate(
+          () => document.documentElement.scrollWidth > window.innerWidth + 1
+        );
+        assert.equal(mobileOverflow, false, 'Mobile layout must have zero horizontal overflow');
+
+        // Confirm pre-scroll blur state on mobile below-fold skill group before scrolling
+        const mobilePreBlur = await mPage.evaluate(() => {
+          const skill0 = document.querySelector('[data-testid="skill-group-0"]');
+          const st = skill0 ? getComputedStyle(skill0) : null;
+          return {
+            revealed: skill0?.getAttribute('data-revealed'),
+            opacity: st?.opacity,
+            filter: st?.filter,
+          };
+        });
+        assert.equal(mobilePreBlur.revealed, 'false', 'Mobile below-fold block starts unrevealed');
+        assert.equal(mobilePreBlur.opacity, '0', 'Mobile below-fold block starts opacity 0');
+        assert.ok(
+          mobilePreBlur.filter && mobilePreBlur.filter.includes('blur(6px)'),
+          `Mobile below-fold block starts blur(6px), got ${mobilePreBlur.filter}`
+        );
+
+        // Confirm sticky header <= 15% vh, active 4px glass blur, character-by-character .char nodes, and cleared GPU willChange
+        const mobileMetrics = await mPage.evaluate(() => {
+          const htmlFont = parseFloat(getComputedStyle(document.documentElement).fontSize);
+          const h1El = document.querySelector('#hero h1');
+          const h1Font = h1El ? parseFloat(getComputedStyle(h1El).fontSize) : 0;
+          const heroChars = document.querySelectorAll('#hero h1 .char');
+          const firstCharWillChange = heroChars[0]
+            ? getComputedStyle(heroChars[0]).willChange
+            : 'auto';
+          const headerEl = document.querySelector('[data-testid="top-header"]');
+          const headerRect = headerEl ? headerEl.getBoundingClientRect() : { height: 999 };
+          const headerBlur = headerEl ? getComputedStyle(headerEl).backdropFilter : 'none';
+          const quickNavEl = document.querySelector('[data-testid="mobile-quick-nav"]');
+          const quickNavRect = quickNavEl ? quickNavEl.getBoundingClientRect() : { width: 0, height: 0 };
+          const pkgCard = document.querySelector('#packages .rounded-xl');
+          const pkgBlur = pkgCard ? getComputedStyle(pkgCard).backdropFilter : 'none';
+          return {
+            htmlFont,
+            h1Font,
+            heroCharCount: heroChars.length,
+            firstCharWillChange,
+            headerHeight: headerRect.height,
+            headerBlur,
+            quickNavWidth: quickNavRect.width,
+            quickNavHeight: quickNavRect.height,
+            pkgBlur,
+          };
+        });
+        assert.ok(
+          mobileMetrics.htmlFont <= 15.2,
+          `Mobile root html fontSize must scale compactly (<=15.2px), got ${mobileMetrics.htmlFont}`
+        );
+        assert.ok(
+          mobileMetrics.h1Font > 24 && mobileMetrics.h1Font <= 42,
+          `Mobile Hero H1 fontSize must stay readable & compact (<=42px), got ${mobileMetrics.h1Font}`
+        );
+        assert.ok(
+          mobileMetrics.heroCharCount >= 8 && mobileMetrics.firstCharWillChange === 'auto',
+          `Mobile KineticHeading must render char-by-char .char nodes and clear GPU willChange after reveal, got ${JSON.stringify(mobileMetrics)}`
+        );
+        assert.ok(
+          mobileMetrics.headerHeight <= 126,
+          `Mobile sticky header must stay <=15% viewport (<=126px), got ${mobileMetrics.headerHeight}`
+        );
+        assert.ok(
+          mobileMetrics.quickNavWidth >= 300 && mobileMetrics.quickNavHeight >= 20,
+          `Mobile horizontal quick nav must be visible, got ${JSON.stringify(mobileMetrics)}`
+        );
+        assert.ok(
+          mobileMetrics.headerBlur.includes('blur') && mobileMetrics.pkgBlur.includes('blur'),
+          `Mobile header & cards must keep active 4px glass blur, got header=${mobileMetrics.headerBlur}, pkg=${mobileMetrics.pkgBlur}`
+        );
+
+        // Confirm real 3D WebGL <canvas> is mounted in Hero on mobile (not 2D SVG fallback)
+        const mobileCanvasBox = await mPage.locator('#hero canvas').first().boundingBox();
+        assert.ok(
+          mobileCanvasBox && mobileCanvasBox.width >= 260 && mobileCanvasBox.height >= 260,
+          `Mobile Hero must render active 3D WebGL canvas, got ${JSON.stringify(mobileCanvasBox)}`
+        );
+
+        // Combined Mobile FPS benchmark: Lenis + ScrollTrigger + 4px Blur + Blur-to-Clear + Char Reveals + 3D Earth
+        const scrollPacingMobile = await mPage.evaluate(async () => {
+          const deltas = [];
+          const start = performance.now();
+          let last = start;
+          let rafHandle = 0;
+          const loop = (now) => {
+            deltas.push(now - last);
+            last = now;
+            rafHandle = requestAnimationFrame(loop);
+          };
+          rafHandle = requestAnimationFrame(loop);
+          for (let y = 0; y <= 3000; y += 300) {
+            window.scrollTo({ top: y, behavior: 'instant' });
+            await new Promise((r) => setTimeout(r, 85));
+          }
+          cancelAnimationFrame(rafHandle);
+          const totalMs = Math.max(performance.now() - start, 1);
+          const avgFps = Math.round((deltas.length / totalMs) * 1000);
+          return { frames: deltas.length, avgFps, maxDelta: Math.round(Math.max(...deltas, 0)) };
+        });
+        assert.ok(
+          scrollPacingMobile.frames >= 6,
+          `Mobile combined blur+chars+scroll FPS pacing too low: ${JSON.stringify(scrollPacingMobile)}`
+        );
+
+        // Verify Mobile skill block resolves to opacity 1 and blur(0px)/none after scrolling into view
+        await mPage.locator('[data-testid="skill-group-0"]').scrollIntoViewIfNeeded();
+        await mPage.waitForFunction(() => {
+          const el = document.querySelector('[data-testid="skill-group-0"]');
+          return el && getComputedStyle(el).opacity === '1';
+        }, null, { timeout: 2500 });
+        const mobilePostBlur = await mPage.evaluate(() => {
+          const skill0 = document.querySelector('[data-testid="skill-group-0"]');
+          const st = skill0 ? getComputedStyle(skill0) : null;
+          return {
+            revealed: skill0?.getAttribute('data-revealed'),
+            opacity: st?.opacity,
+            filter: st?.filter,
+          };
+        });
+        assert.equal(mobilePostBlur.revealed, 'true', 'Mobile skill block must reveal in viewport');
+        assert.equal(mobilePostBlur.opacity, '1', `Mobile post-scroll opacity must reach 1, got ${mobilePostBlur.opacity}`);
+        assert.ok(
+          mobilePostBlur.filter === 'none' || mobilePostBlur.filter === 'blur(0px)',
+          `Mobile post-scroll filter must settle to none/blur(0px), got ${mobilePostBlur.filter}`
+        );
+
+        // Return to top, then click mobile horizontal quick-nav link -> jumps smoothly down to Comparison Lab
+        await mPage.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+        await mPage.waitForTimeout(150);
+        await mPage.locator('[data-testid="mobile-quick-nav"] a[href="#comparison-lab"]').click();
+        await mPage.waitForFunction(() => window.scrollY > 1000, null, { timeout: 5000 });
+        const jumpedScrollY = await mPage.evaluate(() => window.scrollY);
+        assert.ok(
+          jumpedScrollY > 1000,
+          `Mobile quick-nav click must scroll down page, got scrollY=${jumpedScrollY}`
+        );
+
+        // Confirm clicking project opens 390 x 844 edge-to-edge full screen on mobile
+        await mPage.locator('#project-card-duc-english').scrollIntoViewIfNeeded();
+        await mPage.locator('#project-card-duc-english').click();
+        await mPage.waitForSelector('[data-testid="project-live-viewport"]', { timeout: 8000 });
+        const mDrawerBox = await mPage.locator('[data-testid="project-live-viewport"]').boundingBox();
+        assert.ok(
+          mDrawerBox && mDrawerBox.width >= 388 && mDrawerBox.height >= 842,
+          `Mobile project live viewport must fill 390x844 edge-to-edge, got ${JSON.stringify(mDrawerBox)}`
+        );
+        await mPage.locator('[data-testid="project-drawer-close-btn"]').click();
+        console.log(`INFO: Mobile Scroll FPS Telemetry -> ${JSON.stringify(scrollPacingMobile)}`);
+        await mobileCtx.close();
+      } finally {
+        await browser.close();
         await server.close();
       }
     });

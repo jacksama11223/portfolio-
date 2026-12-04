@@ -1,6 +1,6 @@
 import { Canvas } from '@react-three/fiber';
 import { Globe2, Layers, MapPin, Pause, Play } from 'lucide-react';
-import { Component, type ReactNode, Suspense, useEffect, useMemo, useState } from 'react';
+import { Component, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLOBE_HUBS } from '../../data/globeHubs';
 import { audioEngine } from '../../lib/audioEngine';
@@ -50,6 +50,9 @@ export function HeroWebGLCanvas() {
   const setActive3DSceneHubId = usePortfolioStore((s) => s.setActive3DSceneHubId);
   const setDetectedLowFps = usePortfolioStore((s) => s.setDetectedLowFps);
 
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [inView, setInView] = useState(true);
+
   const [isMobile, setIsMobile] = useState(() => {
     if (typeof window === 'undefined') return false;
     return (
@@ -72,8 +75,23 @@ export function HeroWebGLCanvas() {
     return () => window.removeEventListener('resize', checkViewport);
   }, []);
 
+  // Pause WebGL rendering entirely when off-screen to prevent scroll lag on mobile/desktop
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setInView(entry.isIntersecting);
+      },
+      { threshold: 0.05, rootMargin: '80px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // Allow 3D Earth on mobile with dpr 1.0; only fallback to 2D if explicitly set to lite or severe low FPS
   const shouldRender2D =
-    isMobile || performanceMode === 'lite' || (performanceMode === 'auto' && detectedLowFps);
+    performanceMode === 'lite' || (performanceMode === 'auto' && detectedLowFps);
 
   const activeHub = GLOBE_HUBS.find((h) => h.id === activeGlobeHubId) || GLOBE_HUBS[0];
 
@@ -98,8 +116,9 @@ export function HeroWebGLCanvas() {
     <div className="flex w-full flex-col">
       {/* Alpha-Pure Borderless 3-Layer Earth floating cleanly over UnseenOceanBackdrop */}
       <div
+        ref={containerRef}
         data-cursor={locale === 'vi' ? 'BẤM XEM CẢNH 3D' : 'ENTER 3D SCENE'}
-        className="relative h-[460px] w-full sm:h-[560px]"
+        className="relative h-[310px] w-full sm:h-[520px] lg:h-[560px]"
       >
         {shouldRender2D || contextLost ? (
           fallback2D
@@ -112,14 +131,15 @@ export function HeroWebGLCanvas() {
               />
             ) : (
               <Canvas
-                dpr={isSoftwareGl ? 1 : [1, 1.5]}
+                frameloop={inView ? (isSoftwareGl ? 'demand' : 'always') : 'never'}
+                dpr={isSoftwareGl ? 0.65 : isMobile ? 1 : [1, 1.5]}
                 camera={{ position: [0, 48, 280], fov: 38, near: 1, far: 1400 }}
-                style={{ background: 'transparent' }}
+                style={{ background: 'transparent', touchAction: 'pan-y' }}
                 gl={{
                   alpha: true,
                   premultipliedAlpha: false,
-                  antialias: !isSoftwareGl,
-                  powerPreference: 'high-performance',
+                  antialias: !isSoftwareGl && !isMobile,
+                  powerPreference: isMobile ? 'default' : 'high-performance',
                   toneMapping: THREE.ACESFilmicToneMapping,
                   toneMappingExposure: 1.06,
                   outputColorSpace: THREE.SRGBColorSpace,
@@ -140,6 +160,7 @@ export function HeroWebGLCanvas() {
                 <Suspense fallback={null}>
                   <VietnamGlobeScene
                     isSoftwareGl={isSoftwareGl}
+                    isMobile={isMobile}
                     cameraPreset={cameraPreset}
                     zoomDistance={280}
                     autoRotate={autoRotate}
@@ -156,8 +177,8 @@ export function HeroWebGLCanvas() {
       </div>
 
       {/* Minimal borderless hub trigger links & mode toggle directly in open ink */}
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           {GLOBE_HUBS.map((hub) => {
             const active = hub.id === activeGlobeHubId;
             return (
@@ -165,14 +186,14 @@ export function HeroWebGLCanvas() {
                 key={hub.id}
                 type="button"
                 onClick={() => handleEnterDestinationScene(hub)}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-base font-medium transition-colors whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 sm:gap-1.5 sm:px-3.5 sm:py-2 sm:text-base ${
                   active
                     ? 'bg-[#0284C7] text-white font-semibold'
                     : 'text-[#0A2540] hover:bg-[#0284C7]/12'
                 }`}
               >
                 <MapPin
-                  className={`h-4 w-4 ${
+                  className={`h-3 w-3 sm:h-4 sm:w-4 ${
                     active ? 'text-[#FACC15]' : hub.isOrigin ? 'text-[#DC2626]' : 'text-[#0284C7]'
                   }`}
                 />
@@ -183,7 +204,7 @@ export function HeroWebGLCanvas() {
         </div>
 
         {!shouldRender2D && (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => {
@@ -192,12 +213,12 @@ export function HeroWebGLCanvas() {
                   globeEngineMode === 'three-r3f' ? 'react-globe' : 'three-r3f'
                 );
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold text-[#0284C7] hover:underline whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-[#0284C7] hover:underline whitespace-nowrap shrink-0 sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-sm"
             >
               {globeEngineMode === 'three-r3f' ? (
-                <Globe2 className="h-4 w-4" />
+                <Globe2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               ) : (
-                <Layers className="h-4 w-4" />
+                <Layers className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               )}
               <span>
                 {globeEngineMode === 'three-r3f'
@@ -214,16 +235,16 @@ export function HeroWebGLCanvas() {
                   audioEngine.playClick();
                   setAutoRotate((r) => !r);
                 }}
-                className="p-2 text-[#0A2540] hover:text-[#0284C7]"
+                className="p-1.5 text-[#0A2540] hover:text-[#0284C7] sm:p-2"
               >
-                {autoRotate ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                {autoRotate ? <Pause className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> : <Play className="h-3.5 w-3.5 sm:h-4 sm:w-4" />}
               </button>
             )}
           </div>
         )}
       </div>
 
-      <p className="mt-1.5 font-mono-tech text-sm text-[#335470]">
+      <p className="mt-1 font-mono-tech text-xs text-[#335470] sm:mt-1.5 sm:text-sm">
         {activeHub.city} · {activeHub.lat.toFixed(2)}°N, {activeHub.lng.toFixed(2)}°E —{' '}
         {locale === 'vi' ? 'Bấm vào địa điểm để bay xuống cảnh 3D' : 'Click any hub to enter 3D scene'}
       </p>

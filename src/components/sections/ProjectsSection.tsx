@@ -1,13 +1,18 @@
+import { useAutoAnimate } from '@formkit/auto-animate/react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowUpRight, Columns2, ExternalLink, Sparkles } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useEffect, useRef } from 'react';
 import Tilt from 'react-parallax-tilt';
 import { getCopy } from '../../data/i18n';
 import { audioEngine } from '../../lib/audioEngine';
+import { cn } from '../../lib/cn';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
 import type { PortfolioProject } from '../../types/portfolio';
 import { KineticHeading } from '../motion/KineticHeading';
+import { ScrambleText } from '../motion/ScrambleText';
+import { SplittingText } from '../motion/SplittingText';
 import { LiquidShaderImage } from '../webgl/LiquidShaderImage';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -30,6 +35,10 @@ export function ProjectsSection({ projects, onOpenProject }: ProjectsSectionProp
 
   const sectionRef = useRef<HTMLElement>(null);
   const progressBarRef = useRef<HTMLDivElement>(null);
+  const [projectListRef] = useAutoAnimate<HTMLDivElement>({
+    duration: 360,
+    easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+  });
 
   const copy = getCopy(locale).projects;
   const disableTilt =
@@ -82,27 +91,30 @@ export function ProjectsSection({ projects, onOpenProject }: ProjectsSectionProp
     <section
       ref={sectionRef}
       id="projects"
-      className="relative z-10 bg-transparent px-6 py-24 sm:py-28"
+      className="relative z-10 bg-transparent px-4 py-12 sm:px-6 sm:py-24 lg:py-28"
     >
-      <div className="mx-auto grid max-w-[1360px] grid-cols-1 gap-12 lg:grid-cols-12">
+      <div className="mx-auto grid max-w-[1360px] grid-cols-1 gap-6 sm:gap-12 lg:grid-cols-12">
         {/* Left Sticky Editorial Intro & Filters */}
         <div className="lg:col-span-4">
-          <div className="space-y-6 lg:sticky lg:top-24">
-            <p className="font-mono-tech text-base font-semibold text-[#0284C7]">
+          <div className="space-y-3.5 sm:space-y-6 lg:sticky lg:top-24">
+            <p className="font-mono-tech text-xs font-semibold text-[#0284C7] sm:text-base">
               02. {copy.kicker}
             </p>
             <KineticHeading
               as="h2"
               text={copy.title}
-              className="font-display text-5xl font-bold leading-[0.98] tracking-tight text-[#0A2540] text-balance sm:text-6xl lg:text-7xl"
+              className="font-display text-3xl font-bold leading-[1.0] tracking-tight text-[#0A2540] text-balance sm:text-6xl lg:text-7xl"
             />
-            <p className="text-lg leading-relaxed text-[#335470]">
-              {locale === 'vi'
-                ? 'Chọn công nghệ hoặc bấm vào từng dự án để xem live WebGL & case study chi tiết.'
-                : 'Filter by technology or click any flagship card to inspect live WebGL builds.'}
-            </p>
+            <SplittingText
+              text={
+                locale === 'vi'
+                  ? 'Chọn công nghệ hoặc bấm vào từng dự án để xem live WebGL & case study chi tiết.'
+                  : 'Filter by technology or click any flagship card to inspect live WebGL builds.'
+              }
+              className="text-sm leading-relaxed text-[#335470] sm:text-lg"
+            />
 
-            <div className="h-1 w-full overflow-hidden rounded-full bg-[#0A2540]/12">
+            <div className="scroll-view-divider h-1 w-full overflow-hidden rounded-full bg-[#0A2540]/12">
               <div
                 ref={progressBarRef}
                 className="h-full w-full origin-left bg-[#0284C7]"
@@ -110,22 +122,24 @@ export function ProjectsSection({ projects, onOpenProject }: ProjectsSectionProp
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 pt-2">
+            <div className="flex flex-wrap items-center gap-1.5 pt-1 sm:gap-2 sm:pt-2">
               {TECH_FILTERS.map((tech) => {
                 const active = activeTechFilter === tech;
                 return (
                   <button
                     key={tech}
                     type="button"
+                    data-testid={`tech-filter-${tech.toLowerCase()}`}
                     onClick={() => {
                       audioEngine.playClick();
                       setActiveTechFilter(tech);
                     }}
-                    className={`rounded-lg px-4 py-2 text-base font-medium transition-colors whitespace-nowrap shrink-0 ${
+                    className={cn(
+                      'rounded-lg px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 sm:px-4 sm:py-2 sm:text-base',
                       active
                         ? 'bg-[#0284C7] text-white font-semibold'
                         : 'border border-[#0A2540]/18 text-[#0A2540] hover:border-[#0284C7]'
-                    }`}
+                    )}
                   >
                     {tech === 'All' ? copy.allFilter : tech}
                   </button>
@@ -135,9 +149,13 @@ export function ProjectsSection({ projects, onOpenProject }: ProjectsSectionProp
           </div>
         </div>
 
-        {/* Right Scrolling Showcase Gallery with Permanently Visible Previews + OGL Liquid Wave */}
+        {/* Right Scrolling Showcase Gallery with AutoAnimate Grid & Motion whileInView */}
         <div className="lg:col-span-8">
-          <div className="divide-y divide-[#0A2540]/12">
+          <div
+            ref={projectListRef}
+            data-testid="projects-auto-animate-list"
+            className="divide-y divide-[#0A2540]/12"
+          >
             {filtered.map((project, index) => {
               const title = locale === 'vi' ? project.titleVi : project.titleEn;
               const category = locale === 'vi' ? project.categoryVi : project.categoryEn;
@@ -145,49 +163,67 @@ export function ProjectsSection({ projects, onOpenProject }: ProjectsSectionProp
               const isHighlighted = highlightedProjectId === project.id;
 
               return (
-                <article
+                <motion.article
                   id={`project-card-${project.id}`}
                   key={project.id}
+                  initial={{ opacity: 0, y: 18 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.08 }}
+                  transition={{ duration: 0.58, ease: [0.22, 1, 0.36, 1] }}
                   onClick={() => onOpenProject(project)}
                   onMouseEnter={() => audioEngine.playHover()}
                   data-cursor="OPEN LIVE"
-                  className={`group cursor-pointer py-10 transition-colors first:pt-0 ${
+                  className={cn(
+                    'group cursor-pointer py-6 transition-colors first:pt-0 sm:py-10',
                     isHighlighted
-                      ? 'my-4 rounded-2xl bg-[#E0F2FE]/55 px-6 ring-2 ring-[#0284C7]'
+                      ? 'my-3 rounded-2xl bg-[#E0F2FE]/80 px-4 ring-2 ring-[#0284C7] sm:my-4 sm:px-6'
                       : ''
-                  }`}
+                  )}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-3 text-base text-[#335470]">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <span className="font-editorial text-3xl font-semibold italic text-[#0284C7]">
-                        {num}
-                      </span>
-                      <span className="font-medium text-[#0A2540]">{category}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-mono-tech">{project.year}</span>
+                  <motion.div
+                    initial={{ opacity: 0, filter: 'blur(6px)', y: 10 }}
+                    whileInView={{ opacity: 1, filter: 'blur(0px)', y: 0 }}
+                    viewport={{ once: true, amount: 0.2 }}
+                    transition={{ duration: 0.62, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#335470] sm:gap-3 sm:text-base">
+                      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                        <span className="font-editorial text-xl font-semibold italic text-[#0284C7] sm:text-3xl">
+                          {num}
+                        </span>
+                        <span className="font-medium text-[#0A2540]">{category}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono-tech">{project.year}</span>
+                        {project.liveUrl && (
+                          <span className="animate__animated animate__fadeIn rounded bg-[#E0F2FE] px-2 py-0.5 font-mono-tech text-[11px] font-semibold text-[#0284C7]">
+                            {copy.liveBadge}
+                          </span>
+                        )}
+                      </div>
+
+                      {isHighlighted && (
+                        <span className="animate__animated animate__pulse animate__infinite animate__slow inline-flex items-center gap-1 font-semibold text-[#0284C7]">
+                          <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                          <span>{locale === 'vi' ? 'Điểm mốc Địa cầu' : 'Earth Focus'}</span>
+                        </span>
+                      )}
                     </div>
 
-                    {isHighlighted && (
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#0284C7]">
-                        <Sparkles className="h-4 w-4" />
-                        <span>{locale === 'vi' ? 'Điểm mốc Địa cầu' : 'Earth Focus'}</span>
-                      </span>
-                    )}
-                  </div>
+                    <h3 className="mt-1.5 font-display text-2xl font-bold tracking-tight text-[#0A2540] transition-colors group-hover:text-[#0284C7] sm:mt-3 sm:text-4xl lg:text-5xl">
+                      {title}
+                    </h3>
+                  </motion.div>
 
-                  <h3 className="mt-3 font-display text-3xl font-bold tracking-tight text-[#0A2540] transition-colors group-hover:text-[#0284C7] sm:text-5xl">
-                    {title}
-                  </h3>
-
-                  <div className="mt-6">
+                  <div className="mt-3 sm:mt-6">
                     <Tilt
                       tiltEnable={!disableTilt}
                       tiltMaxAngleX={4}
                       tiltMaxAngleY={4}
                       transitionSpeed={900}
-                      className={`relative overflow-hidden rounded-2xl border border-[#0A2540]/14 bg-transparent ${
+                      className={cn(
+                        'relative overflow-hidden rounded-xl border border-[#0A2540]/14 bg-transparent sm:rounded-2xl',
                         project.liveUrl ? 'aspect-[1200/630]' : 'aspect-[16/9]'
-                      }`}
+                      )}
                     >
                       <LiquidShaderImage
                         src={project.coverImage}
@@ -197,12 +233,12 @@ export function ProjectsSection({ projects, onOpenProject }: ProjectsSectionProp
                     </Tilt>
                   </div>
 
-                  <div className="mt-5 flex flex-wrap items-center justify-between gap-4 text-base">
-                    <div className="flex flex-wrap items-center gap-3">
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 text-xs sm:mt-5 sm:gap-4 sm:text-base">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                       <span className="font-semibold text-[#0284C7]">{project.clientName}</span>
                       <span aria-hidden="true" className="text-[#0A2540]/30">·</span>
                       <span className="font-mono-tech font-semibold text-[#0A2540]">
-                        {project.lighthouseScore}/100 · {project.fpsTarget} FPS
+                        <ScrambleText text={`${project.lighthouseScore}/100 · ${project.fpsTarget} FPS`} />
                       </span>
                       <span aria-hidden="true" className="text-[#0A2540]/30">·</span>
                       <span className="font-mono-tech font-medium text-[#335470]">
@@ -210,7 +246,7 @@ export function ProjectsSection({ projects, onOpenProject }: ProjectsSectionProp
                       </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
                       <button
                         type="button"
                         onClick={(e) => {
@@ -218,11 +254,11 @@ export function ProjectsSection({ projects, onOpenProject }: ProjectsSectionProp
                           audioEngine.playClick();
                           handleJumpToComparison(project);
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#0284C7]/35 bg-[#E0F2FE]/80 px-3 py-1.5 text-xs font-semibold text-[#0284C7] hover:bg-[#0284C7] hover:text-white transition-colors whitespace-nowrap shrink-0"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#0284C7]/35 bg-[#E0F2FE]/90 px-2.5 py-1 text-xs font-semibold text-[#0284C7] hover:bg-[#0284C7] hover:text-white transition-colors whitespace-nowrap shrink-0 sm:gap-1.5 sm:px-3 sm:py-1.5"
                         title={locale === 'vi' ? 'Cuộn xem so sánh Figma ↔ Web thật' : 'Compare Figma spec with live web'}
                       >
                         <Columns2 className="h-3.5 w-3.5" />
-                        <span>{copy.compareFigmaBtn}</span>
+                        <ScrambleText text={copy.compareFigmaBtn} />
                       </button>
 
                       {project.liveUrl && (
@@ -231,19 +267,19 @@ export function ProjectsSection({ projects, onOpenProject }: ProjectsSectionProp
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={(e) => e.stopPropagation()}
-                          className="inline-flex items-center gap-1 font-mono-tech text-sm font-semibold text-[#0A2540] hover:text-[#0284C7]"
+                          className="inline-flex items-center gap-1 font-mono-tech text-xs font-semibold text-[#0A2540] hover:text-[#0284C7] sm:text-sm"
                         >
                           <span>{project.liveUrl.replace(/^https?:\/\//, '')}</span>
-                          <ExternalLink className="h-3.5 w-3.5" />
+                          <ExternalLink className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                         </a>
                       )}
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#0284C7] group-hover:text-[#0369A1]">
-                        <span>{copy.inspectBtn}</span>
-                        <ArrowUpRight className="h-5 w-5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                      <span className="inline-flex items-center gap-1 font-semibold text-[#0284C7] group-hover:text-[#0369A1] sm:gap-1.5">
+                        <ScrambleText text={copy.inspectBtn} />
+                        <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 sm:h-5 sm:w-5" />
                       </span>
                     </div>
                   </div>
-                </article>
+                </motion.article>
               );
             })}
           </div>
