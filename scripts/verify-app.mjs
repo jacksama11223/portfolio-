@@ -130,15 +130,17 @@ async function run() {
       assert.ok(earthSrc.includes('#FFCD00') && earthSrc.includes('#DA251D'), 'Vietnam flag gold & red colors present');
     });
 
-    await step('2. Seed projects, Figma comparisons & local asset files', async () => {
+    await step('2. Real live websites only (Hậu Tận Thế & Duc English), comparisons & local assets', async () => {
       const seedMod = await bundleTsModule('src/data/seedData.ts', 'seedData');
+      const sandboxesSrc = readText('src/components/sandboxes/LiveProjectSandboxes.tsx');
       const blueprint = readJson('firebase-blueprint.json');
       const slugPattern = new RegExp(blueprint.entities.Project.properties.slug.pattern);
 
-      assert.ok(seedMod.SEED_PROJECTS.length >= 4, 'Must provide 4-6 showcase projects');
+      assert.ok(seedMod.SEED_PROJECTS.length >= 2, 'Must provide real showcase projects');
       for (const project of seedMod.SEED_PROJECTS) {
         assert.match(project.slug, slugPattern, `Invalid project slug: ${project.slug}`);
         assert.ok(project.titleVi.length >= 2 && project.titleEn.length >= 2);
+        assert.ok(project.liveUrl && project.liveUrl.startsWith('https://'), `Every showcase project must have a real https:// liveUrl: ${project.id}`);
         assert.ok(project.challengeVi.length >= 5 && project.processVi.length >= 5 && project.resultVi.length >= 5);
         assert.ok(project.techStack.length >= 1 && project.techStack.length <= 8);
         assert.ok(project.lighthouseScore >= 90 && project.lighthouseScore <= 100);
@@ -148,19 +150,36 @@ async function run() {
         assert.ok(fs.statSync(assetPath).size > 1000, `Empty cover image: ${project.coverImage}`);
       }
 
+      assert.ok(
+        !sandboxesSrc.includes('FintechSandbox') &&
+          !sandboxesSrc.includes('LuxuryCommerceSandbox') &&
+          !sandboxesSrc.includes('MorphicAgencySandbox'),
+        'Simulated mock web sandboxes must be completely removed'
+      );
+
+      const hauTanThe = seedMod.SEED_PROJECTS.find((p) => p.id === 'hau-tan-the');
+      assert.ok(hauTanThe, 'SEED_PROJECTS must include hau-tan-the');
+      assert.equal(hauTanThe.liveUrl, 'https://hautanthe.vercel.app/');
+      assert.equal(hauTanThe.coverImage, '/src/assets/images/hau_tan_the_preview_1796510376820.jpg');
+
       const ducEnglish = seedMod.SEED_PROJECTS.find((p) => p.id === 'duc-english');
       assert.ok(ducEnglish, 'SEED_PROJECTS must include duc-english');
       assert.equal(ducEnglish.liveUrl, 'https://ducenglish.vercel.app');
       assert.equal(ducEnglish.coverImage, '/src/assets/images/ducenglish_preview.jpg');
+
+      const hauCmp = seedMod.SEED_COMPARISONS.find((c) => c.id === 'cmp-hau-tan-the');
+      assert.ok(hauCmp, 'SEED_COMPARISONS must include cmp-hau-tan-the');
+      assert.equal(hauCmp.liveUrl, 'https://hautanthe.vercel.app/');
 
       const ducCmp = seedMod.SEED_COMPARISONS.find((c) => c.id === 'cmp-duc-english');
       assert.ok(ducCmp, 'SEED_COMPARISONS must include cmp-duc-english');
       assert.equal(ducCmp.liveUrl, 'https://ducenglish.vercel.app');
       assert.equal(ducCmp.desktopImage, '/src/assets/images/ducenglish_preview.jpg');
 
-      assert.ok(seedMod.SEED_COMPARISONS.length >= 4, 'Must provide multiple Figma comparison pairs');
+      assert.ok(seedMod.SEED_COMPARISONS.length >= 2, 'Must provide real Figma comparison pairs');
       for (const cmp of seedMod.SEED_COMPARISONS) {
         assert.match(cmp.slug, slugPattern, `Invalid comparison slug: ${cmp.slug}`);
+        assert.ok(cmp.liveUrl && cmp.liveUrl.startsWith('https://'), `Comparison must point to real liveUrl: ${cmp.id}`);
         assert.ok(Array.isArray(cmp.pins) && cmp.pins.length > 0 && cmp.pins.length <= 10);
         const desktopPath = path.join(ROOT, cmp.desktopImage.replace(/^\//, ''));
         assert.ok(fs.existsSync(desktopPath), `Missing comparison desktop image: ${cmp.desktopImage}`);
@@ -391,7 +410,66 @@ async function run() {
       );
     });
 
-    await step('7. Live Vite HTTP smoke check & production dist verification', async () => {
+    await step('7. Express Gmail SMTP notification API & live Vite HTTP smoke check', async () => {
+      const serverMod = await bundleTsModule('server.ts', 'server');
+      const apiApp = serverMod.createApiApp();
+      const apiServer = await new Promise((resolve) => {
+        const srv = apiApp.listen(0, '127.0.0.1', () => resolve(srv));
+      });
+      try {
+        const apiAddr = apiServer.address();
+        const apiPort = typeof apiAddr === 'object' && apiAddr ? apiAddr.port : 3199;
+        const apiBase = `http://127.0.0.1:${apiPort}`;
+
+        const healthRes = await fetch(`${apiBase}/api/health`);
+        assert.equal(healthRes.status, 200);
+        const healthData = await healthRes.json();
+        assert.equal(healthData.ok, true);
+        assert.equal(healthData.targetEmail, 'jacktayden@gmail.com');
+
+        const badRes = await fetch(`${apiBase}/api/inquiries/notify`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ clientName: 'A', contactChannel: 'zalo', contactValue: '', notes: '' }),
+        });
+        assert.equal(badRes.status, 400, 'Invalid inquiry payload must return HTTP 400');
+
+        const xssUrlRes = await fetch(`${apiBase}/api/inquiries/notify`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            clientName: 'Tester',
+            contactChannel: 'email',
+            contactValue: 'test@example.com',
+            referenceUrl: 'javascript:alert(1)',
+            notes: 'Testing unsafe scheme rejection',
+          }),
+        });
+        assert.equal(xssUrlRes.status, 400, 'Unsafe javascript: referenceUrl must return HTTP 400');
+
+        const validRes = await fetch(`${apiBase}/api/inquiries/notify`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            clientName: 'Minh Nguyen',
+            contactChannel: 'zalo',
+            contactValue: '0909123456',
+            referenceUrl: 'https://hautanthe.vercel.app/',
+            budgetTier: '25M – 50M VND',
+            notes: 'Can bao gia thiet ke web game tuong tac',
+            locale: 'vi',
+          }),
+        });
+        const validData = await validRes.json();
+        assert.equal(validData.ok, true, `Valid inquiry API notify failed: ${JSON.stringify(validData)}`);
+        assert.ok(
+          validData.emailStatus === 'sent' || validData.emailStatus === 'config_required',
+          `Unexpected emailStatus: ${validData.emailStatus}`
+        );
+      } finally {
+        await new Promise((resolve) => apiServer.close(resolve));
+      }
+
       const distHtmlPath = path.join(ROOT, 'dist', 'index.html');
       if (fs.existsSync(distHtmlPath)) {
         const distHtml = fs.readFileSync(distHtmlPath, 'utf8');
@@ -637,18 +715,20 @@ async function run() {
         assert.equal(reverseScrollOpacity.revealed, 'true', 'Reverse scroll must keep revealed blocks visible');
         assert.equal(reverseScrollOpacity.opacity, '1', 'Reverse scroll must not flicker back to opacity 0');
 
-        // 4. Verify AutoAnimate project tech filtering works interactively
+        // 4. Verify AutoAnimate project tech filtering narrows to Game (Hậu Tận Thế) cleanly
         const totalProjectsBefore = await page.locator('#projects article').count();
-        await page.locator('[data-testid="tech-filter-three.js"]').click();
+        assert.equal(totalProjectsBefore, 2, `Expected exactly 2 real projects, got ${totalProjectsBefore}`);
+        await page.locator('[data-testid="tech-filter-game"]').click();
         await page.waitForFunction(
           (before) => document.querySelectorAll('#projects article').length < before,
           totalProjectsBefore,
           { timeout: 2500 }
         );
         const filteredProjectsCount = await page.locator('#projects article').count();
-        assert.ok(
-          filteredProjectsCount >= 1 && filteredProjectsCount < totalProjectsBefore,
-          `Three.js filter should narrow projects (before=${totalProjectsBefore}, after=${filteredProjectsCount})`
+        assert.equal(
+          filteredProjectsCount,
+          1,
+          `Game filter should isolate Hậu Tận Thế (after=${filteredProjectsCount})`
         );
         await page.locator('[data-testid="tech-filter-all"]').click();
         await page.waitForFunction(
@@ -657,10 +737,19 @@ async function run() {
           { timeout: 2500 }
         );
 
-        // Verify clicking a project opens true 100vw x 100vh edge-to-edge viewer
-        await page.locator('#project-card-duc-english').scrollIntoViewIfNeeded();
-        await page.locator('#project-card-duc-english').click();
+        // Verify clicking Hậu Tận Thế opens true 100vw x 100vh edge-to-edge live game iframe
+        await page.locator('#project-card-hau-tan-the').scrollIntoViewIfNeeded();
+        await page.locator('#project-card-hau-tan-the').click();
         await page.waitForSelector('[data-testid="project-live-viewport"]', { timeout: 8000 });
+
+        const gameIframeSrc = await page
+          .locator('[data-testid="project-live-viewport"] iframe')
+          .getAttribute('src');
+        assert.equal(
+          gameIframeSrc,
+          'https://hautanthe.vercel.app/',
+          `Hậu Tận Thế live iframe src mismatch: ${gameIframeSrc}`
+        );
 
         const drawerBox = await page.locator('[data-testid="project-live-viewport"]').boundingBox();
         assert.ok(drawerBox, 'Project live viewport boundingBox missing');

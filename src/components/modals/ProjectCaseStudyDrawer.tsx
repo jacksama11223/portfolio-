@@ -76,15 +76,10 @@ export function ProjectCaseStudyDrawer({ projects }: ProjectCaseStudyDrawerProps
   const handleJumpCompare = () => {
     audioEngine.playClick();
     const map: Record<string, string> = {
+      'hau-tan-the': 'cmp-hau-tan-the',
       'duc-english': 'cmp-duc-english',
-      'treasury-flow': 'cmp-fintech',
-      'maison-aura': 'cmp-luxury',
-      'motionflow-studio': 'cmp-motion',
-      'lan-rung-sanctuary': 'cmp-resort',
-      'morphic-studio': 'cmp-morphic',
     };
-    const targetId =
-      map[project.id] || (project.liveUrl ? 'cmp-duc-english' : 'cmp-fintech');
+    const targetId = map[project.id] || 'cmp-hau-tan-the';
     setSelectedComparisonId(targetId);
     setSelectedProjectId(null);
     window.setTimeout(() => {

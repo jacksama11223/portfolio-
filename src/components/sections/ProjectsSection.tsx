@@ -22,7 +22,7 @@ interface ProjectsSectionProps {
   onOpenProject: (project: PortfolioProject) => void;
 }
 
-const TECH_FILTERS = ['All', 'React', 'Three.js', 'GSAP', 'TypeScript', 'Tailwind'];
+const TECH_FILTERS = ['All', 'React', 'TypeScript', 'Tailwind', 'Game', 'PWA'];
 
 export function ProjectsSection({ projects, onOpenProject }: ProjectsSectionProps) {
   const locale = usePortfolioStore((s) => s.locale);
@@ -46,14 +46,10 @@ export function ProjectsSection({ projects, onOpenProject }: ProjectsSectionProp
 
   const handleJumpToComparison = (project: PortfolioProject) => {
     const map: Record<string, string> = {
+      'hau-tan-the': 'cmp-hau-tan-the',
       'duc-english': 'cmp-duc-english',
-      'treasury-flow': 'cmp-fintech',
-      'maison-aura': 'cmp-luxury',
-      'motionflow-studio': 'cmp-motion',
-      'lan-rung-sanctuary': 'cmp-resort',
-      'morphic-studio': 'cmp-morphic',
     };
-    const targetId = map[project.id] || (project.liveUrl ? 'cmp-duc-english' : 'cmp-fintech');
+    const targetId = map[project.id] || 'cmp-hau-tan-the';
     setSelectedComparisonId(targetId);
     document.getElementById('comparison-lab')?.scrollIntoView({ behavior: 'smooth' });
   };

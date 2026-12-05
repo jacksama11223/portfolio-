@@ -91,7 +91,7 @@ export const usePortfolioStore = create<PortfolioState>()(
       highlightedTestimonialIndex: null,
       activeTechFilter: 'All',
       selectedProjectId: null,
-      selectedComparisonId: 'cmp-fintech',
+      selectedComparisonId: 'cmp-hau-tan-the',
       comparisonViewMode: 'split',
       syncScrollEnabled: true,
       showPins: true,

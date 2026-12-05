@@ -53,15 +53,15 @@ export function AdminPanel({
   const [pTitleVi, setPTitleVi] = useState('');
   const [pTitleEn, setPTitleEn] = useState('');
   const [pClient, setPClient] = useState('');
-  const [pCover, setPCover] = useState('/src/assets/images/project_creative_agency_1796313413876.jpg');
+  const [pCover, setPCover] = useState('/src/assets/images/hau_tan_the_preview_1796510376820.jpg');
   const [pLiveUrl, setPLiveUrl] = useState('');
-  const [pTech, setPTech] = useState('React, Three.js, GSAP');
+  const [pTech, setPTech] = useState('React, TypeScript, Tailwind');
 
   // New comparison form state
   const [cSlug, setCSlug] = useState('');
   const [cTitleVi, setCTitleVi] = useState('');
   const [cTitleEn, setCTitleEn] = useState('');
-  const [cDesktopImg, setCDesktopImg] = useState('/src/assets/images/figma_fintech_design_1796313412493.jpg');
+  const [cDesktopImg, setCDesktopImg] = useState('/src/assets/images/ducenglish_preview.jpg');
   const [cLiveUrl, setCLiveUrl] = useState('');
 
   useEffect(() => {
@@ -120,7 +120,7 @@ export function AdminPanel({
         clientName: pClient.trim() || 'Client Studio',
         year: '2026',
         coverImage: pCover.trim(),
-        sandboxKey: 'morphic-agency',
+        sandboxKey: 'live-url',
         liveUrl: pLiveUrl.trim(),
         techStack: pTech
           .split(',')
@@ -177,7 +177,7 @@ export function AdminPanel({
         summaryVi: 'So sánh trực tiếp bản mẫu thiết kế và phiên bản web đã triển khai.',
         summaryEn: 'Direct visual comparison between design frame and deployed live build.',
         desktopImage: cDesktopImg.trim(),
-        sandboxKey: 'fintech',
+        sandboxKey: 'live-url',
         liveUrl: cLiveUrl.trim(),
         fidelityPercent: '99.5%',
         turnaroundDays: 7,

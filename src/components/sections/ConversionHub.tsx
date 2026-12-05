@@ -32,6 +32,10 @@ export function ConversionHub() {
   const [preferredCallSlot, setPreferredCallSlot] = useState('');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [deliveryFeedback, setDeliveryFeedback] = useState<{
+    status: 'sent' | 'config_required' | 'smtp_error';
+    targetEmail: string;
+  } | null>(null);
 
   useEffect(() => {
     if (!prefilledQuote) return;
@@ -75,24 +79,76 @@ export function ConversionHub() {
     }
 
     setSubmitting(true);
+    setDeliveryFeedback(null);
     audioEngine.playClick();
+
+    const cleanPayload = {
+      clientName: clientName.trim().slice(0, 120),
+      contactChannel,
+      contactValue: contactValue.trim().slice(0, 160),
+      referenceUrl: trimmedUrl.slice(0, 500),
+      budgetTier: budgetTier.slice(0, 80),
+      preferredCallSlot: preferredCallSlot.trim().slice(0, 100),
+      notes: notes.trim().slice(0, 2000),
+    };
 
     try {
       await addDoc(collection(db, 'inquiries'), {
-        clientName: clientName.trim().slice(0, 120),
-        contactChannel,
-        contactValue: contactValue.trim().slice(0, 160),
-        referenceUrl: trimmedUrl.slice(0, 500),
+        ...cleanPayload,
         mockupPreview: mockupPreview.slice(0, 220000),
-        budgetTier: budgetTier.slice(0, 80),
-        preferredCallSlot: preferredCallSlot.trim().slice(0, 100),
-        notes: notes.trim().slice(0, 2000),
         status: 'new',
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
 
-      toast.success(copy.successMsg);
+      let emailStatus: 'sent' | 'config_required' | 'smtp_error' = 'smtp_error';
+      let targetEmail = 'jacktayden@gmail.com';
+
+      try {
+        const res = await fetch('/api/inquiries/notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...cleanPayload,
+            locale,
+            hasMockupAttachment: Boolean(mockupPreview),
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (typeof data.targetEmail === 'string' && data.targetEmail) {
+          targetEmail = data.targetEmail;
+        }
+        if (data.emailStatus === 'sent') {
+          emailStatus = 'sent';
+        } else if (data.emailStatus === 'config_required') {
+          emailStatus = 'config_required';
+        }
+      } catch {
+        emailStatus = 'smtp_error';
+      }
+
+      setDeliveryFeedback({ status: emailStatus, targetEmail });
+
+      if (emailStatus === 'sent') {
+        toast.success(
+          locale === 'vi'
+            ? `Đã lưu yêu cầu & gửi thông báo thẳng tới Gmail ${targetEmail}!`
+            : `Inquiry saved and delivered straight to Gmail ${targetEmail}!`
+        );
+      } else if (emailStatus === 'config_required') {
+        toast.success(
+          locale === 'vi'
+            ? 'Đã lưu yêu cầu vào Firestore! Hãy điền GMAIL_USER và GMAIL_APP_PASSWORD trong biến môi trường để tự động bắn về Gmail.'
+            : 'Saved to Firestore! Set GMAIL_USER and GMAIL_APP_PASSWORD in server secrets to auto-send Gmail alerts.'
+        );
+      } else {
+        toast.warning(
+          locale === 'vi'
+            ? 'Đã lưu yêu cầu vào Firestore nhưng chưa gửi được email SMTP. Kiểm tra lại App Password trên server.'
+            : 'Saved to Firestore, but Gmail SMTP dispatch failed. Please verify server App Password.'
+        );
+      }
+
       setClientName('');
       setContactValue('');
       setReferenceUrl('');
@@ -323,6 +379,38 @@ export function ConversionHub() {
           >
             {submitting ? copy.sending : <ScrambleText text={copy.submitBtn} />}
           </button>
+
+          {deliveryFeedback && (
+            <div
+              data-testid="inquiry-delivery-feedback"
+              role="status"
+              className={`rounded-xl border px-4 py-3 text-sm leading-relaxed ${
+                deliveryFeedback.status === 'sent'
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
+                  : 'border-[#0284C7]/35 bg-[#E0F2FE]/80 text-[#0A2540]'
+              }`}
+            >
+              {deliveryFeedback.status === 'sent' ? (
+                <p>
+                  {locale === 'vi'
+                    ? `Đã lưu yêu cầu trên Firestore và gửi thông báo trực tiếp tới Gmail ${deliveryFeedback.targetEmail}.`
+                    : `Saved to Firestore and sent email alert directly to ${deliveryFeedback.targetEmail}.`}
+                </p>
+              ) : deliveryFeedback.status === 'config_required' ? (
+                <p>
+                  {locale === 'vi'
+                    ? `Đã lưu hồ sơ vào Firestore. Để tự động bắn email về ${deliveryFeedback.targetEmail}, hãy điền GMAIL_USER và GMAIL_APP_PASSWORD trong Settings → Secrets của server.`
+                    : `Saved to Firestore. To trigger automatic email alerts to ${deliveryFeedback.targetEmail}, configure GMAIL_USER and GMAIL_APP_PASSWORD in server environment secrets.`}
+                </p>
+              ) : (
+                <p>
+                  {locale === 'vi'
+                    ? `Đã lưu hồ sơ vào Firestore, nhưng kết nối SMTP tới ${deliveryFeedback.targetEmail} gặp sự cố. Vui lòng kiểm tra lại App Password trên server.`
+                    : `Saved to Firestore, but SMTP delivery to ${deliveryFeedback.targetEmail} encountered an error. Please check your server App Password.`}
+                </p>
+              )}
+            </div>
+          )}
           </form>
         </BlurReveal>
       </div>
