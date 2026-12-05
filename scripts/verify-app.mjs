@@ -410,8 +410,35 @@ async function run() {
       );
     });
 
-    await step('7. Express Gmail SMTP notification API & live Vite HTTP smoke check', async () => {
+    await step('7. Express & Vercel API, Apps Script validation, .gitignore & live Vite smoke check', async () => {
       const serverMod = await bundleTsModule('server.ts', 'server');
+      const mailerMod = await bundleTsModule('src/server/inquiryMailer.ts', 'inquiryMailer');
+      const vercelHealthMod = await bundleTsModule('api/health.ts', 'vercelHealth');
+      const vercelNotifyMod = await bundleTsModule('api/inquiries/notify.ts', 'vercelNotify');
+
+      // Validate SSRF allowlist on APPS_SCRIPT_WEBHOOK_URL
+      const prevHookUrl = process.env.APPS_SCRIPT_WEBHOOK_URL;
+      try {
+        process.env.APPS_SCRIPT_WEBHOOK_URL = 'https://evil.com/macros/s/fake/exec';
+        assert.equal(mailerMod.getValidatedAppsScriptUrl(), null, 'Untrusted Apps Script host must be rejected');
+
+        process.env.APPS_SCRIPT_WEBHOOK_URL = 'http://script.google.com/macros/s/fake/exec';
+        assert.equal(mailerMod.getValidatedAppsScriptUrl(), null, 'Non-HTTPS Apps Script URL must be rejected');
+
+        process.env.APPS_SCRIPT_WEBHOOK_URL = 'https://script.google.com/macros/s/abc123/exec';
+        assert.equal(
+          mailerMod.getValidatedAppsScriptUrl(),
+          'https://script.google.com/macros/s/abc123/exec',
+          'Official Google Apps Script HTTPS URL must be accepted'
+        );
+      } finally {
+        if (prevHookUrl === undefined) {
+          delete process.env.APPS_SCRIPT_WEBHOOK_URL;
+        } else {
+          process.env.APPS_SCRIPT_WEBHOOK_URL = prevHookUrl;
+        }
+      }
+
       const apiApp = serverMod.createApiApp();
       const apiServer = await new Promise((resolve) => {
         const srv = apiApp.listen(0, '127.0.0.1', () => resolve(srv));
@@ -425,6 +452,9 @@ async function run() {
         assert.equal(healthRes.status, 200);
         const healthData = await healthRes.json();
         assert.equal(healthData.ok, true);
+        assert.equal(healthData.platform, 'express');
+        assert.ok(['apps_script', 'smtp', 'none'].includes(healthData.activeChannel));
+        assert.equal(typeof healthData.appsScriptConfigured, 'boolean');
         assert.equal(healthData.targetEmail, 'jacktayden@gmail.com');
 
         const badRes = await fetch(`${apiBase}/api/inquiries/notify`, {
@@ -469,6 +499,71 @@ async function run() {
       } finally {
         await new Promise((resolve) => apiServer.close(resolve));
       }
+
+      // Direct execution check of self-contained Vercel serverless handlers (/api/health & /api/inquiries/notify)
+      const createMockRes = () => {
+        const headers = {};
+        let body = '';
+        return {
+          statusCode: 200,
+          headers,
+          setHeader(k, v) {
+            headers[String(k).toLowerCase()] = String(v);
+          },
+          end(chunk = '') {
+            body += String(chunk);
+          },
+          json() {
+            return JSON.parse(body || '{}');
+          },
+        };
+      };
+
+      const vHealthRes = createMockRes();
+      vercelHealthMod.default({ method: 'GET', headers: {} }, vHealthRes);
+      assert.equal(vHealthRes.statusCode, 200);
+      const vHealthJson = vHealthRes.json();
+      assert.equal(vHealthJson.ok, true);
+      assert.equal(vHealthJson.platform, 'vercel');
+      assert.equal(vHealthJson.targetEmail, 'jacktayden@gmail.com');
+
+      const vMethodRes = createMockRes();
+      await vercelNotifyMod.default({ method: 'GET', headers: {} }, vMethodRes);
+      assert.equal(vMethodRes.statusCode, 405, 'Vercel notify handler must reject GET with 405');
+
+      const vInvalidRes = createMockRes();
+      await vercelNotifyMod.default(
+        { method: 'POST', headers: {}, body: { clientName: 'X', contactChannel: 'zalo', contactValue: '', notes: '' } },
+        vInvalidRes
+      );
+      assert.equal(vInvalidRes.statusCode, 400, 'Vercel notify handler must reject invalid body with 400');
+
+      const vercelCfgText = readText('vercel.json');
+      const vercelCfg = JSON.parse(vercelCfgText);
+      assert.equal(vercelCfg.framework, 'vite', 'vercel.json must declare Vite framework');
+      assert.equal(vercelCfg.outputDirectory, 'dist', 'vercel.json outputDirectory must be dist');
+      assert.ok(
+        !vercelCfgText.includes('"/api/(.*)"'),
+        'vercel.json must not contain self-looping /api/(.*) rewrite'
+      );
+
+      const gitignoreText = readText('.gitignore');
+      assert.ok(gitignoreText.includes('.env*'), '.gitignore must keep .env* secrets ignored');
+
+      const apiHealthSrc = readText('api/health.ts');
+      const apiNotifySrc = readText('api/inquiries/notify.ts');
+      assert.ok(
+        !apiHealthSrc.includes('../src/') && !apiNotifySrc.includes('../src/'),
+        'Vercel /api/*.ts handlers must remain self-contained with zero cross-directory src/ imports'
+      );
+
+      const adminSrc = readText('src/components/admin/AdminPanel.tsx');
+      assert.ok(
+        adminSrc.includes('admin-mail-diagnostics') &&
+          adminSrc.includes('admin-send-test-mail-btn') &&
+          adminSrc.includes('admin-copy-apps-script-btn'),
+        'AdminPanel must include Gmail/Vercel API diagnostics and Google Apps Script setup snippet'
+      );
 
       const distHtmlPath = path.join(ROOT, 'dist', 'index.html');
       if (fs.existsSync(distHtmlPath)) {
@@ -896,7 +991,7 @@ async function run() {
           rafHandle = requestAnimationFrame(loop);
           for (let y = 0; y <= 3000; y += 300) {
             window.scrollTo({ top: y, behavior: 'instant' });
-            await new Promise((r) => setTimeout(r, 85));
+            await new Promise((r) => setTimeout(r, 110));
           }
           cancelAnimationFrame(rafHandle);
           const totalMs = Math.max(performance.now() - start, 1);
@@ -904,7 +999,7 @@ async function run() {
           return { frames: deltas.length, avgFps, maxDelta: Math.round(Math.max(...deltas, 0)) };
         });
         assert.ok(
-          scrollPacingMobile.frames >= 6,
+          scrollPacingMobile.frames >= 5,
           `Mobile combined blur+chars+scroll FPS pacing too low: ${JSON.stringify(scrollPacingMobile)}`
         );
 

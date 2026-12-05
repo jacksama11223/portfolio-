@@ -33,8 +33,10 @@ export function ConversionHub() {
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [deliveryFeedback, setDeliveryFeedback] = useState<{
-    status: 'sent' | 'config_required' | 'smtp_error';
+    status: 'sent' | 'config_required' | 'smtp_error' | 'apps_script_error' | 'endpoint_missing';
     targetEmail: string;
+    reason?: string;
+    detailCode?: string;
   } | null>(null);
 
   useEffect(() => {
@@ -101,8 +103,15 @@ export function ConversionHub() {
         updatedAt: serverTimestamp(),
       });
 
-      let emailStatus: 'sent' | 'config_required' | 'smtp_error' = 'smtp_error';
+      let emailStatus:
+        | 'sent'
+        | 'config_required'
+        | 'smtp_error'
+        | 'apps_script_error'
+        | 'endpoint_missing' = 'smtp_error';
       let targetEmail = 'jacktayden@gmail.com';
+      let reason = '';
+      let detailCode = '';
 
       try {
         const res = await fetch('/api/inquiries/notify', {
@@ -114,20 +123,40 @@ export function ConversionHub() {
             hasMockupAttachment: Boolean(mockupPreview),
           }),
         });
-        const data = await res.json().catch(() => ({}));
-        if (typeof data.targetEmail === 'string' && data.targetEmail) {
-          targetEmail = data.targetEmail;
-        }
-        if (data.emailStatus === 'sent') {
-          emailStatus = 'sent';
-        } else if (data.emailStatus === 'config_required') {
-          emailStatus = 'config_required';
+
+        if (res.status === 404) {
+          emailStatus = 'endpoint_missing';
+        } else {
+          const data = await res.json().catch(() => null);
+          if (!data || typeof data !== 'object') {
+            emailStatus = 'endpoint_missing';
+          } else {
+            if (typeof data.targetEmail === 'string' && data.targetEmail) {
+              targetEmail = data.targetEmail;
+            }
+            if (typeof data.reason === 'string') {
+              reason = data.reason;
+            }
+            if (typeof data.detailCode === 'string') {
+              detailCode = data.detailCode;
+            }
+            if (data.emailStatus === 'sent') {
+              emailStatus = 'sent';
+            } else if (data.emailStatus === 'config_required') {
+              emailStatus = 'config_required';
+            } else if (data.emailStatus === 'apps_script_error') {
+              emailStatus = 'apps_script_error';
+            } else {
+              emailStatus = 'smtp_error';
+            }
+          }
         }
       } catch {
         emailStatus = 'smtp_error';
+        detailCode = 'NETWORK';
       }
 
-      setDeliveryFeedback({ status: emailStatus, targetEmail });
+      setDeliveryFeedback({ status: emailStatus, targetEmail, reason, detailCode });
 
       if (emailStatus === 'sent') {
         toast.success(
@@ -138,14 +167,27 @@ export function ConversionHub() {
       } else if (emailStatus === 'config_required') {
         toast.success(
           locale === 'vi'
-            ? 'Đã lưu yêu cầu vào Firestore! Hãy điền GMAIL_USER và GMAIL_APP_PASSWORD trong biến môi trường để tự động bắn về Gmail.'
-            : 'Saved to Firestore! Set GMAIL_USER and GMAIL_APP_PASSWORD in server secrets to auto-send Gmail alerts.'
+            ? 'Đã lưu yêu cầu vào Firestore! Hãy thêm APPS_SCRIPT_WEBHOOK_URL trên Vercel để bắn thẳng về Gmail.'
+            : 'Saved to Firestore! Add APPS_SCRIPT_WEBHOOK_URL on Vercel to deliver alerts straight to Gmail.'
         );
-      } else {
+      } else if (emailStatus === 'apps_script_error') {
         toast.warning(
           locale === 'vi'
-            ? 'Đã lưu yêu cầu vào Firestore nhưng chưa gửi được email SMTP. Kiểm tra lại App Password trên server.'
-            : 'Saved to Firestore, but Gmail SMTP dispatch failed. Please verify server App Password.'
+            ? 'Đã lưu vào Firestore nhưng Google Apps Script trả về lỗi quyền truy cập. Kiểm tra mục hướng dẫn trong Admin CMS.'
+            : 'Saved to Firestore, but Apps Script webhook returned an error. Check access settings in Admin CMS.'
+        );
+      } else if (emailStatus === 'endpoint_missing') {
+        toast.warning(
+          locale === 'vi'
+            ? 'Đã lưu yêu cầu vào Firestore, nhưng chưa tìm thấy API /api/inquiries/notify trên host hiện tại.'
+            : 'Saved to Firestore, but /api/inquiries/notify was not found on this deployment host.'
+        );
+      } else {
+        const suffix = detailCode ? ` (${detailCode})` : '';
+        toast.warning(
+          locale === 'vi'
+            ? `Đã lưu Firestore nhưng lỗi SMTP${suffix}: Gmail thường chặn IP server Vercel — hãy dùng Google Apps Script trong Admin CMS để gửi ổn định 100%.`
+            : `Saved to Firestore, but SMTP failed${suffix}. Use Google Apps Script in Admin CMS for reliable Vercel delivery.`
         );
       }
 
@@ -399,14 +441,38 @@ export function ConversionHub() {
               ) : deliveryFeedback.status === 'config_required' ? (
                 <p>
                   {locale === 'vi'
-                    ? `Đã lưu hồ sơ vào Firestore. Để tự động bắn email về ${deliveryFeedback.targetEmail}, hãy điền GMAIL_USER và GMAIL_APP_PASSWORD trong Settings → Secrets của server.`
-                    : `Saved to Firestore. To trigger automatic email alerts to ${deliveryFeedback.targetEmail}, configure GMAIL_USER and GMAIL_APP_PASSWORD in server environment secrets.`}
+                    ? `Đã lưu hồ sơ vào Firestore. Để tự động bắn email về ${deliveryFeedback.targetEmail} trên Vercel, hãy điền APPS_SCRIPT_WEBHOOK_URL trong Vercel Settings → Environment Variables rồi Redeploy.`
+                    : `Saved to Firestore. Add APPS_SCRIPT_WEBHOOK_URL in Vercel Environment Variables and Redeploy to send alerts to ${deliveryFeedback.targetEmail}.`}
+                </p>
+              ) : deliveryFeedback.status === 'apps_script_error' ? (
+                <p>
+                  {locale === 'vi'
+                    ? `Đã lưu hồ sơ vào Firestore, nhưng Google Apps Script trả về lỗi${
+                        deliveryFeedback.reason === 'apps_script_access_denied'
+                          ? ' (chưa chọn Quyền truy cập: Bất kỳ ai / Anyone khi Deploy Apps Script)'
+                          : ''
+                      }. Hãy kiểm tra lại trong Admin CMS.`
+                    : `Saved to Firestore, but Google Apps Script failed${
+                        deliveryFeedback.reason === 'apps_script_access_denied'
+                          ? ' (Deploy Web App access must be set to Anyone)'
+                          : ''
+                      }.`}
+                </p>
+              ) : deliveryFeedback.status === 'endpoint_missing' ? (
+                <p>
+                  {locale === 'vi'
+                    ? `Đã lưu hồ sơ vào Firestore, nhưng host chưa kích hoạt Serverless API /api/inquiries/notify (HTTP 404). Hãy deploy lại với vercel.json và thư mục api/.`
+                    : `Saved to Firestore, but /api/inquiries/notify returned 404. Redeploy with vercel.json and the api/ directory enabled.`}
                 </p>
               ) : (
                 <p>
                   {locale === 'vi'
-                    ? `Đã lưu hồ sơ vào Firestore, nhưng kết nối SMTP tới ${deliveryFeedback.targetEmail} gặp sự cố. Vui lòng kiểm tra lại App Password trên server.`
-                    : `Saved to Firestore, but SMTP delivery to ${deliveryFeedback.targetEmail} encountered an error. Please check your server App Password.`}
+                    ? `Đã lưu hồ sơ vào Firestore, nhưng kết nối SMTP tới ${deliveryFeedback.targetEmail} thất bại${
+                        deliveryFeedback.detailCode ? ` [${deliveryFeedback.detailCode}]` : ''
+                      } — Gmail thường chặn đăng nhập SMTP từ IP máy chủ Vercel. Khuyên dùng APPS_SCRIPT_WEBHOOK_URL (lấy mã 15 dòng trong Admin CMS) để gửi Gmail ổn định 100%.`
+                    : `Saved to Firestore, but SMTP delivery to ${deliveryFeedback.targetEmail} failed${
+                        deliveryFeedback.detailCode ? ` [${deliveryFeedback.detailCode}]` : ''
+                      }. Gmail blocks cloud server SMTP IPs—use APPS_SCRIPT_WEBHOOK_URL (copyable in Admin CMS) for 100% reliable Vercel delivery.`}
                 </p>
               )}
             </div>
