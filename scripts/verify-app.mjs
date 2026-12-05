@@ -439,6 +439,24 @@ async function run() {
         }
       }
 
+      // Ensure accidental non-email INQUIRY_NOTIFY_EMAIL (e.g., swapped App Password) never leaks via targetEmail
+      const prevNotifyEmail = process.env.INQUIRY_NOTIFY_EMAIL;
+      try {
+        process.env.INQUIRY_NOTIFY_EMAIL = 'abcd efgh ijkl mnop';
+        assert.equal(mailerMod.isNotifyEmailValid(), false, 'Non-email INQUIRY_NOTIFY_EMAIL must flag notifyEmailValid=false');
+        assert.equal(
+          mailerMod.getNotifyRecipient(),
+          'jacktayden@gmail.com',
+          'Invalid INQUIRY_NOTIFY_EMAIL must never be returned as targetEmail'
+        );
+      } finally {
+        if (prevNotifyEmail === undefined) {
+          delete process.env.INQUIRY_NOTIFY_EMAIL;
+        } else {
+          process.env.INQUIRY_NOTIFY_EMAIL = prevNotifyEmail;
+        }
+      }
+
       const apiApp = serverMod.createApiApp();
       const apiServer = await new Promise((resolve) => {
         const srv = apiApp.listen(0, '127.0.0.1', () => resolve(srv));

@@ -73,6 +73,23 @@ export function isAppsScriptConfigured(): boolean {
   return Boolean(getValidatedAppsScriptUrl());
 }
 
+export function isSmtpUserValid(): boolean {
+  if (isPlaceholder(process.env.GMAIL_USER)) return false;
+  return EMAIL_PATTERN.test(stripHeaderBreaks(cleanEnvValue(process.env.GMAIL_USER)));
+}
+
+export function isSmtpPasswordValid(): boolean {
+  if (isPlaceholder(process.env.GMAIL_APP_PASSWORD)) return false;
+  const pass = cleanEnvValue(process.env.GMAIL_APP_PASSWORD).replace(/\s+/g, '');
+  return pass.length >= 12 && !pass.includes('@');
+}
+
+export function isNotifyEmailValid(): boolean {
+  if (isPlaceholder(process.env.INQUIRY_NOTIFY_EMAIL)) return true;
+  const email = stripHeaderBreaks(cleanEnvValue(process.env.INQUIRY_NOTIFY_EMAIL));
+  return EMAIL_PATTERN.test(email);
+}
+
 export function isSmtpConfigured(): boolean {
   return (
     !isPlaceholder(process.env.GMAIL_USER) &&
@@ -88,7 +105,8 @@ export function getActiveMailChannel(): 'apps_script' | 'smtp' | 'none' {
 
 export function getNotifyRecipient(): string {
   if (!isPlaceholder(process.env.INQUIRY_NOTIFY_EMAIL)) {
-    return stripHeaderBreaks(cleanEnvValue(process.env.INQUIRY_NOTIFY_EMAIL));
+    const candidate = stripHeaderBreaks(cleanEnvValue(process.env.INQUIRY_NOTIFY_EMAIL));
+    if (EMAIL_PATTERN.test(candidate)) return candidate;
   }
   if (!isPlaceholder(process.env.GMAIL_USER)) {
     const user = stripHeaderBreaks(cleanEnvValue(process.env.GMAIL_USER));
@@ -363,6 +381,21 @@ export async function processInquiryNotify(
 
   const gmailUser = stripHeaderBreaks(cleanEnvValue(process.env.GMAIL_USER));
   const gmailPass = cleanEnvValue(process.env.GMAIL_APP_PASSWORD).replace(/\s+/g, '');
+
+  if (!EMAIL_PATTERN.test(gmailUser) || gmailPass.includes('@') || gmailPass.length < 12) {
+    return {
+      statusCode: 502,
+      payload: {
+        ok: false,
+        emailStatus: 'smtp_error',
+        channel: 'smtp',
+        targetEmail: recipient,
+        reason: 'auth_failed',
+        message:
+          'GMAIL_USER must be a Gmail address and GMAIL_APP_PASSWORD must be a 16-char App Password (verify env vars are not swapped).',
+      },
+    };
+  }
 
   const transporter = nodemailer.createTransport({
     host: 'smtp.gmail.com',

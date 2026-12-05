@@ -85,6 +85,9 @@ export function AdminPanel({
     activeChannel?: 'apps_script' | 'smtp' | 'none';
     appsScriptConfigured?: boolean;
     smtpConfigured?: boolean;
+    smtpUserValid?: boolean;
+    smtpPasswordValid?: boolean;
+    notifyEmailValid?: boolean;
     targetEmail?: string;
     error?: string;
   } | null>(null);
@@ -140,6 +143,9 @@ export function AdminPanel({
         activeChannel: data.activeChannel || 'none',
         appsScriptConfigured: Boolean(data.appsScriptConfigured),
         smtpConfigured: Boolean(data.smtpConfigured),
+        smtpUserValid: data.smtpUserValid !== false,
+        smtpPasswordValid: data.smtpPasswordValid !== false,
+        notifyEmailValid: data.notifyEmailValid !== false,
         targetEmail: typeof data.targetEmail === 'string' ? data.targetEmail : ADMIN_EMAIL,
       });
     } catch {
@@ -528,32 +534,62 @@ export function AdminPanel({
                     </div>
 
                     {healthStatus && (
-                      <div className="mt-3 grid grid-cols-1 gap-2 rounded-lg border border-[#0A2540]/10 bg-[#F4FAFF] p-3 text-xs font-mono-tech sm:grid-cols-3">
-                        <div>
-                          <span className="text-[#335470]">API Runtime: </span>
-                          <span className="font-semibold text-[#0A2540]">
-                            {healthStatus.ok
-                              ? `${healthStatus.platform || 'api'} (HTTP 200)`
-                              : healthStatus.error || 'Error'}
-                          </span>
+                      <>
+                        <div className="mt-3 grid grid-cols-1 gap-2 rounded-lg border border-[#0A2540]/10 bg-[#F4FAFF] p-3 text-xs font-mono-tech sm:grid-cols-3">
+                          <div>
+                            <span className="text-[#335470]">API Runtime: </span>
+                            <span className="font-semibold text-[#0A2540]">
+                              {healthStatus.ok
+                                ? `${healthStatus.platform || 'api'} (HTTP 200)`
+                                : healthStatus.error || 'Error'}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-[#335470]">Mail Channel: </span>
+                            <span className="font-semibold text-[#0284C7]">
+                              {healthStatus.activeChannel === 'apps_script'
+                                ? 'Apps Script (Primary)'
+                                : healthStatus.activeChannel === 'smtp'
+                                  ? 'Gmail SMTP (Fallback)'
+                                  : 'Not Configured'}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-[#335470]">Target: </span>
+                            <span className="font-semibold text-[#0A2540]">
+                              {healthStatus.targetEmail || ADMIN_EMAIL}
+                            </span>
+                          </div>
                         </div>
-                        <div>
-                          <span className="text-[#335470]">Mail Channel: </span>
-                          <span className="font-semibold text-[#0284C7]">
-                            {healthStatus.activeChannel === 'apps_script'
-                              ? 'Apps Script (Primary)'
-                              : healthStatus.activeChannel === 'smtp'
-                                ? 'Gmail SMTP (Fallback)'
-                                : 'Not Configured'}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-[#335470]">Target: </span>
-                          <span className="font-semibold text-[#0A2540]">
-                            {healthStatus.targetEmail || ADMIN_EMAIL}
-                          </span>
-                        </div>
-                      </div>
+                        {(healthStatus.notifyEmailValid === false ||
+                          (healthStatus.smtpConfigured &&
+                            (healthStatus.smtpUserValid === false ||
+                              healthStatus.smtpPasswordValid === false))) && (
+                          <div className="mt-2 rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-900">
+                            {locale === 'vi' ? (
+                              <span>
+                                Phát hiện biến môi trường trên Vercel điền nhầm ô:{' '}
+                                {healthStatus.notifyEmailValid === false &&
+                                  'INQUIRY_NOTIFY_EMAIL phải là email nhận (vd: jacktayden@gmail.com), không được nhập mật khẩu ứng dụng. '}
+                                {healthStatus.smtpUserValid === false &&
+                                  'GMAIL_USER phải là địa chỉ Gmail hợp lệ. '}
+                                {healthStatus.smtpPasswordValid === false &&
+                                  'GMAIL_APP_PASSWORD phải là App Password 16 ký tự (không chứa @).'}
+                              </span>
+                            ) : (
+                              <span>
+                                Environment variable mismatch detected on Vercel:{' '}
+                                {healthStatus.notifyEmailValid === false &&
+                                  'INQUIRY_NOTIFY_EMAIL must be a valid email address. '}
+                                {healthStatus.smtpUserValid === false &&
+                                  'GMAIL_USER must be a valid Gmail address. '}
+                                {healthStatus.smtpPasswordValid === false &&
+                                  'GMAIL_APP_PASSWORD must be a 16-char App Password.'}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </>
                     )}
 
                     {testMailResult && (

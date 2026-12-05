@@ -79,7 +79,8 @@ function isSmtpConfigured(): boolean {
 
 function getNotifyRecipient(): string {
   if (!isPlaceholder(process.env.INQUIRY_NOTIFY_EMAIL)) {
-    return stripHeaderBreaks(cleanEnvValue(process.env.INQUIRY_NOTIFY_EMAIL));
+    const candidate = stripHeaderBreaks(cleanEnvValue(process.env.INQUIRY_NOTIFY_EMAIL));
+    if (EMAIL_PATTERN.test(candidate)) return candidate;
   }
   if (!isPlaceholder(process.env.GMAIL_USER)) {
     const u = stripHeaderBreaks(cleanEnvValue(process.env.GMAIL_USER));
@@ -338,6 +339,20 @@ export default async function handler(req: VercelRequestLike, res: ServerRespons
 
   const gmailUser = stripHeaderBreaks(cleanEnvValue(process.env.GMAIL_USER));
   const gmailPass = cleanEnvValue(process.env.GMAIL_APP_PASSWORD).replace(/\s+/g, '');
+
+  if (!EMAIL_PATTERN.test(gmailUser) || gmailPass.includes('@') || gmailPass.length < 12) {
+    sendJson(res, 502, {
+      ok: false,
+      emailStatus: 'smtp_error',
+      channel: 'smtp',
+      targetEmail: recipient,
+      reason: 'auth_failed',
+      message:
+        'GMAIL_USER must be a Gmail address and GMAIL_APP_PASSWORD must be a 16-char App Password (verify env vars are not swapped).',
+    });
+    return;
+  }
+
   const transporter = nodemailer.createTransport({
     host: 'smtp.gmail.com',
     port: 465,

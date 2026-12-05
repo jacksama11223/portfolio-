@@ -29,16 +29,27 @@ function hasValidAppsScript(): boolean {
 
 export default function handler(_req: IncomingMessage, res: ServerResponse) {
   const appsScriptConfigured = hasValidAppsScript();
+  const rawUser = cleanEnvValue(process.env.GMAIL_USER);
+  const rawPass = cleanEnvValue(process.env.GMAIL_APP_PASSWORD).replace(/\s+/g, '');
+  const rawNotify = cleanEnvValue(process.env.INQUIRY_NOTIFY_EMAIL);
+
   const smtpConfigured =
     !isPlaceholder(process.env.GMAIL_USER) && !isPlaceholder(process.env.GMAIL_APP_PASSWORD);
+  const smtpUserValid = !isPlaceholder(process.env.GMAIL_USER) && EMAIL_PATTERN.test(rawUser);
+  const smtpPasswordValid =
+    !isPlaceholder(process.env.GMAIL_APP_PASSWORD) &&
+    rawPass.length >= 12 &&
+    !rawPass.includes('@');
+  const notifyEmailValid =
+    isPlaceholder(process.env.INQUIRY_NOTIFY_EMAIL) || EMAIL_PATTERN.test(rawNotify);
+
   const activeChannel = appsScriptConfigured ? 'apps_script' : smtpConfigured ? 'smtp' : 'none';
 
   let targetEmail = DEFAULT_RECIPIENT_EMAIL;
-  if (!isPlaceholder(process.env.INQUIRY_NOTIFY_EMAIL)) {
-    targetEmail = cleanEnvValue(process.env.INQUIRY_NOTIFY_EMAIL);
-  } else if (!isPlaceholder(process.env.GMAIL_USER)) {
-    const u = cleanEnvValue(process.env.GMAIL_USER);
-    if (EMAIL_PATTERN.test(u)) targetEmail = u;
+  if (!isPlaceholder(process.env.INQUIRY_NOTIFY_EMAIL) && EMAIL_PATTERN.test(rawNotify)) {
+    targetEmail = rawNotify;
+  } else if (smtpUserValid) {
+    targetEmail = rawUser;
   }
 
   res.statusCode = 200;
@@ -51,6 +62,9 @@ export default function handler(_req: IncomingMessage, res: ServerResponse) {
       activeChannel,
       appsScriptConfigured,
       smtpConfigured,
+      smtpUserValid,
+      smtpPasswordValid,
+      notifyEmailValid,
       targetEmail,
     })
   );

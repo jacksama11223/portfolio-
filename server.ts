@@ -6,7 +6,10 @@ import {
   getActiveMailChannel,
   getNotifyRecipient,
   isAppsScriptConfigured,
+  isNotifyEmailValid,
   isSmtpConfigured,
+  isSmtpPasswordValid,
+  isSmtpUserValid,
   processInquiryNotify,
 } from './src/server/inquiryMailer.ts';
 
@@ -24,6 +27,9 @@ export function createApiApp() {
       activeChannel: getActiveMailChannel(),
       appsScriptConfigured: isAppsScriptConfigured(),
       smtpConfigured: isSmtpConfigured(),
+      smtpUserValid: isSmtpUserValid(),
+      smtpPasswordValid: isSmtpPasswordValid(),
+      notifyEmailValid: isNotifyEmailValid(),
       targetEmail: getNotifyRecipient(),
     });
   });
