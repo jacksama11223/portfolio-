@@ -52,6 +52,8 @@ interface PortfolioState {
   syncScrollEnabled: boolean;
   showPins: boolean;
   prefilledQuote: PrefilledQuoteData | null;
+  recruiterModalOpen: boolean;
+  commandPaletteOpen: boolean;
   setLocale: (locale: Locale) => void;
   toggleLocale: () => void;
   setSoundEnabled: (enabled: boolean) => void;
@@ -74,6 +76,8 @@ interface PortfolioState {
   setSyncScrollEnabled: (sync: boolean) => void;
   setShowPins: (show: boolean) => void;
   setPrefilledQuote: (data: PrefilledQuoteData | null) => void;
+  setRecruiterModalOpen: (open: boolean) => void;
+  setCommandPaletteOpen: (open: boolean) => void;
 }
 
 export const usePortfolioStore = create<PortfolioState>()(
@@ -96,6 +100,8 @@ export const usePortfolioStore = create<PortfolioState>()(
       syncScrollEnabled: true,
       showPins: true,
       prefilledQuote: null,
+      recruiterModalOpen: false,
+      commandPaletteOpen: false,
       setLocale: (locale) => set({ locale }),
       toggleLocale: () =>
         set((state) => ({ locale: state.locale === 'vi' ? 'en' : 'vi' })),
@@ -124,6 +130,8 @@ export const usePortfolioStore = create<PortfolioState>()(
       setSyncScrollEnabled: (syncScrollEnabled) => set({ syncScrollEnabled }),
       setShowPins: (showPins) => set({ showPins }),
       setPrefilledQuote: (prefilledQuote) => set({ prefilledQuote }),
+      setRecruiterModalOpen: (recruiterModalOpen) => set({ recruiterModalOpen }),
+      setCommandPaletteOpen: (commandPaletteOpen) => set({ commandPaletteOpen }),
     }),
     {
       name: 'jackdev-portfolio-prefs',

@@ -101,4 +101,6 @@ export interface PrefilledQuoteData {
   referenceUrl?: string;
   mockupPreview?: string;
   projectTitle?: string;
+  notes?: string;
+  budgetTier?: string;
 }

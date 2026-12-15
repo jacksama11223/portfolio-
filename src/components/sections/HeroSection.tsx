@@ -1,8 +1,10 @@
 import { animate, svg } from 'animejs';
+import { Briefcase, Search } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useInView } from 'react-intersection-observer';
 import Typed from 'typed.js';
 import { getCopy } from '../../data/i18n';
+import { audioEngine } from '../../lib/audioEngine';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
 import { KineticHeading } from '../motion/KineticHeading';
 import { ScrambleText } from '../motion/ScrambleText';
@@ -11,6 +13,8 @@ import { HeroWebGLCanvas } from '../webgl/HeroWebGLCanvas';
 
 export function HeroSection() {
   const locale = usePortfolioStore((s) => s.locale);
+  const setRecruiterModalOpen = usePortfolioStore((s) => s.setRecruiterModalOpen);
+  const setCommandPaletteOpen = usePortfolioStore((s) => s.setCommandPaletteOpen);
   const copy = getCopy(locale).hero;
 
   const typedElRef = useRef<HTMLSpanElement>(null);
@@ -121,6 +125,34 @@ export function HeroSection() {
             immediate
             className="mt-3 max-w-xl text-sm leading-relaxed text-[#335470] sm:mt-8 sm:text-xl lg:text-2xl"
           />
+
+          <div className="mt-5 flex flex-wrap items-center gap-2.5 sm:mt-8 sm:gap-3">
+            <button
+              type="button"
+              data-testid="open-recruiter-modal-btn"
+              onClick={() => {
+                audioEngine.playClick();
+                setRecruiterModalOpen(true);
+              }}
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[#0284C7] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0369A1] whitespace-nowrap shrink-0 sm:px-5 sm:text-base"
+            >
+              <Briefcase className="h-4 w-4 shrink-0" />
+              <span>{copy.recruiterBtn}</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="open-command-palette-btn"
+              onClick={() => {
+                audioEngine.playClick();
+                setCommandPaletteOpen(true);
+              }}
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-[#0A2540]/20 bg-white px-4 py-2.5 text-sm font-semibold text-[#0A2540] transition-colors hover:border-[#0284C7] hover:text-[#0284C7] whitespace-nowrap shrink-0 sm:text-base"
+            >
+              <Search className="h-4 w-4 shrink-0 text-[#0284C7]" />
+              <span>{copy.searchBtn}</span>
+            </button>
+          </div>
         </div>
 
         {/* Right: Alpha-pure Interactive 3-Layer Satellite Earth + Vietnam Flag + Rellax Depth */}

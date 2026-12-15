@@ -1,15 +1,22 @@
 import {
   Activity,
+  ArrowLeft,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Copy,
+  ExternalLink,
+  FolderKanban,
+  Globe,
+  KeyRound,
+  Layers,
   LogOut,
   Mail,
+  Monitor,
   Plus,
   RefreshCw,
   ShieldCheck,
   Trash2,
-  X,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
@@ -23,8 +30,7 @@ import {
   setDoc,
   updateDoc,
 } from 'firebase/firestore';
-import { Dialog, Tabs } from 'radix-ui';
-import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { getCopy } from '../../data/i18n';
 import {
@@ -47,6 +53,43 @@ interface AdminPanelProps {
   comparisons: ComparisonPair[];
 }
 
+type AdminTab = 'projects' | 'comparisons' | 'inquiries';
+
+const COVER_PRESETS = [
+  {
+    label: 'Hậu Tận Thế Preview',
+    url: '/src/assets/images/hau_tan_the_preview_1796510376820.jpg',
+  },
+  {
+    label: 'Duc English Preview',
+    url: '/src/assets/images/ducenglish_preview.jpg',
+  },
+];
+
+function slugifyTitle(raw: string): string {
+  return raw
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
+}
+
+function validateSafeHttpUrl(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return null;
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
 export function AdminPanel({
   open,
   onClose,
@@ -56,18 +99,35 @@ export function AdminPanel({
 }: AdminPanelProps) {
   const locale = usePortfolioStore((s) => s.locale);
   const copy = getCopy(locale).admin;
-  const isAdmin = isAuthorizedAdmin(user);
+  const isGoogleAdmin = isAuthorizedAdmin(user);
 
+  // Server API Auth session kept strictly in React memory (never persisted to localStorage)
+  const [authChecking, setAuthChecking] = useState(false);
+  const [needsSetup, setNeedsSetup] = useState(false);
+  const [authMode, setAuthMode] = useState<'env' | 'claimed' | 'setup_required'>('env');
+  const [adminSession, setAdminSession] = useState<{
+    token: string;
+    username: string;
+  } | null>(null);
+
+  const [loginUsername, setLoginUsername] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginSubmitting, setLoginSubmitting] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
+
+  const [activeTab, setActiveTab] = useState<AdminTab>('projects');
   const [inquiries, setInquiries] = useState<ClientInquiry[]>([]);
 
-  // New project form state
-  const [pSlug, setPSlug] = useState('');
+  // Quick Add Website form state
   const [pTitleVi, setPTitleVi] = useState('');
-  const [pTitleEn, setPTitleEn] = useState('');
-  const [pClient, setPClient] = useState('');
-  const [pCover, setPCover] = useState('/src/assets/images/hau_tan_the_preview_1796510376820.jpg');
+  const [pSlug, setPSlug] = useState('');
+  const [slugEditedManually, setSlugEditedManually] = useState(false);
   const [pLiveUrl, setPLiveUrl] = useState('');
-  const [pTech, setPTech] = useState('React, TypeScript, Tailwind');
+  const [pCover, setPCover] = useState(COVER_PRESETS[0].url);
+  const [pClient, setPClient] = useState('');
+  const [pCategory, setPCategory] = useState('Interactive Web');
+  const [pTech, setPTech] = useState('React, TypeScript, Tailwind CSS');
+  const [publishingProject, setPublishingProject] = useState(false);
 
   // New comparison form state
   const [cSlug, setCSlug] = useState('');
@@ -98,6 +158,11 @@ export function AdminPanel({
   } | null>(null);
   const [showScriptGuide, setShowScriptGuide] = useState(false);
 
+  const safePreviewUrl = useMemo(() => {
+    const validated = validateSafeHttpUrl(pLiveUrl);
+    return validated && validated.length > 0 ? validated : null;
+  }, [pLiveUrl]);
+
   const APPS_SCRIPT_SNIPPET = `function doPost(e) {
   try {
     var data = JSON.parse(e.postData.contents);
@@ -117,6 +182,32 @@ export function AdminPanel({
       .setMimeType(ContentService.MimeType.JSON);
   }
 }`;
+
+  const fetchAuthStatus = useCallback(async (token?: string) => {
+    setAuthChecking(true);
+    try {
+      const headers: Record<string, string> = {};
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const res = await fetch('/api/admin/auth', { headers, cache: 'no-store' });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data) {
+        setNeedsSetup(Boolean(data.needsSetup));
+        setAuthMode(data.mode || 'env');
+        if (token && !data.authenticated) {
+          setAdminSession(null);
+        }
+      }
+    } catch {
+      // Ignore transient network check errors
+    } finally {
+      setAuthChecking(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    void fetchAuthStatus(adminSession?.token);
+  }, [open, adminSession?.token, fetchAuthStatus]);
 
   const handleCheckHealth = useCallback(async () => {
     setHealthLoading(true);
@@ -162,13 +253,13 @@ export function AdminPanel({
   }, [locale]);
 
   useEffect(() => {
-    if (open && isAdmin) {
+    if (open && adminSession) {
       void handleCheckHealth();
     }
-  }, [open, isAdmin, handleCheckHealth]);
+  }, [open, adminSession, handleCheckHealth]);
 
   useEffect(() => {
-    if (!open || !isAdmin) return;
+    if (!open || !adminSession || !isGoogleAdmin) return;
     const q = query(collection(db, 'inquiries'), orderBy('createdAt', 'desc'));
     const unsub = onSnapshot(
       q,
@@ -193,49 +284,182 @@ export function AdminPanel({
       (err) => handleFirestoreError(err, OperationType.LIST, 'inquiries')
     );
     return () => unsub();
-  }, [open, isAdmin]);
+  }, [open, adminSession, isGoogleAdmin]);
 
-  const handleSignIn = async () => {
+  if (!open) return null;
+
+  const handleServerAuthSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setLoginError(null);
+    const trimmedUser = loginUsername.trim();
+    if (!trimmedUser || !loginPassword) {
+      setLoginError(
+        locale === 'vi'
+          ? 'Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.'
+          : 'Please enter both username and password.'
+      );
+      return;
+    }
+
+    setLoginSubmitting(true);
+    try {
+      const res = await fetch('/api/admin/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: needsSetup ? 'setup' : 'login',
+          username: trimmedUser,
+          password: loginPassword,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.status === 409 && data?.needsSetup) {
+        setNeedsSetup(true);
+        setAuthMode('setup_required');
+        setLoginError(
+          locale === 'vi'
+            ? 'Môi trường chưa có biến ADMIN_USERNAME / ADMIN_PASSWORD. Bấm nút bên dưới một lần nữa để kích hoạt tài khoản.'
+            : 'Admin env vars are unset. Submit once more to activate this account for preview.'
+        );
+        return;
+      }
+      if (!res.ok || !data?.token) {
+        setLoginError(
+          data?.message ||
+            (locale === 'vi' ? 'Đăng nhập thất bại.' : 'Authentication failed.')
+        );
+        return;
+      }
+      setNeedsSetup(false);
+      setAuthMode(data.mode || 'env');
+      setAdminSession({ token: String(data.token), username: String(data.username) });
+      setLoginPassword('');
+      toast.success(
+        locale === 'vi'
+          ? `Đăng nhập thành công (${data.username}).`
+          : `Signed in as ${data.username}.`
+      );
+    } catch {
+      setLoginError(
+        locale === 'vi'
+          ? 'Không kết nối được tới /api/admin/auth.'
+          : 'Failed to reach /api/admin/auth.'
+      );
+    } finally {
+      setLoginSubmitting(false);
+    }
+  };
+
+  const handleGoogleLink = async () => {
     try {
       await signInAdminWithGoogle();
+      toast.success(
+        locale === 'vi'
+          ? 'Đã liên kết Google Firestore thành công!'
+          : 'Google Firestore linked!'
+      );
     } catch {
       toast.error(
-        locale === 'vi' ? 'Đăng nhập Google thất bại.' : 'Google sign-in failed.'
+        locale === 'vi' ? 'Liên kết Google thất bại.' : 'Google sign-in failed.'
       );
     }
   };
 
-  const handleAddProject = async (e: FormEvent) => {
-    e.preventDefault();
-    const cleanSlug = pSlug
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9_-]/g, '-');
-    if (cleanSlug.length < 2) return;
+  const handleSignOutAll = async () => {
+    setAdminSession(null);
+    setLoginPassword('');
+    if (user) {
+      await signOutAdmin().catch(() => undefined);
+    }
+    toast.success(locale === 'vi' ? 'Đã đăng xuất khỏi trang quản trị.' : 'Signed out.');
+  };
 
+  const handleTitleChange = (val: string) => {
+    setPTitleVi(val);
+    if (!slugEditedManually) {
+      setPSlug(slugifyTitle(val));
+    }
+  };
+
+  const handleAddWebsite = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!isGoogleAdmin) {
+      toast.error(
+        locale === 'vi'
+          ? `Vui lòng bấm "Liên kết Google (${ADMIN_EMAIL})" ở góc trên để lưu lên Firestore.`
+          : `Please link Google (${ADMIN_EMAIL}) first to save to Firestore.`
+      );
+      return;
+    }
+
+    const cleanSlug = slugifyTitle(pSlug || pTitleVi);
+    if (cleanSlug.length < 2) {
+      toast.error(
+        locale === 'vi'
+          ? 'Slug cần tối thiểu 2 ký tự chữ hoặc số.'
+          : 'Slug must be at least 2 alphanumeric characters.'
+      );
+      return;
+    }
+
+    const validatedUrl = validateSafeHttpUrl(pLiveUrl);
+    if (!validatedUrl) {
+      toast.error(
+        locale === 'vi'
+          ? 'URL trang web phải bắt đầu bằng https:// hoặc http://.'
+          : 'Website URL must start with https:// or http://.'
+      );
+      return;
+    }
+
+    const cleanCover = pCover.trim() || COVER_PRESETS[0].url;
+    const isValidCover =
+      cleanCover.startsWith('/src/assets/') ||
+      cleanCover.startsWith('https://') ||
+      cleanCover.startsWith('http://');
+    if (!isValidCover) {
+      toast.error(
+        locale === 'vi'
+          ? 'Ảnh bìa phải là link https:// hoặc đường dẫn /src/assets/...'
+          : 'Cover image must be https:// or /src/assets/...'
+      );
+      return;
+    }
+
+    const cleanTitle = pTitleVi.trim().slice(0, 140);
+    if (cleanTitle.length < 2) {
+      toast.error(
+        locale === 'vi' ? 'Tên trang web tối thiểu 2 ký tự.' : 'Website title is too short.'
+      );
+      return;
+    }
+
+    const parsedTech = pTech
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean)
+      .slice(0, 8);
+
+    setPublishingProject(true);
     try {
       await setDoc(doc(db, 'projects', cleanSlug), {
         slug: cleanSlug,
-        titleVi: pTitleVi.trim(),
-        titleEn: (pTitleEn || pTitleVi).trim(),
-        categoryVi: 'Custom Showcase',
-        categoryEn: 'Custom Showcase',
-        clientName: pClient.trim() || 'Client Studio',
+        titleVi: cleanTitle,
+        titleEn: cleanTitle,
+        categoryVi: (pCategory || 'Interactive Web').trim().slice(0, 80),
+        categoryEn: (pCategory || 'Interactive Web').trim().slice(0, 80),
+        clientName: (pClient || 'JackDEV Client').trim().slice(0, 100),
         year: '2026',
-        coverImage: pCover.trim(),
+        coverImage: cleanCover.slice(0, 500),
         sandboxKey: 'live-url',
-        liveUrl: pLiveUrl.trim(),
-        techStack: pTech
-          .split(',')
-          .map((t) => t.trim())
-          .filter(Boolean)
-          .slice(0, 8),
-        challengeVi: 'Chuyển đổi thiết kế Figma phức tạp thành sản phẩm web tương tác.',
-        challengeEn: 'Translate complex Figma layouts into interactive web production.',
-        processVi: 'Dựng React + TypeScript tối ưu hiệu năng và hiệu ứng cuộn mượt.',
-        processEn: 'Engineered modular React + TypeScript architecture with fluid scroll motion.',
-        resultVi: 'Đạt chuẩn 60fps và tốc độ tải dưới 1 giây.',
-        resultEn: 'Achieved 60fps fluidity and sub-second page loading.',
+        liveUrl: validatedUrl.slice(0, 500),
+        techStack: parsedTech.length > 0 ? parsedTech : ['React', 'TypeScript'],
+        challengeVi: `Thiết kế và xây dựng trang web ${cleanTitle} chuẩn giao diện hiện đại, tương thích đa màn hình.`,
+        challengeEn: `Design and engineer ${cleanTitle} with responsive UI and smooth production performance.`,
+        processVi: `Triển khai bằng ${parsedTech.join(', ') || 'React & TypeScript'} tối ưu tốc độ tải và SEO.`,
+        processEn: `Built with ${parsedTech.join(', ') || 'React & TypeScript'} focusing on speed and clean layout.`,
+        resultVi: `Bàn giao sản phẩm live tại ${validatedUrl} chạy ổn định 60fps.`,
+        resultEn: `Shipped live at ${validatedUrl} with smooth 60fps responsiveness.`,
         lighthouseScore: 98,
         loadTimeSec: '0.7s',
         fpsTarget: 60,
@@ -244,21 +468,35 @@ export function AdminPanel({
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
-      toast.success(locale === 'vi' ? 'Đã lưu dự án lên Firestore!' : 'Project published!');
-      setPSlug('');
+      toast.success(
+        locale === 'vi'
+          ? `Đã thêm trang web "${cleanTitle}" vào Portfolio!`
+          : `Published "${cleanTitle}" to Portfolio!`
+      );
       setPTitleVi('');
-      setPTitleEn('');
-      setPClient('');
+      setPSlug('');
+      setSlugEditedManually(false);
       setPLiveUrl('');
+      setPClient('');
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, `projects/${cleanSlug}`);
+    } finally {
+      setPublishingProject(false);
     }
   };
 
   const handleDeleteProject = async (id: string) => {
+    if (!isGoogleAdmin) {
+      toast.error(
+        locale === 'vi'
+          ? 'Cần liên kết Google Admin để xóa bản ghi Firestore.'
+          : 'Link Google Admin to delete Firestore entries.'
+      );
+      return;
+    }
     try {
       await deleteDoc(doc(db, 'projects', id));
-      toast.success(locale === 'vi' ? 'Đã xóa dự án.' : 'Project deleted.');
+      toast.success(locale === 'vi' ? 'Đã xóa trang web.' : 'Website deleted.');
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, `projects/${id}`);
     }
@@ -266,11 +504,21 @@ export function AdminPanel({
 
   const handleAddComparison = async (e: FormEvent) => {
     e.preventDefault();
-    const cleanSlug = cSlug
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9_-]/g, '-');
+    if (!isGoogleAdmin) {
+      toast.error(
+        locale === 'vi'
+          ? 'Vui lòng liên kết Google Admin để lưu cặp so sánh.'
+          : 'Link Google Admin first.'
+      );
+      return;
+    }
+    const cleanSlug = slugifyTitle(cSlug || cTitleVi);
     if (cleanSlug.length < 2) return;
+    const validatedUrl = validateSafeHttpUrl(cLiveUrl);
+    if (cLiveUrl.trim() && !validatedUrl) {
+      toast.error(locale === 'vi' ? 'Live URL không hợp lệ.' : 'Invalid Live URL.');
+      return;
+    }
 
     try {
       await setDoc(doc(db, 'comparisons', cleanSlug), {
@@ -281,7 +529,7 @@ export function AdminPanel({
         summaryEn: 'Direct visual comparison between design frame and deployed live build.',
         desktopImage: cDesktopImg.trim(),
         sandboxKey: 'live-url',
-        liveUrl: cLiveUrl.trim(),
+        liveUrl: validatedUrl || '',
         fidelityPercent: '99.5%',
         turnaroundDays: 7,
         pins: [],
@@ -300,6 +548,7 @@ export function AdminPanel({
   };
 
   const handleDeleteComparison = async (id: string) => {
+    if (!isGoogleAdmin) return;
     try {
       await deleteDoc(doc(db, 'comparisons', id));
       toast.success(locale === 'vi' ? 'Đã xóa cặp so sánh.' : 'Comparison deleted.');
@@ -409,81 +658,643 @@ export function AdminPanel({
   };
 
   return (
-    <Dialog.Root open={open} onOpenChange={(v) => !v && onClose()}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-[#0A2540]/60" />
-        <Dialog.Content className="fixed inset-4 z-50 mx-auto flex max-w-[1060px] flex-col overflow-hidden rounded-2xl border border-[#0A2540]/15 bg-white text-[#0A2540] shadow-2xl md:inset-8">
-          <div className="flex items-center justify-between border-b border-[#0A2540]/12 px-6 py-4">
-            <div className="flex items-center gap-2.5">
-              <ShieldCheck className="h-5 w-5 text-[#0284C7]" />
-              <Dialog.Title className="font-display text-xl font-bold">
-                {copy.title}
-              </Dialog.Title>
-            </div>
-            <div className="flex items-center gap-3">
-              {user && (
-                <button
-                  type="button"
-                  onClick={() => signOutAdmin()}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#0A2540]/15 bg-[#F4FAFF] px-3.5 py-2 text-sm text-[#335470] hover:text-[#0A2540]"
-                >
-                  <LogOut className="h-4 w-4" />
-                  <span>{copy.signOutBtn}</span>
-                </button>
-              )}
-              <Dialog.Close className="rounded-lg border border-[#0A2540]/15 bg-[#F4FAFF] p-2 text-[#335470] hover:text-[#0A2540]">
-                <X className="h-4 w-4" />
-              </Dialog.Close>
+    <div
+      data-testid="admin-workspace-page"
+      className="min-h-screen bg-[#ECF6FD] text-[#0A2540]"
+    >
+      {/* Dedicated Top Bar */}
+      <header className="sticky top-0 z-30 border-b border-[#0A2540]/12 bg-white/95 px-4 py-3 backdrop-blur-md sm:px-8 sm:py-4">
+        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <ShieldCheck className="h-5 w-5 text-[#0284C7]" />
+            <div className="flex items-center gap-2 text-sm sm:text-base">
+              <span className="font-display font-bold text-[#0A2540]">JackDEV</span>
+              <span className="text-[#335470]">/</span>
+              <span className="font-medium text-[#335470]">{copy.title}</span>
             </div>
           </div>
 
-          <div className="studio-scroll flex-1 overflow-y-auto bg-[#F4FAFF] p-6">
-            {!user ? (
-              <div className="mx-auto my-12 max-w-md rounded-2xl border border-[#0A2540]/15 bg-white p-8 text-center shadow-sm">
-                <p className="text-base text-[#335470]">{copy.subtitle}</p>
-                <p className="mt-2 font-mono-tech text-sm font-semibold text-[#0284C7]">
-                  Admin: {ADMIN_EMAIL}
-                </p>
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            {adminSession && (
+              <>
+                {isGoogleAdmin ? (
+                  <span
+                    data-testid="admin-google-linked-badge"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-600/25 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 whitespace-nowrap shrink-0"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    <span>Firestore: {user?.email}</span>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    data-testid="admin-link-google-btn"
+                    onClick={() => void handleGoogleLink()}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 whitespace-nowrap shrink-0"
+                  >
+                    <Globe className="h-3.5 w-3.5 text-amber-700" />
+                    <span>{copy.signInBtn}</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
-                  onClick={handleSignIn}
-                  className="mt-6 w-full rounded-lg bg-[#0284C7] px-5 py-3 text-base font-semibold text-white hover:bg-[#0369A1]"
+                  data-testid="admin-logout-btn"
+                  onClick={() => void handleSignOutAll()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#0A2540]/18 bg-white px-3 py-1.5 text-xs font-semibold text-[#335470] hover:border-rose-400 hover:text-rose-700 whitespace-nowrap shrink-0"
                 >
-                  {copy.signInBtn}
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>{copy.signOutBtn}</span>
                 </button>
-              </div>
-            ) : !isAdmin ? (
-              <div className="mx-auto my-12 max-w-md rounded-2xl border border-rose-300 bg-rose-50 p-6 text-center text-base text-rose-900">
-                <p>{copy.unauthorized}</p>
-                <p className="mt-2 font-mono-tech text-sm">{user.email}</p>
-              </div>
-            ) : (
-              <Tabs.Root defaultValue="inquiries" className="space-y-6">
-                <Tabs.List className="flex flex-wrap gap-2 border-b border-[#0A2540]/12 pb-3">
-                  <Tabs.Trigger
-                    value="inquiries"
-                    className="rounded-lg px-4 py-2 text-sm font-medium text-[#335470] data-[state=active]:bg-[#0284C7] data-[state=active]:text-white"
-                  >
-                    {copy.tabs.inquiries} ({inquiries.length})
-                  </Tabs.Trigger>
-                  <Tabs.Trigger
-                    value="projects"
-                    className="rounded-lg px-4 py-2 text-sm font-medium text-[#335470] data-[state=active]:bg-[#0284C7] data-[state=active]:text-white"
-                  >
-                    {copy.tabs.projects} ({projects.length})
-                  </Tabs.Trigger>
-                  <Tabs.Trigger
-                    value="comparisons"
-                    className="rounded-lg px-4 py-2 text-sm font-medium text-[#335470] data-[state=active]:bg-[#0284C7] data-[state=active]:text-white"
-                  >
-                    {copy.tabs.comparisons} ({comparisons.length})
-                  </Tabs.Trigger>
-                </Tabs.List>
+              </>
+            )}
 
-                <Tabs.Content value="inquiries" className="space-y-4">
+            <button
+              type="button"
+              data-testid="admin-back-portfolio-btn"
+              onClick={onClose}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0284C7] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0369A1] whitespace-nowrap shrink-0 sm:text-sm"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>{copy.backToPortfolio}</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="mx-auto max-w-[1400px] px-4 py-8 sm:px-8 sm:py-10">
+        {!adminSession ? (
+          /* Gate 1: Server API Login Screen */
+          <div className="mx-auto my-8 max-w-md rounded-2xl border border-[#0A2540]/14 bg-white p-6 shadow-xs sm:my-14 sm:p-8">
+            <div className="flex items-center gap-2.5 text-[#0284C7]">
+              <KeyRound className="h-5 w-5" />
+              <span className="font-mono-tech text-xs font-semibold uppercase tracking-wide">
+                {needsSetup
+                  ? locale === 'vi'
+                    ? 'Kích hoạt tài khoản quản trị lần đầu'
+                    : 'First-Run Admin Setup'
+                  : locale === 'vi'
+                    ? 'Xác thực Quản trị viên'
+                    : 'Admin Authentication'}
+              </span>
+            </div>
+
+            <h1 className="mt-2 font-display text-2xl font-bold text-[#0A2540]">
+              {copy.title}
+            </h1>
+            <p className="mt-1.5 text-sm leading-relaxed text-[#335470]">
+              {needsSetup
+                ? locale === 'vi'
+                  ? 'Môi trường chưa gắn biến ADMIN_USERNAME / ADMIN_PASSWORD. Nhập tài khoản và mật khẩu bạn muốn kích hoạt cho phiên máy chủ này.'
+                  : 'Server environment variables are unset. Set the username and password to activate admin access for this server session.'
+                : copy.subtitle}
+            </p>
+
+            {authChecking && (
+              <p className="mt-2 font-mono-tech text-xs text-[#335470]">
+                {locale === 'vi' ? 'Đang kiểm tra trạng thái API...' : 'Checking API status...'}
+              </p>
+            )}
+
+            <form
+              data-testid="admin-login-form"
+              onSubmit={handleServerAuthSubmit}
+              className="mt-5 space-y-4"
+            >
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-[#0A2540]">
+                  {locale === 'vi' ? 'Tên đăng nhập' : 'Username'}
+                </label>
+                <input
+                  type="text"
+                  required
+                  autoComplete="username"
+                  data-testid="admin-username-input"
+                  value={loginUsername}
+                  onChange={(e) => setLoginUsername(e.target.value)}
+                  placeholder={locale === 'vi' ? 'Nhập tài khoản quản trị' : 'Enter admin username'}
+                  className="w-full rounded-lg border border-[#0A2540]/18 bg-[#F4FAFF] px-3.5 py-2.5 text-sm text-[#0A2540] outline-none focus:border-[#0284C7]"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-[#0A2540]">
+                  {locale === 'vi' ? 'Mật khẩu' : 'Password'}
+                </label>
+                <input
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  data-testid="admin-password-input"
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  placeholder="••••••"
+                  className="w-full rounded-lg border border-[#0A2540]/18 bg-[#F4FAFF] px-3.5 py-2.5 text-sm text-[#0A2540] outline-none focus:border-[#0284C7]"
+                />
+              </div>
+
+              {loginError && (
+                <div
+                  data-testid="admin-login-error"
+                  className="rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800"
+                >
+                  {loginError}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={loginSubmitting || authChecking}
+                data-testid="admin-login-submit-btn"
+                className="w-full rounded-lg bg-[#0284C7] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#0369A1] disabled:opacity-60"
+              >
+                {loginSubmitting
+                  ? locale === 'vi'
+                    ? 'Đang xác thực...'
+                    : 'Verifying...'
+                  : needsSetup
+                    ? locale === 'vi'
+                      ? 'Kích hoạt & Đăng nhập'
+                      : 'Activate & Sign In'
+                    : locale === 'vi'
+                      ? 'Đăng nhập Quản trị'
+                      : 'Sign In to Admin'}
+              </button>
+
+              <p className="font-mono-tech text-[11px] leading-relaxed text-[#335470]">
+                {locale === 'vi'
+                  ? `Chế độ xác thực: ${authMode === 'env' ? 'Biến môi trường Vercel / Secrets' : authMode === 'claimed' ? 'Phiên kích hoạt scrypt' : 'Chờ kích hoạt lần đầu'}`
+                  : `Auth Mode: ${authMode}`}
+              </p>
+            </form>
+          </div>
+        ) : (
+          /* Gate 2: Authenticated Dedicated SaaS Admin Workspace */
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            {/* Sidebar Navigation (240px aesthetic) */}
+            <aside className="lg:col-span-3">
+              <div className="rounded-2xl border border-[#0A2540]/12 bg-white p-3">
+                <div className="border-b border-[#0A2540]/10 px-3 pb-3 pt-1">
+                  <div className="text-xs font-semibold text-[#335470]">
+                    {locale === 'vi' ? 'Tài khoản đang vào' : 'Active Session'}
+                  </div>
+                  <div className="mt-0.5 font-mono-tech text-sm font-bold text-[#0A2540]">
+                    {adminSession.username}
+                  </div>
+                </div>
+
+                <nav className="mt-2 flex flex-row gap-1 overflow-x-auto lg:flex-col">
+                  <button
+                    type="button"
+                    data-testid="admin-tab-projects"
+                    onClick={() => setActiveTab('projects')}
+                    className={`flex items-center gap-2.5 rounded-lg px-3.5 py-2.5 text-left text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                      activeTab === 'projects'
+                        ? 'bg-[#0284C7] text-white'
+                        : 'text-[#335470] hover:bg-[#F4FAFF] hover:text-[#0A2540]'
+                    }`}
+                  >
+                    <FolderKanban className="h-4 w-4 shrink-0" />
+                    <span>
+                      {copy.tabs.projects} ({projects.length})
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="admin-tab-comparisons"
+                    onClick={() => setActiveTab('comparisons')}
+                    className={`flex items-center gap-2.5 rounded-lg px-3.5 py-2.5 text-left text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                      activeTab === 'comparisons'
+                        ? 'bg-[#0284C7] text-white'
+                        : 'text-[#335470] hover:bg-[#F4FAFF] hover:text-[#0A2540]'
+                    }`}
+                  >
+                    <Layers className="h-4 w-4 shrink-0" />
+                    <span>
+                      {copy.tabs.comparisons} ({comparisons.length})
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="admin-tab-inquiries"
+                    onClick={() => setActiveTab('inquiries')}
+                    className={`flex items-center gap-2.5 rounded-lg px-3.5 py-2.5 text-left text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                      activeTab === 'inquiries'
+                        ? 'bg-[#0284C7] text-white'
+                        : 'text-[#335470] hover:bg-[#F4FAFF] hover:text-[#0A2540]'
+                    }`}
+                  >
+                    <Mail className="h-4 w-4 shrink-0" />
+                    <span>
+                      {copy.tabs.inquiries} ({inquiries.length})
+                    </span>
+                  </button>
+                </nav>
+              </div>
+            </aside>
+
+            {/* Main Workspace Area */}
+            <section className="space-y-6 lg:col-span-9">
+              {user && !isGoogleAdmin && (
+                <div className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900">
+                  {copy.unauthorized} ({user.email}) —{' '}
+                  {locale === 'vi'
+                    ? `Hãy liên kết đúng Gmail ${ADMIN_EMAIL} để ghi Firestore.`
+                    : `Please link ${ADMIN_EMAIL} for Firestore write access.`}
+                </div>
+              )}
+
+              {!user && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+                  <span>
+                    {locale === 'vi'
+                      ? `Để lưu trang web mới trực tiếp lên Firestore (đồng bộ mọi thiết bị), hãy liên kết tài khoản Google ${ADMIN_EMAIL} một lần.`
+                      : `Link Google account (${ADMIN_EMAIL}) once to sync newly added websites to Firestore.`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void handleGoogleLink()}
+                    className="rounded-lg bg-[#0284C7] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#0369A1] whitespace-nowrap shrink-0"
+                  >
+                    {copy.signInBtn}
+                  </button>
+                </div>
+              )}
+
+              {/* TAB 1: Quick Add Website + Live Iframe Preview */}
+              {activeTab === 'projects' && (
+                <div className="space-y-6">
+                  <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+                    {/* Left: Quick Add Form */}
+                    <form
+                      data-testid="admin-add-website-form"
+                      onSubmit={handleAddWebsite}
+                      className="space-y-4 rounded-2xl border border-[#0A2540]/12 bg-white p-5 sm:p-6 xl:col-span-6"
+                    >
+                      <div className="border-b border-[#0A2540]/10 pb-3">
+                        <h2 className="font-display text-lg font-bold text-[#0A2540]">
+                          {locale === 'vi'
+                            ? 'Thêm trang web mới vào Portfolio'
+                            : 'Add New Website to Portfolio'}
+                        </h2>
+                        <p className="mt-0.5 text-xs text-[#335470]">
+                          {locale === 'vi'
+                            ? 'Điền thông tin cơ bản bên dưới và xem thử giao diện web ngay ở khung bên phải.'
+                            : 'Enter website details and verify live iframe rendering on the right.'}
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                        <div className="sm:col-span-2">
+                          <label className="mb-1 block text-xs font-semibold text-[#0A2540]">
+                            {locale === 'vi' ? 'Tên trang web *' : 'Website Title *'}
+                          </label>
+                          <input
+                            required
+                            data-testid="admin-website-title-input"
+                            placeholder={
+                              locale === 'vi'
+                                ? 'Ví dụ: Saigon Coffee Flagship'
+                                : 'e.g. Saigon Coffee Flagship'
+                            }
+                            value={pTitleVi}
+                            onChange={(e) => handleTitleChange(e.target.value)}
+                            className="w-full rounded-lg border border-[#0A2540]/18 bg-[#F4FAFF] px-3.5 py-2.5 text-sm outline-none focus:border-[#0284C7]"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <label className="mb-1 block text-xs font-semibold text-[#0A2540]">
+                            {locale === 'vi' ? 'URL trang web live (https://...) *' : 'Live Website URL (https://...) *'}
+                          </label>
+                          <input
+                            required
+                            type="url"
+                            data-testid="admin-website-url-input"
+                            placeholder="https://example.vercel.app"
+                            value={pLiveUrl}
+                            onChange={(e) => setPLiveUrl(e.target.value)}
+                            className="w-full rounded-lg border border-[#0A2540]/18 bg-[#F4FAFF] px-3.5 py-2.5 font-mono-tech text-sm outline-none focus:border-[#0284C7]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="mb-1 block text-xs font-semibold text-[#0A2540]">
+                            Slug ID
+                          </label>
+                          <input
+                            required
+                            data-testid="admin-website-slug-input"
+                            placeholder="saigon-coffee"
+                            value={pSlug}
+                            onChange={(e) => {
+                              setSlugEditedManually(true);
+                              setPSlug(e.target.value);
+                            }}
+                            className="w-full rounded-lg border border-[#0A2540]/18 bg-[#F4FAFF] px-3.5 py-2.5 font-mono-tech text-sm outline-none focus:border-[#0284C7]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="mb-1 block text-xs font-semibold text-[#0A2540]">
+                            {locale === 'vi' ? 'Khách hàng / Brand' : 'Client / Brand'}
+                          </label>
+                          <input
+                            placeholder="JackDEV Studio"
+                            value={pClient}
+                            onChange={(e) => setPClient(e.target.value)}
+                            className="w-full rounded-lg border border-[#0A2540]/18 bg-[#F4FAFF] px-3.5 py-2.5 text-sm outline-none focus:border-[#0284C7]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="mb-1 block text-xs font-semibold text-[#0A2540]">
+                            {locale === 'vi' ? 'Danh mục' : 'Category'}
+                          </label>
+                          <input
+                            placeholder="Interactive Web / SaaS"
+                            value={pCategory}
+                            onChange={(e) => setPCategory(e.target.value)}
+                            className="w-full rounded-lg border border-[#0A2540]/18 bg-[#F4FAFF] px-3.5 py-2.5 text-sm outline-none focus:border-[#0284C7]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="mb-1 block text-xs font-semibold text-[#0A2540]">
+                            {locale === 'vi' ? 'Công nghệ (dấu phẩy)' : 'Tech Stack (comma)'}
+                          </label>
+                          <input
+                            placeholder="React, TypeScript, Tailwind"
+                            value={pTech}
+                            onChange={(e) => setPTech(e.target.value)}
+                            className="w-full rounded-lg border border-[#0A2540]/18 bg-[#F4FAFF] px-3.5 py-2.5 text-sm outline-none focus:border-[#0284C7]"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                            <label className="text-xs font-semibold text-[#0A2540]">
+                              {locale === 'vi' ? 'Ảnh bìa (URL hoặc ảnh có sẵn)' : 'Cover Image'}
+                            </label>
+                            <div className="flex flex-wrap gap-1.5">
+                              {COVER_PRESETS.map((preset) => (
+                                <button
+                                  key={preset.url}
+                                  type="button"
+                                  onClick={() => setPCover(preset.url)}
+                                  className="rounded border border-[#0A2540]/15 bg-[#ECF6FD] px-2 py-0.5 text-[11px] font-medium text-[#0284C7] hover:bg-[#BAE6FD]"
+                                >
+                                  {preset.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                          <input
+                            value={pCover}
+                            onChange={(e) => setPCover(e.target.value)}
+                            placeholder="/src/assets/images/..."
+                            className="w-full rounded-lg border border-[#0A2540]/18 bg-[#F4FAFF] px-3.5 py-2.5 font-mono-tech text-xs outline-none focus:border-[#0284C7]"
+                          />
+                        </div>
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={publishingProject}
+                        data-testid="admin-publish-website-btn"
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#0284C7] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#0369A1] disabled:opacity-60"
+                      >
+                        <Plus className="h-4 w-4" />
+                        <span>
+                          {publishingProject
+                            ? locale === 'vi'
+                              ? 'Đang xuất bản...'
+                              : 'Publishing...'
+                            : locale === 'vi'
+                              ? 'Lưu & Xuất bản lên Portfolio'
+                              : 'Publish Website to Portfolio'}
+                        </span>
+                      </button>
+                    </form>
+
+                    {/* Right: Live Iframe Preview */}
+                    <div
+                      data-testid="admin-live-iframe-preview"
+                      className="flex flex-col overflow-hidden rounded-2xl border border-[#0A2540]/12 bg-white xl:col-span-6"
+                    >
+                      <div className="flex items-center justify-between gap-2 border-b border-[#0A2540]/10 bg-[#F4FAFF] px-4 py-3">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <Monitor className="h-4 w-4 shrink-0 text-[#0284C7]" />
+                          <span className="truncate font-mono-tech text-xs font-semibold text-[#0A2540]">
+                            {safePreviewUrl ||
+                              (locale === 'vi'
+                                ? 'Khung xem trước Iframe (dán https:// để tải)'
+                                : 'Live Iframe Preview (enter https:// URL)')}
+                          </span>
+                        </div>
+                        {safePreviewUrl && (
+                          <a
+                            href={safePreviewUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#0284C7] hover:underline whitespace-nowrap shrink-0"
+                          >
+                            <span>{locale === 'vi' ? 'Mở tab mới' : 'Open'}</span>
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </a>
+                        )}
+                      </div>
+
+                      <div className="relative flex min-h-[340px] flex-1 flex-col bg-[#ECF6FD]/50">
+                        {safePreviewUrl ? (
+                          <iframe
+                            title={pTitleVi || 'Website Live Preview'}
+                            src={safePreviewUrl}
+                            data-testid="admin-preview-iframe"
+                            sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                            referrerPolicy="no-referrer"
+                            className="h-full min-h-[340px] w-full flex-1 border-0 bg-white"
+                          />
+                        ) : (
+                          <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
+                            {pCover ? (
+                              <img
+                                src={pCover}
+                                alt={pTitleVi || 'Cover preview'}
+                                referrerPolicy="no-referrer"
+                                className="mb-4 max-h-48 w-full max-w-sm rounded-xl border border-[#0A2540]/12 object-cover"
+                              />
+                            ) : null}
+                            <div className="font-display text-base font-bold text-[#0A2540]">
+                              {pTitleVi ||
+                                (locale === 'vi' ? 'Chưa có URL xem trước' : 'No preview URL yet')}
+                            </div>
+                            <p className="mt-1 max-w-xs text-xs text-[#335470]">
+                              {locale === 'vi'
+                                ? 'Nhập URL bắt đầu bằng https:// ở ô bên trái để xem trang web chạy trực tiếp tại đây.'
+                                : 'Enter a valid https:// URL on the left to inspect the live site here.'}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="border-t border-[#0A2540]/10 bg-white px-4 py-2.5 text-[11px] text-[#335470]">
+                        {locale === 'vi'
+                          ? 'Lưu ý: Một số trang bên ngoài chặn nhúng iframe (X-Frame-Options) — khách vẫn mở xem trực tiếp qua nút Live trên Portfolio.'
+                          : 'Note: Sites with X-Frame-Options may block inline framing; visitors can still open them externally.'}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Website Inventory Table */}
+                  <div className="overflow-hidden rounded-2xl border border-[#0A2540]/12 bg-white">
+                    <div className="border-b border-[#0A2540]/10 px-5 py-3.5">
+                      <h3 className="font-display text-base font-bold text-[#0A2540]">
+                        {locale === 'vi'
+                          ? `Danh sách trang web hiện có (${projects.length})`
+                          : `Published Websites (${projects.length})`}
+                      </h3>
+                    </div>
+                    <div className="divide-y divide-[#0A2540]/10">
+                      {projects.map((p) => (
+                        <div
+                          key={p.id}
+                          className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-sm"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-semibold text-[#0A2540]">{p.titleVi}</span>
+                              <span className="font-mono-tech text-xs text-[#335470]">
+                                · {p.fromFirestore ? 'Firestore' : 'Seed'} · {p.lighthouseScore}/100
+                              </span>
+                            </div>
+                            {p.liveUrl && (
+                              <a
+                                href={p.liveUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="mt-0.5 inline-flex items-center gap-1 font-mono-tech text-xs text-[#0284C7] hover:underline"
+                              >
+                                <span>{p.liveUrl}</span>
+                                <ExternalLink className="h-3 w-3" />
+                              </a>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            {p.liveUrl && (
+                              <button
+                                type="button"
+                                onClick={() => setPLiveUrl(p.liveUrl || '')}
+                                className="rounded-md border border-[#0A2540]/15 bg-[#F4FAFF] px-2.5 py-1 text-xs font-semibold text-[#0A2540] hover:border-[#0284C7]"
+                              >
+                                {locale === 'vi' ? 'Nạp vào Iframe' : 'Preview'}
+                              </button>
+                            )}
+                            {p.fromFirestore && (
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteProject(p.id)}
+                                aria-label={`Delete ${p.titleVi}`}
+                                className="rounded-md p-1.5 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 2: Figma Comparisons */}
+              {activeTab === 'comparisons' && (
+                <div className="space-y-6">
+                  <form
+                    onSubmit={handleAddComparison}
+                    className="grid grid-cols-1 gap-3 rounded-2xl border border-[#0A2540]/12 bg-white p-5 sm:grid-cols-2"
+                  >
+                    <input
+                      required
+                      placeholder="Comparison Slug (e.g. brand-x)"
+                      value={cSlug}
+                      onChange={(e) => setCSlug(e.target.value)}
+                      className="rounded-lg border border-[#0A2540]/15 bg-[#F4FAFF] px-3.5 py-2.5 text-sm"
+                    />
+                    <input
+                      required
+                      placeholder="Title (VI)"
+                      value={cTitleVi}
+                      onChange={(e) => setCTitleVi(e.target.value)}
+                      className="rounded-lg border border-[#0A2540]/15 bg-[#F4FAFF] px-3.5 py-2.5 text-sm"
+                    />
+                    <input
+                      placeholder="Title (EN)"
+                      value={cTitleEn}
+                      onChange={(e) => setCTitleEn(e.target.value)}
+                      className="rounded-lg border border-[#0A2540]/15 bg-[#F4FAFF] px-3.5 py-2.5 text-sm"
+                    />
+                    <input
+                      placeholder="Figma Image URL"
+                      value={cDesktopImg}
+                      onChange={(e) => setCDesktopImg(e.target.value)}
+                      className="rounded-lg border border-[#0A2540]/15 bg-[#F4FAFF] px-3.5 py-2.5 text-sm"
+                    />
+                    <input
+                      placeholder="Live Web URL (https://...)"
+                      value={cLiveUrl}
+                      onChange={(e) => setCLiveUrl(e.target.value)}
+                      className="rounded-lg border border-[#0A2540]/15 bg-[#F4FAFF] px-3.5 py-2.5 text-sm sm:col-span-2"
+                    />
+                    <button
+                      type="submit"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0284C7] px-4 py-2.5 text-sm font-semibold text-white sm:col-span-2"
+                    >
+                      <Plus className="h-4 w-4" />
+                      <span>
+                        {locale === 'vi' ? 'Thêm cặp so sánh Figma' : 'Publish Comparison Pair'}
+                      </span>
+                    </button>
+                  </form>
+
+                  <div className="space-y-2">
+                    {comparisons.map((c) => (
+                      <div
+                        key={c.id}
+                        className="flex items-center justify-between rounded-xl border border-[#0A2540]/12 bg-white px-4 py-3 text-sm"
+                      >
+                        <span>
+                          {c.titleVi}{' '}
+                          {!c.fromFirestore && (
+                            <span className="text-[#335470]">(Built-in Seed)</span>
+                          )}
+                        </span>
+                        {c.fromFirestore && (
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteComparison(c.id)}
+                            className="text-rose-600 hover:text-rose-700"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 3: Inquiries & Mail API Diagnostics */}
+              {activeTab === 'inquiries' && (
+                <div className="space-y-4">
                   <div
                     data-testid="admin-mail-diagnostics"
-                    className="rounded-xl border border-[#0A2540]/15 bg-white p-5 shadow-sm"
+                    className="rounded-2xl border border-[#0A2540]/12 bg-white p-5"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
@@ -535,7 +1346,7 @@ export function AdminPanel({
 
                     {healthStatus && (
                       <>
-                        <div className="mt-3 grid grid-cols-1 gap-2 rounded-lg border border-[#0A2540]/10 bg-[#F4FAFF] p-3 text-xs font-mono-tech sm:grid-cols-3">
+                        <div className="mt-3 grid grid-cols-1 gap-2 rounded-lg border border-[#0A2540]/10 bg-[#F4FAFF] p-3 font-mono-tech text-xs sm:grid-cols-3">
                           <div>
                             <span className="text-[#335470]">API Runtime: </span>
                             <span className="font-semibold text-[#0A2540]">
@@ -660,12 +1471,12 @@ export function AdminPanel({
                               {locale === 'vi' ? (
                                 <>
                                   Trên Vercel → <strong className="text-[#0A2540]">Settings → Environment Variables</strong>, thêm{' '}
-                                  <code className="font-mono-tech font-semibold text-[#0284C7]">APPS_SCRIPT_WEBHOOK_URL</code> bằng link vừa copy (áp dụng cho Production & Preview) rồi nhấn <strong className="text-[#0A2540]">Redeploy</strong>. Mỗi lần bạn push GitHub, Vercel tự giữ biến này mà không cần nhập lại.
+                                  <code className="font-mono-tech font-semibold text-[#0284C7]">APPS_SCRIPT_WEBHOOK_URL</code> bằng link vừa copy (áp dụng cho Production & Preview) rồi nhấn <strong className="text-[#0A2540]">Redeploy</strong>.
                                 </>
                               ) : (
                                 <>
                                   In Vercel → <strong className="text-[#0A2540]">Settings → Environment Variables</strong>, add{' '}
-                                  <code className="font-mono-tech font-semibold text-[#0284C7]">APPS_SCRIPT_WEBHOOK_URL</code> with the URL and <strong className="text-[#0A2540]">Redeploy</strong>. Future GitHub pushes automatically keep this variable.
+                                  <code className="font-mono-tech font-semibold text-[#0284C7]">APPS_SCRIPT_WEBHOOK_URL</code> with the URL and <strong className="text-[#0A2540]">Redeploy</strong>.
                                 </>
                               )}
                             </li>
@@ -695,230 +1506,78 @@ export function AdminPanel({
                     </div>
                   </div>
 
-                  {inquiries.length === 0 && (
-                    <p className="text-base text-[#335470]">
-                      {locale === 'vi'
-                        ? 'Chưa có yêu cầu khách hàng nào được gửi.'
-                        : 'No client inquiries submitted yet.'}
-                    </p>
-                  )}
-                  {inquiries.map((inq) => (
-                    <div
-                      key={inq.id}
-                      className="rounded-xl border border-[#0A2540]/12 bg-white p-5 shadow-sm"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <span className="font-display text-base font-bold">
-                            {inq.clientName}
-                          </span>
-                          <span className="ml-2 font-mono-tech text-sm font-semibold text-[#0284C7]">
-                            [{inq.contactChannel}] {inq.contactValue}
-                          </span>
-                        </div>
-                        <select
-                          value={inq.status}
-                          onChange={(e) =>
-                            handleUpdateInquiryStatus(
-                              inq.id,
-                              e.target.value as ClientInquiry['status']
-                            )
-                          }
-                          className="rounded-lg border border-[#0A2540]/15 bg-[#F4FAFF] px-3 py-1.5 text-sm"
-                        >
-                          <option value="new">New</option>
-                          <option value="contacted">Contacted</option>
-                          <option value="booked">Booked</option>
-                          <option value="archived">Archived</option>
-                        </select>
-                      </div>
-                      <p className="mt-2 text-base text-[#335470]">{inq.notes}</p>
-                      <div className="mt-2 flex flex-wrap gap-4 font-mono-tech text-sm text-[#335470]">
-                        <span>Budget: {inq.budgetTier}</span>
-                        {inq.preferredCallSlot && <span>Call: {inq.preferredCallSlot}</span>}
-                        {inq.referenceUrl && (
-                          <a
-                            href={inq.referenceUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="font-semibold text-[#0284C7] underline"
-                          >
-                            Reference URL
-                          </a>
-                        )}
-                      </div>
-                      {inq.mockupPreview && (
-                        <img
-                          src={inq.mockupPreview}
-                          alt="Client mockup"
-                          className="mt-3 max-h-40 rounded-lg border border-[#0A2540]/15 object-contain"
-                        />
-                      )}
+                  {inquiries.length === 0 ? (
+                    <div className="rounded-2xl border border-[#0A2540]/12 bg-white p-6 text-sm text-[#335470]">
+                      {!isGoogleAdmin
+                        ? locale === 'vi'
+                          ? `Hãy liên kết Google (${ADMIN_EMAIL}) để xem danh sách yêu cầu từ Firestore.`
+                          : `Link Google (${ADMIN_EMAIL}) to read Firestore client inquiries.`
+                        : locale === 'vi'
+                          ? 'Chưa có yêu cầu khách hàng nào được gửi.'
+                          : 'No client inquiries submitted yet.'}
                     </div>
-                  ))}
-                </Tabs.Content>
-
-                <Tabs.Content value="projects" className="space-y-6">
-                  <form
-                    onSubmit={handleAddProject}
-                    className="grid grid-cols-1 gap-3 rounded-xl border border-[#0A2540]/12 bg-white p-5 sm:grid-cols-2"
-                  >
-                    <input
-                      required
-                      placeholder="Slug (e.g. nova-ai)"
-                      value={pSlug}
-                      onChange={(e) => setPSlug(e.target.value)}
-                      className="rounded-lg border border-[#0A2540]/15 bg-[#F4FAFF] px-3.5 py-2.5 text-sm"
-                    />
-                    <input
-                      required
-                      placeholder="Client Name"
-                      value={pClient}
-                      onChange={(e) => setPClient(e.target.value)}
-                      className="rounded-lg border border-[#0A2540]/15 bg-[#F4FAFF] px-3.5 py-2.5 text-sm"
-                    />
-                    <input
-                      required
-                      placeholder="Title (VI)"
-                      value={pTitleVi}
-                      onChange={(e) => setPTitleVi(e.target.value)}
-                      className="rounded-lg border border-[#0A2540]/15 bg-[#F4FAFF] px-3.5 py-2.5 text-sm"
-                    />
-                    <input
-                      placeholder="Title (EN)"
-                      value={pTitleEn}
-                      onChange={(e) => setPTitleEn(e.target.value)}
-                      className="rounded-lg border border-[#0A2540]/15 bg-[#F4FAFF] px-3.5 py-2.5 text-sm"
-                    />
-                    <input
-                      placeholder="Cover image URL or /src/assets/..."
-                      value={pCover}
-                      onChange={(e) => setPCover(e.target.value)}
-                      className="rounded-lg border border-[#0A2540]/15 bg-[#F4FAFF] px-3.5 py-2.5 text-sm"
-                    />
-                    <input
-                      placeholder="Live Website URL (https://...)"
-                      value={pLiveUrl}
-                      onChange={(e) => setPLiveUrl(e.target.value)}
-                      className="rounded-lg border border-[#0A2540]/15 bg-[#F4FAFF] px-3.5 py-2.5 text-sm"
-                    />
-                    <input
-                      placeholder="Tech stack (comma separated)"
-                      value={pTech}
-                      onChange={(e) => setPTech(e.target.value)}
-                      className="rounded-lg border border-[#0A2540]/15 bg-[#F4FAFF] px-3.5 py-2.5 text-sm sm:col-span-2"
-                    />
-                    <button
-                      type="submit"
-                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0284C7] px-4 py-2.5 text-sm font-semibold text-white sm:col-span-2"
-                    >
-                      <Plus className="h-4 w-4" />
-                      <span>Publish Project to Firestore</span>
-                    </button>
-                  </form>
-
-                  <div className="space-y-2">
-                    {projects.map((p) => (
+                  ) : (
+                    inquiries.map((inq) => (
                       <div
-                        key={p.id}
-                        className="flex items-center justify-between rounded-lg border border-[#0A2540]/12 bg-white px-4 py-3 text-sm"
+                        key={inq.id}
+                        className="rounded-xl border border-[#0A2540]/12 bg-white p-5"
                       >
-                        <span>
-                          {p.titleVi}{' '}
-                          {!p.fromFirestore && (
-                            <span className="text-[#335470]">(Built-in Seed)</span>
-                          )}
-                        </span>
-                        {p.fromFirestore && (
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteProject(p.id)}
-                            className="text-rose-600 hover:text-rose-700"
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <span className="font-display text-base font-bold">
+                              {inq.clientName}
+                            </span>
+                            <span className="ml-2 font-mono-tech text-sm font-semibold text-[#0284C7]">
+                              [{inq.contactChannel}] {inq.contactValue}
+                            </span>
+                          </div>
+                          <select
+                            value={inq.status}
+                            onChange={(e) =>
+                              void handleUpdateInquiryStatus(
+                                inq.id,
+                                e.target.value as ClientInquiry['status']
+                              )
+                            }
+                            className="rounded-lg border border-[#0A2540]/15 bg-[#F4FAFF] px-3 py-1.5 text-sm"
                           >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
+                            <option value="new">New</option>
+                            <option value="contacted">Contacted</option>
+                            <option value="booked">Booked</option>
+                            <option value="archived">Archived</option>
+                          </select>
+                        </div>
+                        <p className="mt-2 text-base text-[#335470]">{inq.notes}</p>
+                        <div className="mt-2 flex flex-wrap gap-4 font-mono-tech text-sm text-[#335470]">
+                          <span>Budget: {inq.budgetTier}</span>
+                          {inq.preferredCallSlot && <span>Call: {inq.preferredCallSlot}</span>}
+                          {inq.referenceUrl && (
+                            <a
+                              href={inq.referenceUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="font-semibold text-[#0284C7] underline"
+                            >
+                              Reference URL
+                            </a>
+                          )}
+                        </div>
+                        {inq.mockupPreview && (
+                          <img
+                            src={inq.mockupPreview}
+                            alt="Client mockup"
+                            className="mt-3 max-h-40 rounded-lg border border-[#0A2540]/15 object-contain"
+                          />
                         )}
                       </div>
-                    ))}
-                  </div>
-                </Tabs.Content>
-
-                <Tabs.Content value="comparisons" className="space-y-6">
-                  <form
-                    onSubmit={handleAddComparison}
-                    className="grid grid-cols-1 gap-3 rounded-xl border border-[#0A2540]/12 bg-white p-5 sm:grid-cols-2"
-                  >
-                    <input
-                      required
-                      placeholder="Comparison Slug (e.g. brand-x)"
-                      value={cSlug}
-                      onChange={(e) => setCSlug(e.target.value)}
-                      className="rounded-lg border border-[#0A2540]/15 bg-[#F4FAFF] px-3.5 py-2.5 text-sm"
-                    />
-                    <input
-                      required
-                      placeholder="Title (VI)"
-                      value={cTitleVi}
-                      onChange={(e) => setCTitleVi(e.target.value)}
-                      className="rounded-lg border border-[#0A2540]/15 bg-[#F4FAFF] px-3.5 py-2.5 text-sm"
-                    />
-                    <input
-                      placeholder="Title (EN)"
-                      value={cTitleEn}
-                      onChange={(e) => setCTitleEn(e.target.value)}
-                      className="rounded-lg border border-[#0A2540]/15 bg-[#F4FAFF] px-3.5 py-2.5 text-sm"
-                    />
-                    <input
-                      placeholder="Figma Image URL"
-                      value={cDesktopImg}
-                      onChange={(e) => setCDesktopImg(e.target.value)}
-                      className="rounded-lg border border-[#0A2540]/15 bg-[#F4FAFF] px-3.5 py-2.5 text-sm"
-                    />
-                    <input
-                      placeholder="Live Web URL (https://...)"
-                      value={cLiveUrl}
-                      onChange={(e) => setCLiveUrl(e.target.value)}
-                      className="rounded-lg border border-[#0A2540]/15 bg-[#F4FAFF] px-3.5 py-2.5 text-sm sm:col-span-2"
-                    />
-                    <button
-                      type="submit"
-                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0284C7] px-4 py-2.5 text-sm font-semibold text-white sm:col-span-2"
-                    >
-                      <Plus className="h-4 w-4" />
-                      <span>Publish Comparison Pair</span>
-                    </button>
-                  </form>
-
-                  <div className="space-y-2">
-                    {comparisons.map((c) => (
-                      <div
-                        key={c.id}
-                        className="flex items-center justify-between rounded-lg border border-[#0A2540]/12 bg-white px-4 py-3 text-sm"
-                      >
-                        <span>
-                          {c.titleVi}{' '}
-                          {!c.fromFirestore && (
-                            <span className="text-[#335470]">(Built-in Seed)</span>
-                          )}
-                        </span>
-                        {c.fromFirestore && (
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteComparison(c.id)}
-                            className="text-rose-600 hover:text-rose-700"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </Tabs.Content>
-              </Tabs.Root>
-            )}
+                    ))
+                  )}
+                </div>
+              )}
+            </section>
           </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+        )}
+      </main>
+    </div>
   );
 }

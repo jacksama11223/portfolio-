@@ -1,14 +1,26 @@
 import { Canvas } from '@react-three/fiber';
 import { Globe2, Layers, MapPin, Pause, Play } from 'lucide-react';
-import { Component, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Component,
+  lazy,
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import * as THREE from 'three';
 import { GLOBE_HUBS } from '../../data/globeHubs';
 import { audioEngine } from '../../lib/audioEngine';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
 import type { GlobeHub } from '../../types/portfolio';
 import { Interactive2DEarth } from './Interactive2DEarth';
-import { ReactGlobeOverlay } from './ReactGlobeOverlay';
 import { VietnamGlobeScene } from './VietnamGlobeScene';
+
+const ReactGlobeOverlay = lazy(() =>
+  import('./ReactGlobeOverlay').then((m) => ({ default: m.ReactGlobeOverlay }))
+);
 
 class WebGLCanvasBoundary extends Component<
   { fallback: ReactNode; children: ReactNode },
@@ -89,7 +101,6 @@ export function HeroWebGLCanvas() {
     return () => observer.disconnect();
   }, []);
 
-  // Allow 3D Earth on mobile with dpr 1.0; only fallback to 2D if explicitly set to lite or severe low FPS
   const shouldRender2D =
     performanceMode === 'lite' || (performanceMode === 'auto' && detectedLowFps);
 
@@ -104,7 +115,7 @@ export function HeroWebGLCanvas() {
   };
 
   const fallback2D = (
-    <div className="flex h-full items-center justify-center p-2">
+    <div data-testid="interactive-2d-earth" className="flex h-full items-center justify-center p-2">
       <Interactive2DEarth
         locale={locale}
         onSelectHub={(hub) => handleEnterDestinationScene(hub)}
@@ -125,10 +136,12 @@ export function HeroWebGLCanvas() {
         ) : (
           <WebGLCanvasBoundary fallback={fallback2D}>
             {globeEngineMode === 'react-globe' ? (
-              <ReactGlobeOverlay
-                activeHubId={activeGlobeHubId}
-                onSelectHub={(hub) => handleEnterDestinationScene(hub)}
-              />
+              <Suspense fallback={fallback2D}>
+                <ReactGlobeOverlay
+                  activeHubId={activeGlobeHubId}
+                  onSelectHub={(hub) => handleEnterDestinationScene(hub)}
+                />
+              </Suspense>
             ) : (
               <Canvas
                 frameloop={inView ? (isSoftwareGl ? 'demand' : 'always') : 'never'}
@@ -176,7 +189,7 @@ export function HeroWebGLCanvas() {
         )}
       </div>
 
-      {/* Minimal borderless hub trigger links & mode toggle directly in open ink */}
+      {/* Minimal borderless hub trigger links directly in open ink */}
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           {GLOBE_HUBS.map((hub) => {
@@ -246,7 +259,9 @@ export function HeroWebGLCanvas() {
 
       <p className="mt-1 font-mono-tech text-xs text-[#335470] sm:mt-1.5 sm:text-sm">
         {activeHub.city} · {activeHub.lat.toFixed(2)}°N, {activeHub.lng.toFixed(2)}°E —{' '}
-        {locale === 'vi' ? 'Bấm vào địa điểm để bay xuống cảnh 3D' : 'Click any hub to enter 3D scene'}
+        {locale === 'vi'
+          ? 'Bấm vào địa điểm để bay xuống cảnh 3D'
+          : 'Click any hub to enter 3D scene'}
       </p>
     </div>
   );

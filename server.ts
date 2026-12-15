@@ -12,6 +12,7 @@ import {
   isSmtpUserValid,
   processInquiryNotify,
 } from './src/server/inquiryMailer.ts';
+import { getAdminAuthStatus, processAdminAuthPost } from './src/server/adminAuth.ts';
 
 export { isSmtpConfigured };
 
@@ -37,6 +38,18 @@ export function createApiApp() {
   app.post('/api/inquiries/notify', async (req: Request, res: Response) => {
     const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
     const result = await processInquiryNotify(req.body, clientIp);
+    res.status(result.statusCode).json(result.payload);
+  });
+
+  app.get('/api/admin/auth', (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(getAdminAuthStatus(req.headers.authorization));
+  });
+
+  app.post('/api/admin/auth', (req: Request, res: Response) => {
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    const result = processAdminAuthPost(req.body, clientIp);
+    res.setHeader('Cache-Control', 'no-store');
     res.status(result.statusCode).json(result.payload);
   });
 

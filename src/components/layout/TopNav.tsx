@@ -1,4 +1,5 @@
 import { Globe } from 'lucide-react';
+import { useRef } from 'react';
 import { getCopy } from '../../data/i18n';
 import { audioEngine } from '../../lib/audioEngine';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
@@ -8,14 +9,40 @@ interface TopNavProps {
   onOpenAdmin: () => void;
 }
 
+const CONSECUTIVE_CLICK_GAP_MS = 2500;
+
 export function TopNav({ onOpenAdmin }: TopNavProps) {
   const locale = usePortfolioStore((s) => s.locale);
   const toggleLocale = usePortfolioStore((s) => s.toggleLocale);
   const copy = getCopy(locale).nav;
+  const projectClickStateRef = useRef<{ count: number; lastAt: number }>({
+    count: 0,
+    lastAt: 0,
+  });
 
   const scrollToSection = (id: string) => {
     audioEngine.playClick();
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const handleProjectsNavClick = () => {
+    const now = Date.now();
+    const prev = projectClickStateRef.current;
+    const nextCount = now - prev.lastAt <= CONSECUTIVE_CLICK_GAP_MS ? prev.count + 1 : 1;
+
+    if (nextCount >= 3) {
+      projectClickStateRef.current = { count: 0, lastAt: 0 };
+      audioEngine.playClick();
+      onOpenAdmin();
+      return;
+    }
+
+    projectClickStateRef.current = { count: nextCount, lastAt: now };
+    if (nextCount === 1) {
+      scrollToSection('projects');
+    } else {
+      audioEngine.playClick();
+    }
   };
 
   return (
@@ -38,9 +65,10 @@ export function TopNav({ onOpenAdmin }: TopNavProps) {
         <nav className="hidden items-center gap-7 text-base font-medium text-[#335470] md:flex">
           <a
             href="#projects"
+            data-testid="nav-projects-link"
             onClick={(e) => {
               e.preventDefault();
-              scrollToSection('projects');
+              handleProjectsNavClick();
             }}
             className="transition-colors hover:text-[#0284C7] whitespace-nowrap shrink-0"
           >
@@ -76,16 +104,6 @@ export function TopNav({ onOpenAdmin }: TopNavProps) {
           >
             <ScrambleText text={copy.packages} />
           </a>
-          <button
-            type="button"
-            onClick={() => {
-              audioEngine.playClick();
-              onOpenAdmin();
-            }}
-            className="transition-colors hover:text-[#0284C7] whitespace-nowrap shrink-0"
-          >
-            <ScrambleText text={copy.admin} />
-          </button>
         </nav>
 
         <div className="flex items-center gap-2 shrink-0 sm:gap-2.5">
@@ -121,9 +139,10 @@ export function TopNav({ onOpenAdmin }: TopNavProps) {
       >
         <a
           href="#projects"
+          data-testid="mobile-nav-projects-link"
           onClick={(e) => {
             e.preventDefault();
-            scrollToSection('projects');
+            handleProjectsNavClick();
           }}
           className="transition-colors hover:text-[#0284C7] whitespace-nowrap shrink-0"
         >
@@ -159,16 +178,6 @@ export function TopNav({ onOpenAdmin }: TopNavProps) {
         >
           {copy.packages}
         </a>
-        <button
-          type="button"
-          onClick={() => {
-            audioEngine.playClick();
-            onOpenAdmin();
-          }}
-          className="transition-colors hover:text-[#0284C7] whitespace-nowrap shrink-0"
-        >
-          {copy.admin}
-        </button>
       </nav>
     </header>
   );

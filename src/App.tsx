@@ -5,13 +5,15 @@ import AOS from 'aos';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Rellax from 'rellax';
 import { Toaster } from 'sonner';
 import { AdminPanel } from './components/admin/AdminPanel';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { TopNav } from './components/layout/TopNav';
+import { CommandPalette } from './components/modals/CommandPalette';
 import { ProjectCaseStudyDrawer } from './components/modals/ProjectCaseStudyDrawer';
+import { RecruiterDossierModal } from './components/modals/RecruiterDossierModal';
 import { UnseenVelocityMarquee } from './components/motion/UnseenVelocityMarquee';
 import { ComparisonLab } from './components/sections/ComparisonLab';
 import { ConversionHub } from './components/sections/ConversionHub';
@@ -21,7 +23,6 @@ import { TrustAndPackages } from './components/sections/TrustAndPackages';
 import { ShaderTransitionOverlay } from './components/webgl/ShaderTransitionOverlay';
 import { StudioCursor } from './components/webgl/StudioCursor';
 import { UnseenOceanBackdrop } from './components/webgl/UnseenOceanBackdrop';
-import { VietnamDestination3DModal } from './components/webgl/VietnamDestination3DModal';
 import { SEED_COMPARISONS, SEED_PROJECTS } from './data/seedData';
 import { audioEngine } from './lib/audioEngine';
 import {
@@ -35,22 +36,56 @@ import { scrollBridge } from './lib/scrollBridge';
 import { usePortfolioStore } from './store/usePortfolioStore';
 import type { ComparisonPair, PortfolioProject } from './types/portfolio';
 
+const VietnamDestination3DModal = lazy(() =>
+  import('./components/webgl/VietnamDestination3DModal').then((m) => ({
+    default: m.VietnamDestination3DModal,
+  }))
+);
+
 gsap.registerPlugin(ScrollTrigger);
 
 const queryClient = new QueryClient();
 
 function PortfolioApp() {
-  const [adminOpen, setAdminOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return window.location.pathname === '/admin';
+  });
   const [user, setUser] = useState<User | null>(null);
   const [firestoreProjects, setFirestoreProjects] = useState<PortfolioProject[]>([]);
   const [firestoreComparisons, setFirestoreComparisons] = useState<ComparisonPair[]>([]);
   const [transitionLabel, setTransitionLabel] = useState<string | null>(null);
 
   const locale = usePortfolioStore((s) => s.locale);
+  const active3DSceneHubId = usePortfolioStore((s) => s.active3DSceneHubId);
   const setSelectedProjectId = usePortfolioStore((s) => s.setSelectedProjectId);
   const setSelectedComparisonId = usePortfolioStore((s) => s.setSelectedComparisonId);
 
+  const openAdminWorkspace = useCallback(() => {
+    setAdminOpen(true);
+    if (typeof window !== 'undefined' && window.location.pathname !== '/admin') {
+      window.history.pushState({ admin: true }, '', '/admin');
+    }
+  }, []);
+
+  const closeAdminWorkspace = useCallback(() => {
+    setAdminOpen(false);
+    if (typeof window !== 'undefined' && window.location.pathname === '/admin') {
+      window.history.pushState({ admin: false }, '', '/');
+    }
+  }, []);
+
   useEffect(() => {
+    const onPopState = () => {
+      setAdminOpen(window.location.pathname === '/admin');
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  useEffect(() => {
+    if (adminOpen) return;
+
     AOS.init({
       duration: 650,
       easing: 'ease-out-cubic',
@@ -102,7 +137,7 @@ function PortfolioApp() {
       rellaxInstance?.destroy?.();
       lenis.destroy();
     };
-  }, []);
+  }, [adminOpen]);
 
   useEffect(() => {
     testFirestoreConnection();
@@ -225,6 +260,21 @@ function PortfolioApp() {
     }, 520);
   };
 
+  if (adminOpen) {
+    return (
+      <>
+        <AdminPanel
+          open={adminOpen}
+          onClose={closeAdminWorkspace}
+          user={user}
+          projects={mergedProjects}
+          comparisons={mergedComparisons}
+        />
+        <Toaster theme="light" position="top-right" richColors />
+      </>
+    );
+  }
+
   return (
     <div className="relative min-h-screen bg-[#DFF2FE] text-[#0A2540]">
       <UnseenOceanBackdrop />
@@ -233,7 +283,7 @@ function PortfolioApp() {
         active={Boolean(transitionLabel)}
         label={transitionLabel || undefined}
       />
-      <TopNav onOpenAdmin={() => setAdminOpen(true)} />
+      <TopNav onOpenAdmin={openAdminWorkspace} />
 
       <main className="relative z-10">
         <HeroSection />
@@ -271,15 +321,14 @@ function PortfolioApp() {
         </div>
       </footer>
 
-      <VietnamDestination3DModal projects={mergedProjects} />
+      {active3DSceneHubId && (
+        <Suspense fallback={null}>
+          <VietnamDestination3DModal projects={mergedProjects} />
+        </Suspense>
+      )}
       <ProjectCaseStudyDrawer projects={mergedProjects} />
-      <AdminPanel
-        open={adminOpen}
-        onClose={() => setAdminOpen(false)}
-        user={user}
-        projects={mergedProjects}
-        comparisons={mergedComparisons}
-      />
+      <RecruiterDossierModal projects={mergedProjects} />
+      <CommandPalette projects={mergedProjects} />
       <Toaster theme="light" position="top-right" richColors />
     </div>
   );

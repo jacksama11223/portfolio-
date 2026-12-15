@@ -43,7 +43,12 @@ export function ConversionHub() {
     if (!prefilledQuote) return;
     if (prefilledQuote.referenceUrl) setReferenceUrl(prefilledQuote.referenceUrl);
     if (prefilledQuote.mockupPreview) setMockupPreview(prefilledQuote.mockupPreview);
-    if (prefilledQuote.projectTitle) {
+    if (prefilledQuote.budgetTier && BUDGET_OPTIONS.includes(prefilledQuote.budgetTier)) {
+      setBudgetTier(prefilledQuote.budgetTier);
+    }
+    if (prefilledQuote.notes) {
+      setNotes(prefilledQuote.notes);
+    } else if (prefilledQuote.projectTitle) {
       setNotes((prev) =>
         prev
           ? prev

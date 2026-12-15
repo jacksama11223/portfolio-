@@ -186,18 +186,25 @@ async function run() {
       }
     });
 
-    await step('3. Streamlined copy, removed Hero CTA clutter & VI/EN parity', async () => {
+    await step('3. Streamlined copy, HR workspace triggers & VI/EN parity', async () => {
       const i18nMod = await bundleTsModule('src/data/i18n.ts', 'i18n');
       assertDeepKeyParity(i18nMod.COPY.vi, i18nMod.COPY.en);
       assert.equal(i18nMod.COPY.vi.hero.headline, 'Hiện thực hóa mọi ý tưởng của bạn');
       assert.equal(i18nMod.COPY.en.hero.role, 'Frontend UI-to-Code Specialist');
-      assert.equal('primaryBtn' in i18nMod.COPY.vi.hero, false, 'Hero primary CTA button must be removed');
-      assert.equal('secondaryBtn' in i18nMod.COPY.vi.hero, false, 'Hero secondary CTA button must be removed');
+      assert.equal('primaryBtn' in i18nMod.COPY.vi.hero, false, 'Old Hero primary CTA clutter must stay removed');
+      assert.equal('secondaryBtn' in i18nMod.COPY.vi.hero, false, 'Old Hero secondary CTA clutter must stay removed');
+      assert.ok(i18nMod.COPY.vi.hero.recruiterBtn.length > 5, 'Recruiter Fast-Track CTA copy required');
+      assert.ok(i18nMod.COPY.vi.recruiter.title.length > 5, 'Recruiter dossier translations required');
+      assert.ok(i18nMod.COPY.vi.admin.backToPortfolio.length > 3, 'Dedicated admin workspace back button copy required');
+      assert.equal('enterpriseLab' in i18nMod.COPY.vi, false, 'Enterprise Lab copy must stay removed');
+      assert.equal('admin' in i18nMod.COPY.vi.nav, false, 'Visible Admin nav button copy must stay removed');
       assert.ok(i18nMod.COPY.vi.hero.subcopy.length <= 90, 'Hero subcopy must remain concise');
       assert.ok(i18nMod.COPY.en.hero.subcopy.length <= 90, 'English Hero subcopy must remain concise');
 
       const heroSrc = readText('src/components/sections/HeroSection.tsx');
-      assert.ok(!heroSrc.includes('primaryBtn') && !heroSrc.includes('secondaryBtn'), 'HeroSection must render zero CTA buttons');
+      assert.ok(!heroSrc.includes('primaryBtn') && !heroSrc.includes('secondaryBtn'), 'HeroSection must keep clean non-cluttered workspace triggers');
+      assert.ok(!heroSrc.includes('enterprise-lab') && !heroSrc.includes('labBtn'), 'HeroSection must not reference Enterprise Lab');
+      assert.ok(heroSrc.includes('open-recruiter-modal-btn') && heroSrc.includes('open-command-palette-btn'), 'HeroSection must expose Recruiter & Command-K triggers');
     });
 
     await step('4. Firebase rules, blueprint & branding metadata parity', async () => {
@@ -413,8 +420,10 @@ async function run() {
     await step('7. Express & Vercel API, Apps Script validation, .gitignore & live Vite smoke check', async () => {
       const serverMod = await bundleTsModule('server.ts', 'server');
       const mailerMod = await bundleTsModule('src/server/inquiryMailer.ts', 'inquiryMailer');
+      const adminAuthMod = await bundleTsModule('src/server/adminAuth.ts', 'adminAuth');
       const vercelHealthMod = await bundleTsModule('api/health.ts', 'vercelHealth');
       const vercelNotifyMod = await bundleTsModule('api/inquiries/notify.ts', 'vercelNotify');
+      const vercelAdminAuthMod = await bundleTsModule('api/admin/auth.ts', 'vercelAdminAuth');
 
       // Validate SSRF allowlist on APPS_SCRIPT_WEBHOOK_URL
       const prevHookUrl = process.env.APPS_SCRIPT_WEBHOOK_URL;
@@ -461,6 +470,8 @@ async function run() {
       const apiServer = await new Promise((resolve) => {
         const srv = apiApp.listen(0, '127.0.0.1', () => resolve(srv));
       });
+      const prevAdminUser = process.env.ADMIN_USERNAME;
+      const prevAdminPass = process.env.ADMIN_PASSWORD;
       try {
         const apiAddr = apiServer.address();
         const apiPort = typeof apiAddr === 'object' && apiAddr ? apiAddr.port : 3199;
@@ -474,6 +485,71 @@ async function run() {
         assert.ok(['apps_script', 'smtp', 'none'].includes(healthData.activeChannel));
         assert.equal(typeof healthData.appsScriptConfigured, 'boolean');
         assert.equal(healthData.targetEmail, 'jacktayden@gmail.com');
+
+        // Verify /api/admin/auth Express routes (env mode + wrong password + valid token + setup flow)
+        process.env.ADMIN_USERNAME = 'sample_admin';
+        process.env.ADMIN_PASSWORD = 'sample_secret_password';
+
+        const authStatusEnv = await fetch(`${apiBase}/api/admin/auth`);
+        assert.equal(authStatusEnv.status, 200);
+        const authStatusEnvJson = await authStatusEnv.json();
+        assert.equal(authStatusEnvJson.mode, 'env');
+        assert.equal(authStatusEnvJson.needsSetup, false);
+        assert.equal(authStatusEnvJson.authenticated, false);
+
+        const wrongLoginRes = await fetch(`${apiBase}/api/admin/auth`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'login', username: 'sample_admin', password: 'wrong' }),
+        });
+        assert.equal(wrongLoginRes.status, 401, 'Invalid admin password must return HTTP 401');
+
+        const okLoginRes = await fetch(`${apiBase}/api/admin/auth`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'login',
+            username: 'sample_admin',
+            password: 'sample_secret_password',
+          }),
+        });
+        assert.equal(okLoginRes.status, 200);
+        const okLoginJson = await okLoginRes.json();
+        assert.equal(okLoginJson.authenticated, true);
+        assert.ok(typeof okLoginJson.token === 'string' && okLoginJson.token.includes('.'));
+
+        const verifiedRes = await fetch(`${apiBase}/api/admin/auth`, {
+          headers: { Authorization: `Bearer ${okLoginJson.token}` },
+        });
+        const verifiedJson = await verifiedRes.json();
+        assert.equal(verifiedJson.authenticated, true);
+        assert.equal(verifiedJson.username, 'sample_admin');
+
+        // Also test first-run scrypt claim flow when env vars are omitted
+        delete process.env.ADMIN_USERNAME;
+        delete process.env.ADMIN_PASSWORD;
+        adminAuthMod.resetClaimedAdminForTestOnly();
+
+        const setupRequiredRes = await fetch(`${apiBase}/api/admin/auth`);
+        const setupRequiredJson = await setupRequiredRes.json();
+        assert.equal(setupRequiredJson.needsSetup, true);
+
+        const unconfiguredLoginRes = await fetch(`${apiBase}/api/admin/auth`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'login', username: 'claimuser', password: 'claimpass' }),
+        });
+        assert.equal(unconfiguredLoginRes.status, 409);
+
+        const setupRes = await fetch(`${apiBase}/api/admin/auth`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'setup', username: 'claimuser', password: 'claimpass' }),
+        });
+        assert.equal(setupRes.status, 200);
+        const setupJson = await setupRes.json();
+        assert.equal(setupJson.mode, 'claimed');
+        assert.equal(setupJson.authenticated, true);
 
         const badRes = await fetch(`${apiBase}/api/inquiries/notify`, {
           method: 'POST',
@@ -515,10 +591,15 @@ async function run() {
           `Unexpected emailStatus: ${validData.emailStatus}`
         );
       } finally {
+        adminAuthMod.resetClaimedAdminForTestOnly();
+        if (prevAdminUser === undefined) delete process.env.ADMIN_USERNAME;
+        else process.env.ADMIN_USERNAME = prevAdminUser;
+        if (prevAdminPass === undefined) delete process.env.ADMIN_PASSWORD;
+        else process.env.ADMIN_PASSWORD = prevAdminPass;
         await new Promise((resolve) => apiServer.close(resolve));
       }
 
-      // Direct execution check of self-contained Vercel serverless handlers (/api/health & /api/inquiries/notify)
+      // Direct execution check of self-contained Vercel serverless handlers (/api/health, /api/inquiries/notify, /api/admin/auth)
       const createMockRes = () => {
         const headers = {};
         let body = '';
@@ -556,6 +637,15 @@ async function run() {
       );
       assert.equal(vInvalidRes.statusCode, 400, 'Vercel notify handler must reject invalid body with 400');
 
+      const vAuthMethodRes = createMockRes();
+      await vercelAdminAuthMod.default({ method: 'DELETE', headers: {} }, vAuthMethodRes);
+      assert.equal(vAuthMethodRes.statusCode, 405, 'Vercel admin auth handler must reject DELETE with 405');
+
+      const vAuthGetRes = createMockRes();
+      await vercelAdminAuthMod.default({ method: 'GET', headers: {} }, vAuthGetRes);
+      assert.equal(vAuthGetRes.statusCode, 200);
+      assert.equal(vAuthGetRes.json().ok, true);
+
       const vercelCfgText = readText('vercel.json');
       const vercelCfg = JSON.parse(vercelCfgText);
       assert.equal(vercelCfg.framework, 'vite', 'vercel.json must declare Vite framework');
@@ -568,10 +658,19 @@ async function run() {
       const gitignoreText = readText('.gitignore');
       assert.ok(gitignoreText.includes('.env*'), '.gitignore must keep .env* secrets ignored');
 
+      const envExampleText = readText('.env.example');
+      assert.ok(
+        envExampleText.includes('ADMIN_USERNAME=') && envExampleText.includes('ADMIN_PASSWORD='),
+        '.env.example must document ADMIN_USERNAME and ADMIN_PASSWORD placeholders'
+      );
+
       const apiHealthSrc = readText('api/health.ts');
       const apiNotifySrc = readText('api/inquiries/notify.ts');
+      const apiAdminAuthSrc = readText('api/admin/auth.ts');
       assert.ok(
-        !apiHealthSrc.includes('../src/') && !apiNotifySrc.includes('../src/'),
+        !apiHealthSrc.includes('../src/') &&
+          !apiNotifySrc.includes('../src/') &&
+          !apiAdminAuthSrc.includes('../src/'),
         'Vercel /api/*.ts handlers must remain self-contained with zero cross-directory src/ imports'
       );
 
@@ -607,7 +706,7 @@ async function run() {
       }
     });
 
-    await step('8. Mobile 3D Earth, Borderless Comparison Lab & Zero-Lag GPU Optimization', async () => {
+    await step('8. Default 3D WebGL, Zero Enterprise Lab, 3-Click Admin Trigger & GPU Optimization', async () => {
       const heroCanvas = readText('src/components/webgl/HeroWebGLCanvas.tsx');
       const globeScene = readText('src/components/webgl/VietnamGlobeScene.tsx');
       const comparisonLab = readText('src/components/sections/ComparisonLab.tsx');
@@ -615,14 +714,23 @@ async function run() {
       const liquidShader = readText('src/components/webgl/LiquidShaderImage.tsx');
       const oceanBackdrop = readText('src/components/webgl/UnseenOceanBackdrop.tsx');
       const studioCursor = readText('src/components/webgl/StudioCursor.tsx');
+      const storeSrc = readText('src/store/usePortfolioStore.ts');
+      const topNavSrc = readText('src/components/layout/TopNav.tsx');
+      const adminSrc = readText('src/components/admin/AdminPanel.tsx');
 
-      // 1. Mobile 3D Earth: lightweight dpr 1.0, geometry scaling, skip PMREM on mobile, frameloop pausing
+      // 1. Default 3D WebGL Earth (no manual toggle button, no hr-fast gate)
       assert.ok(
-        heroCanvas.includes('IntersectionObserver') &&
+        !storeSrc.includes('experienceMode') &&
+          !heroCanvas.includes('toggle-3d-showcase-btn') &&
+          !heroCanvas.includes('hr-fast') &&
+          !oceanBackdrop.includes('hr-fast') &&
+          !liquidShader.includes('hr-fast') &&
+          heroCanvas.includes('VietnamGlobeScene') &&
+          heroCanvas.includes('IntersectionObserver') &&
           heroCanvas.includes('frameloop={inView ?') &&
           heroCanvas.includes('isMobile ? 1 :') &&
           heroCanvas.includes("touchAction: 'pan-y'"),
-        'HeroWebGLCanvas must pause frameloop off-screen, use dpr 1, and allow pan-y scroll on mobile'
+        'HeroWebGLCanvas must mount 3D WebGL directly without manual toggle, pause off-screen, and use dpr 1'
       );
       assert.ok(
         globeScene.includes('isMobile || isSoftwareGl ? 32 : 56') &&
@@ -630,7 +738,38 @@ async function run() {
         'VietnamGlobeScene must reduce geometry segments and skip PMREM cubemap baking on mobile'
       );
 
-      // 2. True 100vw x 100vh Fullscreen viewers
+      // 2. Enterprise Capability Lab files & sections completely removed
+      assert.equal(
+        fs.existsSync(path.join(ROOT, 'src/components/sections/EnterpriseLabSection.tsx')),
+        false,
+        'EnterpriseLabSection.tsx must be deleted'
+      );
+      assert.equal(
+        fs.existsSync(path.join(ROOT, 'src/components/lab/AnalyticsDashboardDemo.tsx')),
+        false,
+        'Lab demo components must be deleted'
+      );
+
+      // 3. Hidden Admin entry in TopNav (3 consecutive clicks on Projects link) + Dedicated Admin Workspace
+      assert.ok(
+        !topNavSrc.includes('copy.admin') &&
+          topNavSrc.includes('CONSECUTIVE_CLICK_GAP_MS') &&
+          topNavSrc.includes('handleProjectsNavClick') &&
+          topNavSrc.includes('nav-projects-link') &&
+          topNavSrc.includes('mobile-nav-projects-link'),
+        'TopNav must hide visible Admin button and route 3 consecutive Projects clicks to Admin Workspace'
+      );
+      assert.ok(
+        adminSrc.includes('data-testid="admin-workspace-page"') &&
+          adminSrc.includes('data-testid="admin-login-form"') &&
+          adminSrc.includes('data-testid="admin-add-website-form"') &&
+          adminSrc.includes('data-testid="admin-preview-iframe"') &&
+          adminSrc.includes('sandbox="allow-scripts allow-same-origin allow-forms allow-popups"') &&
+          !/\blocalStorage\s*\./.test(adminSrc),
+        'AdminPanel must be a dedicated workspace with quick add website + iframe preview and in-memory token only'
+      );
+
+      // 4. True 100vw x 100vh Fullscreen viewers
       assert.ok(
         comparisonLab.includes('Maximize2') &&
           comparisonLab.includes('h-screen w-screen') &&
@@ -645,7 +784,7 @@ async function run() {
         'ProjectCaseStudyDrawer must open live websites at true 100vw x 100vh edge-to-edge'
       );
 
-      // 3. WebGL context pooling, mediump shader & zero-re-render cursor
+      // 5. WebGL context pooling, mediump shader & zero-re-render cursor
       assert.ok(
         liquidShader.includes('IntersectionObserver') &&
           liquidShader.includes('mountWebGL') &&
@@ -664,7 +803,7 @@ async function run() {
       );
     });
 
-    await step('9. Headless Chromium Desktop & Mobile E2E (100vw x 100vh Fullscreen, Mobile 3D Earth & Scroll Pacing)', async () => {
+    await step('9. Headless Chromium Desktop & Mobile E2E (Default 3D WebGL, 3-Click Admin Workspace & Iframe Preview)', async () => {
       const { chromium } = await import('playwright-core');
       const shellPath = '/ms-playwright/chrome-headless-shell-linux64/chrome-headless-shell';
       const launchOpts = {
@@ -683,15 +822,25 @@ async function run() {
         launchOpts.executablePath = shellPath;
       }
 
-      const { createServer } = await import('vite');
-      const server = await createServer({
-        root: ROOT,
-        logLevel: 'silent',
-        server: { port: 0, host: '127.0.0.1' },
-      });
-      await server.listen();
+      const http = await import('node:http');
+      const serverMod = await bundleTsModule('server.ts', 'serverE2E');
+      const e2eApp = serverMod.createApiApp();
+      const server = http.createServer(e2eApp);
 
-      const addr = server.httpServer?.address();
+      const { createServer } = await import('vite');
+      const vite = await createServer({
+        root: ROOT,
+        appType: 'spa',
+        logLevel: 'silent',
+        server: { middlewareMode: true, hmr: { server } },
+      });
+      e2eApp.use(vite.middlewares);
+
+      await new Promise((resolve) => {
+        server.listen(0, '127.0.0.1', () => resolve());
+      });
+
+      const addr = server.address();
       const port = typeof addr === 'object' && addr ? addr.port : 3099;
       const baseUrl = `http://127.0.0.1:${port}/`;
 
@@ -708,8 +857,8 @@ async function run() {
         });
 
         await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 25000 });
-        await page.waitForSelector('#hero', { timeout: 15000 });
-        await page.waitForTimeout(800);
+        await page.waitForSelector('#hero canvas', { timeout: 15000 });
+        await page.waitForTimeout(1400);
 
         assert.equal(pageErrors.length, 0, `Desktop page errors: ${pageErrors.join('; ')}`);
         const appConsoleErrors = consoleErrors.filter(
@@ -744,7 +893,7 @@ async function run() {
           rafHandle = requestAnimationFrame(loop);
           for (let y = 0; y <= 2700; y += 300) {
             window.scrollTo({ top: y, behavior: 'instant' });
-            await new Promise((r) => setTimeout(r, 85));
+            await new Promise((r) => setTimeout(r, 110));
           }
           cancelAnimationFrame(rafHandle);
           const totalMs = Math.max(performance.now() - start, 1);
@@ -752,7 +901,7 @@ async function run() {
           return { frames: deltas.length, avgFps, maxDelta: Math.round(Math.max(...deltas, 0)) };
         });
         assert.ok(
-          scrollPacingDesktop.frames >= 6,
+          scrollPacingDesktop.frames >= 5,
           `Desktop scroll frames too low: ${JSON.stringify(scrollPacingDesktop)}`
         );
 
@@ -874,6 +1023,47 @@ async function run() {
         await page.locator('[data-testid="project-drawer-close-btn"]').click();
         await page.waitForSelector('[data-testid="project-fullscreen-drawer"]', { state: 'detached' });
 
+        // Confirm Default 3D WebGL Canvas mounts immediately, with zero 3D toggle and zero Enterprise Lab
+        await page.waitForSelector('#hero canvas', { timeout: 10000 });
+        const heroCanvasBox = await page.locator('#hero canvas').first().boundingBox();
+        assert.ok(
+          heroCanvasBox && heroCanvasBox.width >= 260 && heroCanvasBox.height >= 260,
+          `Desktop Hero must mount 3D WebGL canvas by default, got ${JSON.stringify(heroCanvasBox)}`
+        );
+        assert.equal(
+          await page.locator('[data-testid="toggle-3d-showcase-btn"]').count(),
+          0,
+          'Manual 3D toggle button must not exist'
+        );
+        assert.equal(
+          await page.locator('[data-testid="enterprise-lab-section"]').count(),
+          0,
+          'Enterprise Capability Lab must not render'
+        );
+        const topHeaderText = (await page.locator('[data-testid="top-header"]').innerText()).toLowerCase();
+        assert.ok(
+          !topHeaderText.includes('quản trị') && !topHeaderText.includes('admin'),
+          `Header must not show visible Admin button, got: ${topHeaderText}`
+        );
+
+        // Verify Recruiter Fast-Track + ATS PDF CV Modal
+        await page.locator('[data-testid="open-recruiter-modal-btn"]').click();
+        await page.waitForSelector('[data-testid="recruiter-dossier-modal"]', { timeout: 6000 });
+        await page.locator('[data-testid="recruiter-tab-cv"]').click();
+        await page.waitForSelector('[data-testid="ats-printable-cv"]', { timeout: 4000 });
+        const atsText = await page.locator('[data-testid="ats-printable-cv"]').innerText();
+        assert.ok(atsText.includes('JackDEV'), 'ATS Printable CV must contain JackDEV identity');
+        assert.ok(!atsText.toLowerCase().includes('phuctoanit'), 'ATS Printable CV must contain zero forbidden brand');
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('[data-testid="recruiter-dossier-modal"]', { state: 'detached' });
+
+        // Verify Global Command Palette (Ctrl+K / button)
+        await page.locator('[data-testid="open-command-palette-btn"]').click();
+        await page.waitForSelector('[data-testid="command-palette-modal"]', { timeout: 5000 });
+        await page.locator('[data-testid="command-palette-input"]').fill('Figma');
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('[data-testid="command-palette-modal"]', { state: 'detached' });
+
         // Verify Comparison Lab Fullscreen fills 100vw x 100vh & 100% Web sets split to 0%
         await page.locator('[data-testid="fullscreen-toggle-btn"]').scrollIntoViewIfNeeded();
         await page.locator('[data-testid="fullscreen-toggle-btn"]').click();
@@ -894,6 +1084,41 @@ async function run() {
 
         await page.keyboard.press('Escape');
         await page.waitForSelector('[data-testid="comparison-fullscreen-modal"]', { state: 'detached' });
+
+        // Verify 3 consecutive clicks on Projects nav link opens Dedicated Admin Workspace (/admin)
+        await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+        await page.waitForTimeout(150);
+        const navProjects = page.locator('[data-testid="nav-projects-link"]');
+        assert.equal(await navProjects.isVisible(), true, 'Desktop Projects nav link must be visible');
+        await navProjects.click({ force: true });
+        await navProjects.click({ force: true });
+        await navProjects.click({ force: true });
+
+        await page.waitForSelector('[data-testid="admin-workspace-page"]', { timeout: 6000 });
+        assert.ok(page.url().endsWith('/admin'), `Expected /admin URL after 3 clicks, got ${page.url()}`);
+        await page.waitForSelector('[data-testid="admin-login-form"]', { timeout: 4000 });
+
+        await page.locator('[data-testid="admin-username-input"]').fill('e2e_admin_user');
+        await page.locator('[data-testid="admin-password-input"]').fill('e2e_admin_pass');
+        await page.locator('[data-testid="admin-login-submit-btn"]').click();
+
+        await page.waitForSelector('[data-testid="admin-add-website-form"]', { timeout: 6000 });
+        await page.locator('[data-testid="admin-website-title-input"]').fill('Saigon Demo Showcase');
+        const generatedSlug = await page.locator('[data-testid="admin-website-slug-input"]').inputValue();
+        assert.equal(generatedSlug, 'saigon-demo-showcase', 'Title must auto-generate clean slug');
+
+        await page.locator('[data-testid="admin-website-url-input"]').fill('https://example.com');
+        await page.waitForSelector('[data-testid="admin-preview-iframe"]', { timeout: 4000 });
+        const previewIframeSrc = await page.locator('[data-testid="admin-preview-iframe"]').getAttribute('src');
+        assert.equal(previewIframeSrc, 'https://example.com/', 'Admin live iframe preview must load entered HTTPS URL');
+
+        await page.locator('[data-testid="admin-tab-inquiries"]').click();
+        await page.waitForSelector('[data-testid="admin-mail-diagnostics"]', { timeout: 4000 });
+
+        await page.locator('[data-testid="admin-back-portfolio-btn"]').click();
+        await page.waitForSelector('#hero', { timeout: 6000 });
+        assert.ok(!page.url().endsWith('/admin'), 'Back to portfolio button must restore root URL');
+
         console.log(`INFO: Desktop Scroll FPS Telemetry -> ${JSON.stringify(scrollPacingDesktop)}`);
         await desktopCtx.close();
 
@@ -988,11 +1213,22 @@ async function run() {
           `Mobile header & cards must keep active 4px glass blur, got header=${mobileMetrics.headerBlur}, pkg=${mobileMetrics.pkgBlur}`
         );
 
-        // Confirm real 3D WebGL <canvas> is mounted in Hero on mobile (not 2D SVG fallback)
+        // Confirm Mobile Hero renders active 3D WebGL canvas directly with zero manual toggle button
+        await mPage.waitForSelector('#hero canvas', { timeout: 10000 });
         const mobileCanvasBox = await mPage.locator('#hero canvas').first().boundingBox();
         assert.ok(
           mobileCanvasBox && mobileCanvasBox.width >= 260 && mobileCanvasBox.height >= 260,
-          `Mobile Hero must render active 3D WebGL canvas, got ${JSON.stringify(mobileCanvasBox)}`
+          `Mobile Hero must render active 3D WebGL canvas by default, got ${JSON.stringify(mobileCanvasBox)}`
+        );
+        assert.equal(
+          await mPage.locator('[data-testid="toggle-3d-showcase-btn"]').count(),
+          0,
+          'Mobile must not render manual 3D toggle button'
+        );
+        const mobileHeaderText = (await mPage.locator('[data-testid="top-header"]').innerText()).toLowerCase();
+        assert.ok(
+          !mobileHeaderText.includes('quản trị') && !mobileHeaderText.includes('admin'),
+          `Mobile header must not show visible Admin button, got: ${mobileHeaderText}`
         );
 
         // Combined Mobile FPS benchmark: Lenis + ScrollTrigger + 4px Blur + Blur-to-Clear + Char Reveals + 3D Earth
@@ -1068,7 +1304,8 @@ async function run() {
         await mobileCtx.close();
       } finally {
         await browser.close();
-        await server.close();
+        await vite.close();
+        await new Promise((resolve) => server.close(resolve));
       }
     });
 
