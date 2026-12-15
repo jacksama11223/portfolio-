@@ -107,6 +107,13 @@ class StudioAudioEngine {
       // ignore
     }
   }
+  async setEnabled(on: boolean) {
+    return this.toggle(on);
+  }
+
+  isEnabled() {
+    return this.enabled;
+  }
 }
 
 export const audioEngine = new StudioAudioEngine();

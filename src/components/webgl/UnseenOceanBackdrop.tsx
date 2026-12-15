@@ -2,9 +2,19 @@ import Particles, { ParticlesProvider } from '@tsparticles/react';
 import { loadSlim } from '@tsparticles/slim';
 import simplexNoise3d from 'glsl-noise/simplex/3d.glsl?raw';
 import { Mesh, Program, Renderer, Triangle } from 'ogl';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { scrollBridge } from '../../lib/scrollBridge';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  isFastScrollingNow,
+  scrollBridge,
+  shaderConfig,
+  subscribeGpuPauseChange,
+} from '../../lib/scrollBridge';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
+
+type ParticlesContainer = {
+  pause: () => void;
+  play: () => void;
+};
 
 const VERTEX_SHADER = `
 attribute vec2 uv;
@@ -21,6 +31,9 @@ precision mediump float;
 uniform float uTime;
 uniform float uScroll;
 uniform float uVelocity;
+uniform float uWaveSpeed;
+uniform float uRippleStrength;
+uniform float uGrainAlpha;
 uniform vec2 uMouse;
 uniform vec2 uResolution;
 varying vec2 vUv;
@@ -35,28 +48,30 @@ void main() {
   vec2 st = vUv;
   float aspect = uResolution.x / max(uResolution.y, 1.0);
   vec2 p = vec2((st.x - 0.5) * aspect, st.y - 0.5);
+  float t = uTime * uWaveSpeed;
 
   vec2 mouseNorm = vec2(uMouse.x * 0.5 * aspect, uMouse.y * 0.5);
   float mouseDist = length(p - mouseNorm);
-  float mouseRipple = sin(mouseDist * 12.0 - uTime * 2.6) * exp(-mouseDist * 2.1) * 0.065;
+  float mouseRipple = sin(mouseDist * 12.0 - t * 2.6) * exp(-mouseDist * 2.1) * 0.068 * uRippleStrength;
 
   float scrollPhase = uScroll * 4.4;
-  float warp = snoise(vec3(p * 1.45 + vec2(uTime * 0.06, scrollPhase * 0.4), uTime * 0.16));
-  float flow = snoise(vec3(p * 2.5 + vec2(warp * 0.65, -scrollPhase * 0.52) + mouseRipple, uTime * 0.24));
-  float swell = 0.5 + 0.5 * sin(p.y * 5.2 + warp * 2.8 - scrollPhase * 1.4 + uTime * 0.75);
+  float warp = snoise(vec3(p * 1.45 + vec2(t * 0.06, scrollPhase * 0.4), t * 0.16));
+  float flow = snoise(vec3(p * 2.5 + vec2(warp * 0.65, -scrollPhase * 0.52) + mouseRipple, t * 0.24));
+  float swell = 0.5 + 0.5 * sin(p.y * 5.2 + warp * 2.8 - scrollPhase * 1.4 + t * 0.75);
   float caustic = pow(clamp(0.5 + 0.5 * sin(flow * 4.8 + p.x * 2.4 - scrollPhase + mouseRipple * 9.0), 0.0, 1.0), 2.1);
 
-  vec3 canvasBase   = vec3(0.865, 0.949, 0.996);
-  vec3 oceanMist    = vec3(0.660, 0.875, 0.988);
-  vec3 ceruleanSilk = vec3(0.180, 0.710, 0.968);
-  vec3 deepWave     = vec3(0.008, 0.518, 0.780);
+  /* Deepened Ocean-Blue + subtle warm Editorial shimmer, keeping high luminance for WCAG AAA dark ink */
+  vec3 canvasBase   = vec3(0.845, 0.935, 0.992);
+  vec3 oceanMist    = vec3(0.625, 0.855, 0.980);
+  vec3 ceruleanSilk = vec3(0.160, 0.680, 0.945);
+  vec3 deepWave     = vec3(0.012, 0.440, 0.720);
 
   float waveBand = smoothstep(-0.35, 0.75, warp * 0.72 + flow * 0.52);
   vec3 col = mix(canvasBase, oceanMist, waveBand * 0.88);
-  col = mix(col, ceruleanSilk, clamp(swell * 0.24 + caustic * (0.42 + min(abs(uVelocity) * 0.035, 0.22)), 0.0, 0.72));
-  col = mix(col, deepWave, smoothstep(0.55, 0.95, caustic) * 0.30);
+  col = mix(col, ceruleanSilk, clamp(swell * 0.24 + caustic * (0.42 + min(abs(uVelocity) * 0.035, 0.22)), 0.0, 0.70));
+  col = mix(col, deepWave, smoothstep(0.58, 0.95, caustic) * 0.28);
 
-  float grain = (hash(gl_FragCoord.xy + fract(uTime) * 100.0) - 0.5) * 0.016;
+  float grain = (hash(gl_FragCoord.xy + fract(uTime) * 60.0) - 0.5) * uGrainAlpha;
   col += grain;
 
   gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
@@ -69,6 +84,7 @@ const initParticlesEngine = async (engine: Parameters<typeof loadSlim>[0]) => {
 
 export function UnseenOceanBackdrop() {
   const glHostRef = useRef<HTMLDivElement>(null);
+  const particlesContainerRef = useRef<ParticlesContainer | undefined>(undefined);
   const performanceMode = usePortfolioStore((s) => s.performanceMode);
   const detectedLowFps = usePortfolioStore((s) => s.detectedLowFps);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -85,6 +101,30 @@ export function UnseenOceanBackdrop() {
     reducedMotion ||
     performanceMode === 'lite' ||
     (performanceMode === 'auto' && detectedLowFps);
+
+  const handleParticlesLoaded = useCallback(async (container?: ParticlesContainer) => {
+    particlesContainerRef.current = container;
+    if (container && scrollBridge.modalPaused) {
+      container.pause();
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isLite) return;
+    const syncParticlesPause = () => {
+      const container = particlesContainerRef.current;
+      if (!container) return;
+      if (scrollBridge.modalPaused || document.hidden) {
+        container.pause();
+      } else {
+        container.play();
+      }
+    };
+    const unsubPause = subscribeGpuPauseChange(syncParticlesPause);
+    return () => {
+      unsubPause();
+    };
+  }, [isLite]);
 
   useEffect(() => {
     if (isLite) return;
@@ -112,7 +152,7 @@ export function UnseenOceanBackdrop() {
     const isCompact = window.innerWidth < 1024;
     try {
       renderer = new Renderer({
-        dpr: softwareGl ? 0.3 : isCompact ? 0.65 : 0.8,
+        dpr: softwareGl ? 0.22 : isCompact ? 0.45 : 0.55,
         alpha: false,
       });
     } catch {
@@ -133,6 +173,9 @@ export function UnseenOceanBackdrop() {
         uTime: { value: 0 },
         uScroll: { value: 0 },
         uVelocity: { value: 0 },
+        uWaveSpeed: { value: shaderConfig.waveSpeed },
+        uRippleStrength: { value: shaderConfig.rippleStrength },
+        uGrainAlpha: { value: shaderConfig.grainAlpha },
         uMouse: { value: [0, 0] },
         uResolution: { value: [window.innerWidth, window.innerHeight] },
       },
@@ -152,50 +195,87 @@ export function UnseenOceanBackdrop() {
     let my = 0;
     let scrollS = 0;
     let velS = 0;
-    let isDocVisible = true;
+    let isDocVisible = typeof document !== 'undefined' ? !document.hidden : true;
+    let lastRenderAt = 0;
+    const baseFrameMs = softwareGl ? 220 : 33;
 
-    const tick = (now: number) => {
-      if (disposed) return;
-      if (!isDocVisible) {
+    const scheduleNext = () => {
+      if (disposed || !isDocVisible || scrollBridge.modalPaused) {
         rafId = 0;
         return;
       }
-      mx += (scrollBridge.pointerX - mx) * 0.06;
-      my += (scrollBridge.pointerY - my) * 0.06;
-      scrollS += (scrollBridge.progress - scrollS) * 0.08;
-      velS += (scrollBridge.velocity - velS) * 0.1;
-
-      program.uniforms.uTime.value = now * 0.001;
-      program.uniforms.uScroll.value = scrollS;
-      program.uniforms.uVelocity.value = velS;
-      program.uniforms.uMouse.value = [mx, my];
-
-      renderer.render({ scene: mesh });
       if (softwareGl) {
         rafId = window.setTimeout(() => {
-          if (!disposed && isDocVisible) tick(performance.now());
-        }, 180);
+          if (!disposed) tick(performance.now());
+        }, baseFrameMs);
       } else {
         rafId = window.requestAnimationFrame(tick);
       }
     };
-    rafId = window.requestAnimationFrame(tick);
 
-    const onVisibilityChange = () => {
+    const tick = (now: number) => {
+      if (disposed) return;
+      if (!isDocVisible || scrollBridge.modalPaused) {
+        rafId = 0;
+        return;
+      }
+
+      // Pace shader updates to ~30fps and ease GPU cadence during high-velocity scroll bursts
+      const fastScrolling = isFastScrollingNow(3.5);
+      const minInterval = fastScrolling
+        ? softwareGl
+          ? 340
+          : Math.max(baseFrameMs, 66)
+        : baseFrameMs;
+
+      if (now - lastRenderAt >= minInterval || lastRenderAt === 0) {
+        lastRenderAt = now;
+        mx += (scrollBridge.pointerX - mx) * 0.08;
+        my += (scrollBridge.pointerY - my) * 0.08;
+        scrollS += (scrollBridge.progress - scrollS) * 0.1;
+        velS += (scrollBridge.velocity - velS) * 0.12;
+
+        program.uniforms.uTime.value = now * 0.001;
+        program.uniforms.uScroll.value = scrollS;
+        program.uniforms.uVelocity.value = velS;
+        program.uniforms.uWaveSpeed.value = shaderConfig.waveSpeed;
+        program.uniforms.uRippleStrength.value = shaderConfig.rippleStrength;
+        program.uniforms.uGrainAlpha.value = shaderConfig.grainAlpha;
+        program.uniforms.uMouse.value = [mx, my];
+
+        renderer.render({ scene: mesh });
+      }
+
+      scheduleNext();
+    };
+
+    tick(performance.now());
+
+    const onVisibilityOrPause = () => {
       isDocVisible = typeof document !== 'undefined' ? !document.hidden : true;
-      if (isDocVisible && !rafId && !disposed) {
-        rafId = window.requestAnimationFrame(tick);
+      const pContainer = particlesContainerRef.current;
+      if (pContainer) {
+        if (!isDocVisible || scrollBridge.modalPaused) {
+          pContainer.pause();
+        } else {
+          pContainer.play();
+        }
+      }
+      if (isDocVisible && !scrollBridge.modalPaused && !rafId && !disposed) {
+        scheduleNext();
       }
     };
-    document.addEventListener('visibilitychange', onVisibilityChange);
+    document.addEventListener('visibilitychange', onVisibilityOrPause);
+    const unsubPause = subscribeGpuPauseChange(onVisibilityOrPause);
 
     return () => {
       disposed = true;
+      unsubPause();
       if (rafId) {
         window.cancelAnimationFrame(rafId);
         window.clearTimeout(rafId);
       }
-      document.removeEventListener('visibilitychange', onVisibilityChange);
+      document.removeEventListener('visibilitychange', onVisibilityOrPause);
       window.removeEventListener('resize', resize);
       if (gl.canvas.parentNode === host) {
         host.removeChild(gl.canvas);
@@ -211,22 +291,22 @@ export function UnseenOceanBackdrop() {
       fpsLimit: mobileViewport ? 24 : 30,
       detectRetina: false,
       particles: {
-        number: { value: mobileViewport ? 18 : 36, density: { enable: true } },
-        color: { value: ['#0284c7', '#0ea5e9', '#38bdf8', '#ffffff'] },
-        opacity: { value: { min: 0.38, max: 0.85 } },
-        size: { value: { min: 2.0, max: 4.6 } },
+        number: { value: mobileViewport ? 10 : 20, density: { enable: true } },
+        color: { value: ['#025891', '#0284c7', '#38bdf8', '#ffffff'] },
+        opacity: { value: { min: 0.3, max: 0.72 } },
+        size: { value: { min: 1.8, max: 4.0 } },
         move: {
           enable: true,
-          speed: 1.0,
+          speed: 0.85,
           direction: 'top-right' as const,
           outModes: { default: 'out' as const },
         },
         links: {
-          enable: true,
-          distance: 145,
-          color: '#0ea5e9',
-          opacity: 0.32,
-          width: 1.1,
+          enable: !mobileViewport,
+          distance: 130,
+          color: '#0284c7',
+          opacity: 0.22,
+          width: 1.0,
         },
       },
       interactivity: {
@@ -234,7 +314,7 @@ export function UnseenOceanBackdrop() {
           onHover: { enable: !mobileViewport, mode: 'grab' },
         },
         modes: {
-          grab: { distance: 160, links: { opacity: 0.5 } },
+          grab: { distance: 150, links: { opacity: 0.4 } },
         },
       },
     };
@@ -243,11 +323,11 @@ export function UnseenOceanBackdrop() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#DFF2FE]"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#E8F3FC]"
       style={{
         contain: 'strict',
         backgroundImage:
-          'radial-gradient(circle at 78% 18%, rgba(56, 189, 248, 0.45), transparent 52%), radial-gradient(circle at 15% 76%, rgba(2, 132, 199, 0.28), transparent 58%), radial-gradient(circle at 50% 45%, rgba(125, 211, 252, 0.32), transparent 65%)',
+          'radial-gradient(circle at 78% 18%, rgba(56, 189, 248, 0.42), transparent 52%), radial-gradient(circle at 15% 76%, rgba(2, 88, 145, 0.26), transparent 58%), radial-gradient(circle at 50% 45%, rgba(125, 211, 252, 0.30), transparent 65%)',
       }}
     >
       {!isLite && <div ref={glHostRef} className="absolute inset-0 h-full w-full" />}
@@ -256,10 +336,16 @@ export function UnseenOceanBackdrop() {
           <Particles
             id="unseen-ocean-particles"
             options={particleOptions}
+            particlesLoaded={handleParticlesLoaded}
             className="absolute inset-0 h-full w-full"
           />
         </ParticlesProvider>
       )}
+      {/* Lightweight alpha-composited procedural grain texture (no full-screen mix-blend pass) */}
+      <div
+        data-testid="studio-film-grain"
+        className="studio-film-grain pointer-events-none absolute inset-0 h-full w-full"
+      />
     </div>
   );
 }

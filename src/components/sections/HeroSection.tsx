@@ -1,6 +1,6 @@
 import { animate, svg } from 'animejs';
 import { Briefcase, Search } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useInView } from 'react-intersection-observer';
 import Typed from 'typed.js';
 import { getCopy } from '../../data/i18n';
@@ -9,6 +9,7 @@ import { usePortfolioStore } from '../../store/usePortfolioStore';
 import { KineticHeading } from '../motion/KineticHeading';
 import { ScrambleText } from '../motion/ScrambleText';
 import { SplittingText } from '../motion/SplittingText';
+import { CursorReactiveType } from '../webgl/CursorReactiveType';
 import { HeroWebGLCanvas } from '../webgl/HeroWebGLCanvas';
 
 export function HeroSection() {
@@ -17,6 +18,7 @@ export function HeroSection() {
   const setCommandPaletteOpen = usePortfolioStore((s) => s.setCommandPaletteOpen);
   const copy = getCopy(locale).hero;
 
+  const [fboReady, setFboReady] = useState(false);
   const typedElRef = useRef<HTMLSpanElement>(null);
   const hairlinePathRef = useRef<SVGPathElement>(null);
   const statValueRefs = useRef<Array<HTMLSpanElement | null>>([]);
@@ -103,27 +105,36 @@ export function HeroSection() {
       className="relative z-10 bg-transparent px-4 pb-10 pt-5 sm:px-6 sm:pb-16 sm:pt-10 md:pt-16"
     >
       <div className="mx-auto grid w-full max-w-[1360px] grid-cols-1 items-center gap-5 sm:gap-10 lg:grid-cols-12">
-        {/* Left: Oversized sculptural kinetic display typography */}
+        {/* Left: FBO Shader Reactive Headline + WCAG AAA Editorial Typography */}
         <div className="lg:col-span-6">
           <div
             data-testid="hero-typed-role"
-            className="mb-2 flex items-center gap-1.5 font-mono-tech text-xs font-semibold text-[#0284C7] sm:mb-5 sm:text-base"
+            className="mb-2 flex items-center gap-1.5 font-mono-tech text-xs font-semibold text-[#991E0D] sm:mb-5 sm:text-base"
           >
             <span>01.</span>
             <span ref={typedElRef}>{copy.role}</span>
           </div>
 
-          <KineticHeading
-            as="h1"
-            text={copy.headline}
-            immediate
-            className="font-display text-4xl font-bold leading-[0.98] tracking-tight text-[#0A2540] text-balance sm:text-6xl lg:text-7xl xl:text-[104px]"
-          />
+          <div className="relative">
+            <KineticHeading
+              as="h1"
+              text={copy.headline}
+              immediate
+              className={`font-display text-4xl font-bold leading-[0.98] tracking-tight text-[#061A2E] text-balance transition-opacity duration-300 sm:text-6xl lg:text-7xl xl:text-[100px] ${
+                fboReady ? 'pointer-events-none select-none opacity-0' : 'opacity-100'
+              }`}
+            />
+            <CursorReactiveType
+              text={copy.headline}
+              accentWord={locale === 'vi' ? 'tưởng' : 'idea'}
+              onReadyChange={setFboReady}
+            />
+          </div>
 
           <SplittingText
             text={copy.subcopy}
             immediate
-            className="mt-3 max-w-xl text-sm leading-relaxed text-[#335470] sm:mt-8 sm:text-xl lg:text-2xl"
+            className="mt-3 max-w-xl text-sm leading-relaxed text-[#183D5D] sm:mt-8 sm:text-xl lg:text-2xl"
           />
 
           <div className="mt-5 flex flex-wrap items-center gap-2.5 sm:mt-8 sm:gap-3">
@@ -134,7 +145,7 @@ export function HeroSection() {
                 audioEngine.playClick();
                 setRecruiterModalOpen(true);
               }}
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[#0284C7] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0369A1] whitespace-nowrap shrink-0 sm:px-5 sm:text-base"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[#025891] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#014675] whitespace-nowrap shrink-0 sm:px-5 sm:text-base"
             >
               <Briefcase className="h-4 w-4 shrink-0" />
               <span>{copy.recruiterBtn}</span>
@@ -147,16 +158,16 @@ export function HeroSection() {
                 audioEngine.playClick();
                 setCommandPaletteOpen(true);
               }}
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-[#0A2540]/20 bg-white px-4 py-2.5 text-sm font-semibold text-[#0A2540] transition-colors hover:border-[#0284C7] hover:text-[#0284C7] whitespace-nowrap shrink-0 sm:text-base"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-[#061A2E]/25 bg-white px-4 py-2.5 text-sm font-semibold text-[#061A2E] transition-colors hover:border-[#025891] hover:text-[#024B7D] whitespace-nowrap shrink-0 sm:text-base"
             >
-              <Search className="h-4 w-4 shrink-0 text-[#0284C7]" />
+              <Search className="h-4 w-4 shrink-0 text-[#025891]" />
               <span>{copy.searchBtn}</span>
             </button>
           </div>
         </div>
 
-        {/* Right: Alpha-pure Interactive 3-Layer Satellite Earth + Vietnam Flag + Rellax Depth */}
-        <div className="rellax-layer lg:col-span-6" data-rellax-speed="1">
+        {/* Right: Alpha-pure Interactive 3-Layer Satellite Earth + Vietnam Flag */}
+        <div className="lg:col-span-6">
           <HeroWebGLCanvas />
         </div>
       </div>
@@ -173,7 +184,7 @@ export function HeroSection() {
             ref={hairlinePathRef}
             d="M 0 2 L 1360 2"
             fill="none"
-            stroke="rgba(2, 132, 199, 0.35)"
+            stroke="rgba(2, 88, 145, 0.4)"
             strokeWidth="2"
           />
         </svg>
@@ -183,10 +194,10 @@ export function HeroSection() {
             <div
               key={stat.label}
               className={`py-1.5 sm:py-2 ${
-                idx > 0 ? 'md:border-l md:border-[#0A2540]/12 md:pl-8' : ''
+                idx > 0 ? 'md:border-l md:border-[#061A2E]/16 md:pl-8' : ''
               }`}
             >
-              <div className="font-mono-tech text-2xl font-bold text-[#0284C7] sm:text-4xl lg:text-5xl">
+              <div className="font-mono-tech text-2xl font-bold text-[#024B7D] sm:text-4xl lg:text-5xl">
                 <span
                   ref={(el) => {
                     statValueRefs.current[idx] = el;
@@ -195,7 +206,7 @@ export function HeroSection() {
                   <ScrambleText text={stat.value} />
                 </span>
               </div>
-              <div className="mt-1 text-xs font-medium text-[#335470] sm:mt-1.5 sm:text-base lg:text-lg">
+              <div className="mt-1 text-xs font-medium text-[#183D5D] sm:mt-1.5 sm:text-base lg:text-lg">
                 {stat.label}
               </div>
             </div>

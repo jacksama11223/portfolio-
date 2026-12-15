@@ -1,0 +1,591 @@
+Phân Tích Hiệu Ứng Unseen.co
+Giải mã công nghệ trang unseen.co và toàn bộ thư viện tạo hiệu ứng chữ bằng React
+Trang chủ của Unseen Studio (unseen.co) được xây dựng như một không gian WebGL 2 chạy trên nền Three.js (phiên bản r143) kết hợp với hệ quản trị nội dung WordPress, thay vì một trang web tài liệu xếp chồng các khối HTML thông thường. Theo phép đo độc lập của DappaSol (ngày 13/11/2026), trang này có tổng dung lượng 7.5 MB (gồm 2.6 MB texture nén GPU và 2.1 MB hình ảnh), đạt trạng thái chạy mượt trên cả điện thoại và xử lý toàn bộ chữ viết như một dạng vật liệu tương tác phản ứng theo con trỏ chuột và hiệu ứng nhiễu hạt (grain). Để tái tạo trọn vẹn hệ thống hiệu ứng chữ và không gian WebGL tương tự trong React, bộ thư viện cốt lõi cần dùng bao gồm three, @react-three/fiber, @react-three/drei (tích hợp troika-three-text), @14islands/r3f-scroll-rig, three-msdf-text-utils, gsap (kèm SplitText và ScrollTrigger, đã miễn phí toàn bộ từ tháng 4/2025) cùng @gsap/react, lenis, motion/react và @unseenco/backstage.
+dappasol.com
+7 nguồn khác
+
+Cần lưu ý rằng việc truy cập trực tiếp mã nguồn HTML thô và các thẻ script đã đóng gói trên https://unseen.co/ không khả dụng để kiểm tra từ bên ngoài, đồng thời các chủ đề hỏi đáp kỹ thuật trên diễn đàn Three.js về hiệu ứng cuộn của trang này chưa có lời giải đáp chi tiết công khai. Vì vậy, phần bóc tách kiến trúc của unseen.co dưới đây được tổng hợp từ các công cụ đo đạc tự động (DappaSol, Enrichr), hồ sơ giải thưởng (Awwwards, Web Design Awards, WordPress Showcase), bài viết kỹ thuật nội bộ của chính studio trên chuyên trang Unread, và các thư viện mã nguồn mở công khai trên GitHub craftedbygc của Unseen Studio.
+unseen.co
+8 nguồn khác
+
+Kiến trúc công nghệ thực tế của unseen.co và hệ sinh thái Unseen Studio
+Unseen Studio không cố định một framework frontend duy nhất cho mọi sản phẩm mà tách biệt rõ phần lõi đồ họa WebGL với tầng quản lý nội dung tùy theo yêu cầu dự án. Trên website chính unseen.co, công cụ phân tích Enrichr ghi nhận 0 thẻ <img> trực tiếp trên trang đích, 22 liên kết, dữ liệu có cấu trúc JSON-LD và thời gian tải 2.7 giây (chậm hơn 1.0 giây so với mức trung vị 1.7 giây trong nhóm khảo sát nhưng đổi lại toàn bộ hình ảnh được kết xuất qua canvas Three.js). Trong khi trang chủ chính dùng WordPress kết hợp Three.js r143, các sản phẩm vệ tinh của studio lại cho thấy sự đa dạng về công nghệ: trang illoca.unseen.co dùng Nuxt, Vue.js, GSAP, Three.js, Lenis và Tailwind CSS, bản tổng kết 2025.unseen.co chạy một canvas WebGL với 3 script kết hợp video, còn kho mã nguồn craftedbygc trên GitHub của studio có cả dự án dựng bằng Next.js, Three.js và React Three Fiber.
+wordpress.org
+5 nguồn khác
+
+Thành phần kỹ thuật
+
+Công nghệ ghi nhận trên unseen.co và các dự án của Unseen Studio
+
+Vai trò thực tế trong trải nghiệm
+
+Engine đồ họa & WebGL
+
+Three.js (r143 trên unseen.co) chạy trên WebGL 2
+dappasol.com
+1 nguồn khác
+
+Dựng không gian 3D thời gian thực, xử lý shader trên chữ và hình ảnh, hỗ trợ chạy WebGL 2 trên di động.
+dappasol.com
+
+Hệ thống CMS & Chuyển trang
+
+WordPress và thư viện mã nguồn mở craftedbygc/taxi (PJAX)
+wordpress.org
+1 nguồn khác
+
+Quản trị nội dung trang và điều hướng mượt giữa các mục Index, Projects, Contact, World mà không nạp lại trang.
+unseen.co
+1 nguồn khác
+
+Quản lý sự kiện & Biên đạo timeline
+
+craftedbygc/e và @unseenco/backstage (fork từ Theatre.js)
+github.com
+2 nguồn khác
+
+Quản lý sự kiện DOM tập trung; biên đạo thông số chuyển động và camera theo timeline trực quan ngay trên trình duyệt rồi xuất JSON.
+github.com
+2 nguồn khác
+
+Chuyển động DOM & Cuộn mượt
+
+GSAP và Lenis (xác nhận trên các dự án đạt giải như Hubtown, Organimo, illoca.unseen.co)
+webdesignawards.io
+3 nguồn khác
+
+Tạo quán tính cuộn nặng tay, đồng bộ tiến độ cuộn trang với hoạt ảnh và hiệu ứng mở lộ chi tiết khi di chuột.
+dappasol.com
+1 nguồn khác
+
+Kỹ thuật Shader & Hiệu ứng nâng cao
+
+Custom GLSL, FBO (Framebuffer Object), Camera Layers, three-fluid-fx, fsv (Fast Scrubbing Video), Blender / C4D
+unread.unseen.co
+3 nguồn khác
+
+Vẽ hạt theo trường nhiễu trong FBO, tạo sóng sin phản chiếu tiết kiệm đa giác, lọc render theo camera layer và mô phỏng chất lỏng.
+unread.unseen.co
+2 nguồn khác
+
+Phông chữ & Bảng màu unseen.co
+
+Saol Display, Neue Montreal, Times New Roman; bảng màu #212121, #424242, #D6D6D6, #F8D8D8, #FF4E1B, #EFDED9 (theo Enrichr)
+enrichr.dev
+
+Tạo tương phản thị giác kiểu tạp chí giữa Display Serif và Sans-serif, đạt tỷ lệ tương phản 12.4:1 (chuẩn WCAG AAA) giữa #212121 và #EFDED9.
+enrichr.dev
+1 nguồn khác
+
+
+Điểm làm nên thương hiệu thị giác của unseen.co không nằm ở việc xếp nhiều hiệu ứng 3D rối mắt, mà ở cách xử lý chữ viết gắn chặt với shader và tương tác con trỏ. Theo đánh giá của DappaSol, chữ và hình ảnh trên unseen.co gợn sóng, kéo vệt hoặc biến dạng ngay dưới con trỏ chuột (ripple, smear or distort under the cursor) kèm lớp nhiễu hạt mịn, khiến màn hình phản hồi tức thì ngay trước khi người xem đọc hết nội dung. Bên cạnh đó, hồ sơ giải thưởng Awwwards của unseen.co và 2025.unseen.co làm nổi bật các mảng hiệu ứng đặc trưng gồm Menu Effects (hiệu ứng chữ menu khi hover), Projects Gallery, World Page - Infinite Grid, Suspicious Loader, chuyển cảnh Index -> Contact, và ASCII Liquid Sim Effect (chuyển đổi hình ảnh thành lưới ký tự ASCII kết hợp mô phỏng chất lỏng trên GPU). Ở các trang chuyên về phông chữ như Casa di Solare, studio còn kết hợp trình diễn độ đậm/nghiêng của phông chữ biến thể (variable type) với các mặt phẳng WebGL tạo gợn sóng bằng hàm sin để giữ nhẹ số lượng tam giác dựng hình.
+dappasol.com
+8 nguồn khác
+
+Toàn bộ thư viện cần thiết để tạo hiệu ứng chữ đẹp giống unseen.co trong React
+Vì kiến trúc gốc của unseen.co gắn với WordPress và JavaScript tùy biến, khi chuyển sang hệ sinh thái React (Vite hoặc Next.js), bạn cần lựa chọn những thư viện thay thế tương đương hoặc mạnh hơn nhằm tránh xung đột giữa vòng lặp render của React và vòng lặp 60 khung hình/giây của WebGL. Bảng dưới đây tổng hợp toàn bộ bộ thư viện cần thiết, phân chia theo từng nhiệm vụ từ kết xuất chữ 3D đến điều phối cuộn trang và âm thanh.
+wordpress.org
+1 nguồn khác
+
+Nhóm chức năng
+
+Thư viện đề xuất (npm / GitHub)
+
+Vai trò và lý do sử dụng trong React
+
+Lõi 3D & React Renderer
+
+three, @react-three/fiber, @react-three/drei
+github.com
+2 nguồn khác
+
+Dựng scene WebGL khai báo bằng component React; @react-three/drei cung cấp sẵn component <Text> và các tiện ích camera/render target.
+threejsresources.com
+2 nguồn khác
+
+Render chữ SDF trong 3D
+
+troika-three-text
+discourse.threejs.org
+1 nguồn khác
+
+Phân tích trực tiếp file .ttf, .otf, .woff và tạo SDF (Signed Distance Field) trong Web Worker ngoài luồng chính để chữ sắc nét ở mọi tỷ lệ zoom mà không rớt khung hình.
+discourse.threejs.org
+
+Render chữ MSDF cho tiêu đề lớn
+
+three-msdf-text-utils, msdf-bmfont-xml
+webdev.teknium.io
+2 nguồn khác
+
+Dùng Multi-channel SDF để giữ các góc nhọn của phông Display Serif (tương tự Saol Display) cực sắc khi áp shader uốn lượn hoặc phóng lớn.
+webdev.teknium.io
+1 nguồn khác
+
+Đồng bộ chữ DOM sang WebGL
+
+@14islands/r3f-scroll-rig
+github.com
+2 nguồn khác
+
+Theo dõi phần tử HTML bằng IntersectionObserver và ResizeObserver, tự động ánh xạ sang <WebGLText> hoặc <ScrollScene> trùng khớp kích thước DOM trên cùng <GlobalCanvas>.
+github.com
+1 nguồn khác
+
+Tùy biến Shader vật liệu & 2D nhẹ
+
+FarazzShaikh/CustomShaderMaterial (three-custom-shader-material), ogl
+aiuxplayground.com
+1 nguồn khác
+
+CustomShaderMaterial chèn code GLSL vào vật liệu chuẩn của Three.js; còn ogl phù hợp nếu chỉ cần hiệu ứng shader 2D nhẹ lên chữ và ảnh thay vì dựng cả cảnh 3D.
+r3f.docs.pmnd.rs
+1 nguồn khác
+
+Tách chữ & Hoạt ảnh Timeline
+
+gsap (SplitText, ScrollTrigger, Observer, Flip), @gsap/react (useGSAP)
+github.com
+3 nguồn khác
+
+Từ tháng 4/2025, toàn bộ plugin của GSAP (gồm SplitText và MorphSVG) đã miễn phí hoàn toàn kể cả cho dự án thương mại. useGSAP tự động quản lý gsap.context() và revert() an toàn trong React.
+bebranded.xyz
+3 nguồn khác
+
+Hoạt ảnh UI & Chuyển trang React
+
+motion (motion/react)
+github.com
+2 nguồn khác
+
+Xử lý các chuyển động gắn với state của React như AnimatePresence, layoutId, menu đóng mở và chuyển route mượt mà.
+aiuxplayground.com
+2 nguồn khác
+
+Cuộn mượt & Đồng bộ vật lý
+
+lenis (lenis/react)
+github.com
+2 nguồn khác
+
+Tạo quán tính cuộn mượt mà, đồng bộ trực tiếp vào gsap.ticker để không chạy song song nhiều vòng lặp RAF.
+aiuxplayground.com
+1 nguồn khác
+
+Biên đạo Timeline & Tinh chỉnh Shader
+
+@unseenco/backstage (kèm @unseenco/backstage/react và threejs) hoặc theatre, leva
+github.com
+2 nguồn khác
+
+@unseenco/backstage là công cụ Unseen Studio tự duy trì để kéo chỉnh thông số animation theo timeline; leva dùng để tinh chỉnh nhanh các uniform của shader.
+github.com
+1 nguồn khác
+
+Chất lỏng, Âm thanh & Phong cách CSS
+
+craftedbygc/three-fluid-fx, Web Audio API, CSS @property / scroll-driven
+github.com
+3 nguồn khác
+
+three-fluid-fx tạo bản đồ nhiễu chất lỏng phản ứng theo chuột; Web Audio API xử lý âm thanh tương tác/FFT; CSS thuần xử lý marquee vô tận để giảm tải JS.
+github.com
+4 nguồn khác
+
+
+Một lưu ý quan trọng khi chuyển sang React là không cần dùng các thư viện PJAX như craftedbygc/taxi hay Barba.js, vì các công cụ đó sinh ra cho website đa trang truyền thống (HTML/WordPress). Trong ứng dụng React hoặc Next.js, việc giữ <GlobalCanvas> nằm bên ngoài bộ định tuyến (Router) kết hợp với motion/react hoặc View Transitions sẽ tự động duy trì cảnh WebGL liên tục khi người dùng chuyển giữa các trang dự án.
+github.com
+5 nguồn khác
+
+Cách triển khai chi tiết các hiệu ứng từ ngữ trong React
+Để tạo ra hiệu ứng chữ vừa đạt tính thẩm mỹ cao như unseen.co, vừa giữ được cấu trúc HTML sạch cho công cụ tìm kiếm (SEO) và khả năng tiếp cận (accessibility), bạn nên kết hợp ba kỹ thuật triển khai dưới đây tùy theo vai trò của từng khối chữ trên trang.
+utsubo.com
+1 nguồn khác
+
+Kỹ thuật 1. Đồng bộ DOM-to-WebGL để chữ chuẩn SEO vẫn biến dạng bằng Shader
+Khi muốn các tiêu đề lớn trên trang vừa được Google lập chỉ mục như văn bản HTML bình thường, vừa có thể bẻ cong, uốn sóng hoặc áp hiệu ứng quang sai khi người dùng cuộn chuột, giải pháp chuẩn trong hệ sinh thái React Three Fiber là @14islands/r3f-scroll-rig. Thư viện này gọi getBoundingClientRect() khi mount và theo dõi thay đổi qua IntersectionObserver/ResizeObserver để đặt một mesh WebGL khớp chính xác vị trí và kích thước của thẻ DOM, sau đó ẩn phần tử HTML gốc bằng visibility: hidden nếu WebGL hoạt động (và tự hiện lại HTML gốc nếu thiết bị không chạy được WebGL).
+github.com
+2 nguồn khác
+
+TypeScript
+
+
+// AppLayout.tsx
+import { useEffect } from 'react'
+import { GlobalCanvas, SmoothScrollbar, useScrollRig } from '@14islands/r3f-scroll-rig'
+import '@14islands/r3f-scroll-rig/css'
+
+function FontReflowSync() {
+  const { reflow } = useScrollRig()
+
+  useEffect(() => {
+    // Tính toán lại toàn bộ tọa độ WebGL sau khi webfont (Saol Display, Neue Montreal...) tải xong
+    document.fonts.ready.then(() => {
+      reflow()
+    })
+  }, [reflow])
+
+  return null
+}
+
+export function AppLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      <GlobalCanvas dpr={[1, 1.5]} scaleMultiplier={0.01}>
+        <FontReflowSync />
+      </GlobalCanvas>
+      <SmoothScrollbar>
+        {(bind) => <main {...bind}>{children}</main>}
+      </SmoothScrollbar>
+    </>
+  )
+}
+Sau khi thiết lập <GlobalCanvas> ở cấp gốc ngoài Router, bạn có thể dùng thành phần WebGLText (xuất từ module stdlib của @14islands/r3f-scroll-rig) hoặc bọc một <ScrollScene> tùy biến để đưa trực tiếp văn bản DOM vào không gian Three.js kèm vật liệu shader riêng. Quy trình này giải quyết triệt để bài toán lệch vị trí chữ khi đổi cỡ màn hình hoặc khi font chữ tải chậm hơn HTML.
+github.com
+2 nguồn khác
+
+Kỹ thuật 2. Render chữ SDF qua RenderTarget để tạo hiệu ứng sóng và nhiễu theo con trỏ
+Đối với các cụm chữ Hero mang tính nghệ thuật cao — nơi bạn muốn chữ vặn xoắn theo vận tốc cuộn, nhòe sáng khi di chuột hoặc biến đổi thành lưới hạt/ASCII giống unseen.co — việc render chữ bằng <Text> của @react-three/drei (chạy trên troika-three-text) vào một WebGLRenderTarget (FBO) rồi lấy texture đó đưa lên một mặt phẳng ShaderMaterial là cách làm sạch và linh hoạt nhất. Kỹ thuật này giúp troika-three-text giữ nguyên khả năng xử lý kerning, xuống dòng và tạo lưới SDF sắc nét trong Web Worker, đồng thời cho phép bạn viết bất kỳ hiệu ứng biến dạng UV, sắc sai (RGB shift) hay nhiễu hạt nào ở pass hậu kỳ mà không làm vỡ cấu trúc shader nội bộ của chữ.
+unread.unseen.co
+3 nguồn khác
+
+TypeScript
+
+
+// CursorReactiveType.tsx
+import { useMemo, useRef } from 'react'
+import { createPortal, useFrame, useThree } from '@react-three/fiber'
+import { Text, useFBO } from '@react-three/drei'
+import * as THREE from 'three'
+
+const vertexShader = /* glsl */ `
+  uniform float uScrollVelocity;
+  varying vec2 vUv;
+
+  void main() {
+    vUv = uv;
+    vec3 pos = position;
+    // Tạo độ nghiêng quán tính nhẹ theo tốc độ cuộn trang
+    pos.x += pos.y * uScrollVelocity * 0.03;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+  }
+`
+
+const fragmentShader = /* glsl */ `
+  uniform sampler2D uTextMap;
+  uniform vec2 uMouse;
+  uniform float uTime;
+  uniform float uHoverVelocity;
+  varying vec2 vUv;
+
+  // Hàm nhiễu giả ngẫu nhiên tạo chất grain đặc trưng
+  float random(vec2 st) {
+    return fract(sin(dot(st.xy, vec2(12.9898, 78.233))) * 43758.5453123);
+  }
+
+  void main() {
+    float dist = distance(vUv, uMouse);
+    float force = smoothstep(0.32, 0.0, dist);
+
+    // Gợn sóng và tách kênh màu RGB (quang sai) tại vùng con trỏ đi qua
+    vec2 dir = normalize(vUv - uMouse + 0.0001);
+    float wave = sin(dist * 28.0 - uTime * 5.0) * 0.015 * force;
+    vec2 offset = dir * (wave + force * uHoverVelocity * 0.025);
+
+    float r = texture2D(uTextMap, vUv + offset * 1.35).r;
+    float g = texture2D(uTextMap, vUv + offset).g;
+    float b = texture2D(uTextMap, vUv + offset * 0.65).b;
+    float a = texture2D(uTextMap, vUv + offset).a;
+
+    // Phủ thêm lớp grain nhẹ đồng bộ phong cách studio
+    float grain = (random(vUv + fract(uTime)) - 0.5) * 0.06;
+    vec3 color = vec3(r, g, b) + grain;
+
+    gl_FragColor = vec4(color, a);
+  }
+`
+
+export function CursorReactiveType({
+  text,
+  scrollVelocityRef,
+}: {
+  text: string
+  scrollVelocityRef: React.MutableRefObject<number>
+}) {
+  const { pointer, size } = useThree()
+  const virtualScene = useMemo(() => new THREE.Scene(), [])
+  const virtualCamera = useMemo(
+    () => new THREE.OrthographicCamera(-4, 4, 2, -2, 0.1, 10),
+    []
+  )
+  virtualCamera.position.z = 5
+
+  // Render chữ sắc nét vào FBO để làm texture đầu vào cho shader
+  const fbo = useFBO(Math.min(size.width, 2048), Math.min(size.height, 1024), {
+    samples: 4,
+  })
+
+  const smoothedMouse = useRef(new THREE.Vector2(0.5, 0.5))
+  const prevMouse = useRef(new THREE.Vector2(0.5, 0.5))
+  const hoverSpeed = useRef(0)
+
+  const material = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        uniforms: {
+          uTextMap: { value: fbo.texture },
+          uMouse: { value: new THREE.Vector2(0.5, 0.5) },
+          uTime: { value: 0 },
+          uScrollVelocity: { value: 0 },
+          uHoverVelocity: { value: 0 },
+        },
+        vertexShader,
+        fragmentShader,
+        transparent: true,
+      }),
+    [fbo.texture]
+  )
+
+  useFrame((state, delta) => {
+    // Kết xuất virtualScene chứa chữ SDF vào FBO
+    state.gl.setRenderTarget(fbo)
+    state.gl.clear()
+    state.gl.render(virtualScene, virtualCamera)
+    state.gl.setRenderTarget(null)
+
+    const targetUv = new THREE.Vector2(pointer.x * 0.5 + 0.5, pointer.y * 0.5 + 0.5)
+    smoothedMouse.current.lerp(targetUv, 1 - Math.exp(-10 * delta))
+
+    const speed = smoothedMouse.current.distanceTo(prevMouse.current) / Math.max(delta, 0.001)
+    hoverSpeed.current = THREE.MathUtils.lerp(hoverSpeed.current, Math.min(speed, 2.0), 0.15)
+    prevMouse.current.copy(smoothedMouse.current)
+
+    material.uniforms.uTime.value = state.clock.elapsedTime
+    material.uniforms.uMouse.value.copy(smoothedMouse.current)
+    material.uniforms.uHoverVelocity.value = hoverSpeed.current
+    material.uniforms.uScrollVelocity.value = THREE.MathUtils.lerp(
+      material.uniforms.uScrollVelocity.value,
+      scrollVelocityRef.current,
+      1 - Math.exp(-8 * delta)
+    )
+  })
+
+  return (
+    <>
+      {createPortal(
+        <Text
+          font="/fonts/SaolDisplay-Regular.woff"
+          fontSize={0.9}
+          maxWidth={6.5}
+          textAlign="center"
+          color="#EFDED9"
+        >
+          {text}
+        </Text>,
+        virtualScene
+      )}
+      <mesh material={material}>
+        <planeGeometry args={[8, 4, 24, 12]} />
+      </mesh>
+    </>
+  )
+}
+Kỹ thuật 3. Kết hợp Lenis, GSAP SplitText và Motion cho chữ giao diện DOM
+Đối với các đoạn văn bản, tiêu đề phụ, nút bấm menu và nội dung giải thích dự án (không cần chạy qua shader WebGL), bộ ba Lenis + GSAP (useGSAP + SplitText) + motion/react mang lại độ tinh tế cao nhất. Nguyên tắc kiến trúc cốt lõi khi kết hợp các thư viện này là tuyệt đối không để GSAP và Motion cùng ghi thuộc tính transform lên một phần tử DOM, vì hai hệ thống sẽ ghi đè vị trí của nhau ở mỗi khung hình và gây giật trên thiết bị chậm. Thay vào đó, Motion đảm nhiệm các chuyển động gắn với state React (đóng mở menu, chuyển trang, shared layoutId), còn GSAP đảm nhiệm toàn bộ các chuỗi hoạt ảnh theo tiến độ cuộn và tách dòng SplitText.
+github.com
+2 nguồn khác
+
+Ngoài ra, có hai chi tiết kỹ thuật bắt buộc phải xử lý khi dùng SplitText trong React: một là luôn chờ document.fonts.ready trước khi tách dòng để tránh đo sai chiều cao/độ rộng chữ khi phông tùy biến chưa tải xong; hai là dùng gsap.matchMedia() để hỗ trợ người dùng bật chế độ giảm chuyển động (prefers-reduced-motion).
+github.com
+1 nguồn khác
+
+TypeScript
+
+
+// SmoothSplitReveal.tsx
+import { useEffect, useRef } from 'react'
+import { ReactLenis, type LenisRef } from 'lenis/react'
+import gsap from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { SplitText } from 'gsap/SplitText'
+import { useGSAP } from '@gsap/react'
+
+if (typeof window !== 'undefined') {
+  gsap.registerPlugin(ScrollTrigger, SplitText, useGSAP)
+}
+
+export function SmoothScrollWrapper({
+  children,
+  scrollVelocityRef,
+}: {
+  children: React.ReactNode
+  scrollVelocityRef: React.MutableRefObject<number>
+}) {
+  const lenisRef = useRef<LenisRef>(null)
+
+  useEffect(() => {
+    // Điều khiển Lenis từ duy nhất vòng lặp gsap.ticker để đồng bộ từng frame
+    const update = (time: number) => {
+      lenisRef.current?.lenis?.raf(time * 1000)
+    }
+    gsap.ticker.add(update)
+    gsap.ticker.lagSmoothing(0)
+
+    const lenisInstance = lenisRef.current?.lenis
+    const handleScroll = () => {
+      ScrollTrigger.update()
+      if (lenisInstance) {
+        scrollVelocityRef.current = lenisInstance.velocity
+      }
+    }
+    lenisInstance?.on('scroll', handleScroll)
+
+    return () => {
+      lenisInstance?.off('scroll', handleScroll)
+      gsap.ticker.remove(update)
+    }
+  }, [scrollVelocityRef])
+
+  return (
+    <ReactLenis ref={lenisRef} root options={{ autoRaf: false, lerp: 0.08, smoothWheel: true }}>
+      {children}
+    </ReactLenis>
+  )
+}
+
+export function MaskedHeadline({ text }: { text: string }) {
+  const scopeRef = useRef<HTMLDivElement>(null)
+
+  useGSAP(
+    () => {
+      let cancelled = false
+      let split: SplitText | null = null
+      const mm = gsap.matchMedia()
+
+      mm.add(
+        {
+          reduceMotion: '(prefers-reduced-motion: reduce)',
+          normal: '(prefers-reduced-motion: no-preference)',
+        },
+        (context) => {
+          const reduceMotion = context.conditions?.reduceMotion
+          document.fonts.ready.then(() => {
+            if (cancelled || !scopeRef.current) return
+            const target = scopeRef.current.querySelector('.split-text')
+            if (!target) return
+
+            split = SplitText.create(target, {
+              type: 'lines,words',
+              mask: 'lines',
+            })
+
+            gsap.from(split.lines, {
+              yPercent: reduceMotion ? 0 : 115,
+              opacity: reduceMotion ? 0 : 1,
+              duration: reduceMotion ? 0.35 : 1.05,
+              stagger: 0.075,
+              ease: 'power4.out',
+              scrollTrigger: {
+                trigger: scopeRef.current,
+                start: 'top 85%',
+                once: true,
+              },
+            })
+          })
+        }
+      )
+
+      return () => {
+        cancelled = true
+        split?.revert()
+        mm.revert()
+      }
+    },
+    { scope: scopeRef }
+  )
+
+  return (
+    <div ref={scopeRef}>
+      <h2 className="split-text text-5xl tracking-tight">{text}</h2>
+    </div>
+  )
+}
+Tối ưu hiệu năng, khả năng tiếp cận và độ ổn định trên thiết bị yếu
+Một trang web nhiều hiệu ứng chữ và WebGL rất dễ gặp tình trạng giật lag nếu thiếu kỷ luật tối ưu: khảo sát trên các website scrollytelling nặng cho thấy thời gian chặn luồng chính (TBT) có thể bị đội lên từ 1,290 ms đến 2,840 ms cùng hiện tượng xê dịch bố cục (CLS từ 0.147 đến 0.384), khiến cảm giác cuộn trên điện thoại trở nên khựng và chậm phản hồi. Ngược lại, các sản phẩm như unseen.co vẫn vượt qua bài kiểm tra WebGL 2 trên di động ở mức 7.5 MB nhờ kiểm soát chặt chẽ tài nguyên và ngân sách khung hình.
+scrollytelling.ai
+1 nguồn khác
+
+Vấn đề kỹ thuật thường gặp
+
+Giải pháp bắt buộc trong React & Three.js
+
+Mục tiêu hiệu năng & trải nghiệm
+
+React re-render 60 lần/giây khi cuộn hoặc di chuột
+
+Truyền tọa độ chuột và vận tốc cuộn bằng useRef (như scrollVelocityRef ở trên) để đọc trực tiếp trong useFrame, tuyệt đối không gọi setState trong vòng lặp frame.
+
+Giữ luồng chính JS thông thoáng, tránh tụt FPS khi vừa chạy chữ GSAP vừa vẽ shader.
+
+Nghẽn băng thông và tràn VRAM trên di động
+
+Nén texture cho GPU (như mức 2.6 MB texture nén GPU trên unseen.co), dùng ảnh WebP/AVIF cho DOM và áp dụng ngân sách tài nguyên ban đầu hợp lý.
+dappasol.com
+2 nguồn khác
+
+Rút ngắn thời gian tải trang đầu và ngăn trình duyệt di động bị văng tab vì thiếu bộ nhớ đồ họa.
+dappasol.com
+1 nguồn khác
+
+Chi phí vẽ lại layout (reflow/repaint) khi chữ di chuyển
+
+Chỉ animate transform (x, y, scale) và opacity, khai báo will-change: transform; tránh dùng hoạt ảnh trên top/left, CSS filter hoặc mix-blend-mode cho các khối chữ lớn.
+gsap.com
+
+Đưa toàn bộ phép biến đổi DOM về tầng composite của GPU để giữ mượt 60fps.
+gsap.com
+1 nguồn khác
+
+Quá tải GPU khi màn hình đứng yên hoặc hậu kỳ phức tạp
+
+Giới hạn dpr={[1, 1.5]}, bật frameloop="demand" khi cảnh tĩnh (r3f-scroll-rig) và dùng camera.layers thay vì duyệt toàn bộ cây đối tượng trong các pass FBO.
+github.com
+1 nguồn khác
+
+Giảm nhiệt thiết bị, tiết kiệm pin và tránh double-render khi dùng post-processing.
+github.com
+1 nguồn khác
+
+Thiết bị không hỗ trợ WebGL hoặc người dùng nhạy cảm chuyển động
+
+Xuất sẵn văn bản HTML thật từ server cho SEO, dùng gsap.matchMedia() cho prefers-reduced-motion, và thiết kế sẵn giao diện tĩnh hoàn chỉnh làm phương án dự phòng khi WebGL lỗi.
+utsubo.com
+2 nguồn khác
+
+Đảm bảo khả năng lập chỉ mục tìm kiếm và không bao giờ hiển thị màn hình đen hay khoảng trống vô nghĩa.
+utsubo.com
+1 nguồn khác
+
+
+Quy trình triển khai từng bước cho dự án React
+Để dựng thành công một trang web có hiệu ứng từ ngữ và chiều sâu không gian tương đương unseen.co mà không bị rối mã nguồn, bạn nên đi theo đúng trình tự bốn bước sau:
+
+1.
+Dựng khung HTML/CSS, phông chữ và bảng màu trước: Chuẩn bị đầy đủ nội dung văn bản, cấu trúc đường dẫn và khai báo sẵn kích thước khung chứa để loại bỏ hiện tượng giật bố cục (CLS), đồng thời đảm bảo độ tương phản chữ dễ đọc trên nền (tương tự mức 12.4:1 của unseen.co).
+scrollytelling.ai
+1 nguồn khác
+
+2.
+Tích hợp Lenis và GSAP (useGSAP + SplitText): Đồng bộ Lenis vào gsap.ticker, xây dựng các component tách dòng có mặt nạ (mask: "lines") kèm bước chờ document.fonts.ready và gsap.matchMedia().
+github.com
+2 nguồn khác
+
+3.
+Bổ sung tầng WebGL cho chữ và nền tương tác: Cài đặt three, @react-three/fiber, @react-three/drei và @14islands/r3f-scroll-rig; đưa <GlobalCanvas> ra ngoài Router, áp dụng hiệu ứng FBO/shader phản ứng theo chuột cho duy nhất tiêu đề Hero trước khi mở rộng sang các thẻ dự án.
+github.com
+2 nguồn khác
+
+4.
+Hoàn thiện chuyển trang và kiểm thử trên điện thoại thật: Gắn chuyển cảnh UI bằng motion/react (tuân thủ nguyên tắc một phần tử chỉ do một thư viện animation sở hữu), kiểm tra lại âm thanh tùy chọn (Toggle Sound) và đo hiệu năng thực tế trên một chiếc điện thoại tầm trung trước khi triển khai chính thức.
+ui.aceternity.com
+3 nguồn khác

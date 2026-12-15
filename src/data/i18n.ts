@@ -159,9 +159,9 @@ export const COPY = {
                 detail: 'Sóng đại dương phản hồi vận tốc cuộn và biến dạng ảnh thời gian thực.',
               },
               {
-                name: 'SplitType, Splitting & Anime.js',
+                name: 'GSAP SplitText, Motion & Anime.js',
                 level: 97,
-                detail: 'Tách chữ điện ảnh, vẽ đường nét vector SVG và đếm số liệu mượt.',
+                detail: 'Tách chữ line-mask, vẽ đường nét vector SVG và đếm số liệu mượt.',
               },
             ],
           },
@@ -428,9 +428,9 @@ export const COPY = {
                 detail: 'Scroll-reactive ocean waves and real-time distortion planes.',
               },
               {
-                name: 'SplitType, Splitting & Anime.js',
+                name: 'GSAP SplitText, Motion & Anime.js',
                 level: 97,
-                detail: 'Kinetic headline choreography, SVG vector strokes, and stat counters.',
+                detail: 'Line-masked kinetic typography, SVG vector strokes, and stat counters.',
               },
             ],
           },

@@ -13,6 +13,7 @@ import {
 import * as THREE from 'three';
 import { GLOBE_HUBS } from '../../data/globeHubs';
 import { audioEngine } from '../../lib/audioEngine';
+import { scrollBridge, subscribeGpuPauseChange } from '../../lib/scrollBridge';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
 import type { GlobeHub } from '../../types/portfolio';
 import { Interactive2DEarth } from './Interactive2DEarth';
@@ -64,6 +65,14 @@ export function HeroWebGLCanvas() {
 
   const containerRef = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(true);
+  const [modalPaused, setModalPaused] = useState(() => scrollBridge.modalPaused);
+
+  useEffect(() => {
+    setModalPaused(scrollBridge.modalPaused);
+    return subscribeGpuPauseChange(() => {
+      setModalPaused(scrollBridge.modalPaused);
+    });
+  }, []);
 
   const [isMobile, setIsMobile] = useState(() => {
     if (typeof window === 'undefined') return false;
@@ -128,6 +137,7 @@ export function HeroWebGLCanvas() {
       {/* Alpha-Pure Borderless 3-Layer Earth floating cleanly over UnseenOceanBackdrop */}
       <div
         ref={containerRef}
+        data-testid="hero-earth-canvas"
         data-cursor={locale === 'vi' ? 'BẤM XEM CẢNH 3D' : 'ENTER 3D SCENE'}
         className="relative h-[310px] w-full sm:h-[520px] lg:h-[560px]"
       >
@@ -144,8 +154,8 @@ export function HeroWebGLCanvas() {
               </Suspense>
             ) : (
               <Canvas
-                frameloop={inView ? (isSoftwareGl ? 'demand' : 'always') : 'never'}
-                dpr={isSoftwareGl ? 0.65 : isMobile ? 1 : [1, 1.5]}
+                frameloop={inView ? (modalPaused ? 'never' : 'always') : 'never'}
+                dpr={isSoftwareGl ? 0.65 : isMobile ? 1 : [1, 1.35]}
                 camera={{ position: [0, 48, 280], fov: 38, near: 1, far: 1400 }}
                 style={{ background: 'transparent', touchAction: 'pan-y' }}
                 gl={{
@@ -201,13 +211,13 @@ export function HeroWebGLCanvas() {
                 onClick={() => handleEnterDestinationScene(hub)}
                 className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 sm:gap-1.5 sm:px-3.5 sm:py-2 sm:text-base ${
                   active
-                    ? 'bg-[#0284C7] text-white font-semibold'
-                    : 'text-[#0A2540] hover:bg-[#0284C7]/12'
+                    ? 'bg-[#025891] text-white font-semibold'
+                    : 'text-[#061A2E] hover:bg-[#025891]/12'
                 }`}
               >
                 <MapPin
                   className={`h-3 w-3 sm:h-4 sm:w-4 ${
-                    active ? 'text-[#FACC15]' : hub.isOrigin ? 'text-[#DC2626]' : 'text-[#0284C7]'
+                    active ? 'text-[#FACC15]' : hub.isOrigin ? 'text-[#991E0D]' : 'text-[#024B7D]'
                   }`}
                 />
                 <span>{hub.city}</span>
@@ -226,7 +236,7 @@ export function HeroWebGLCanvas() {
                   globeEngineMode === 'three-r3f' ? 'react-globe' : 'three-r3f'
                 );
               }}
-              className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-[#0284C7] hover:underline whitespace-nowrap shrink-0 sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-sm"
+              className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-[#024B7D] hover:underline whitespace-nowrap shrink-0 sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-sm"
             >
               {globeEngineMode === 'three-r3f' ? (
                 <Globe2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
@@ -248,7 +258,7 @@ export function HeroWebGLCanvas() {
                   audioEngine.playClick();
                   setAutoRotate((r) => !r);
                 }}
-                className="p-1.5 text-[#0A2540] hover:text-[#0284C7] sm:p-2"
+                className="p-1.5 text-[#061A2E] hover:text-[#025891] sm:p-2"
               >
                 {autoRotate ? <Pause className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> : <Play className="h-3.5 w-3.5 sm:h-4 sm:w-4" />}
               </button>
@@ -257,7 +267,7 @@ export function HeroWebGLCanvas() {
         )}
       </div>
 
-      <p className="mt-1 font-mono-tech text-xs text-[#335470] sm:mt-1.5 sm:text-sm">
+      <p className="mt-1 font-mono-tech text-xs text-[#183D5D] sm:mt-1.5 sm:text-sm">
         {activeHub.city} · {activeHub.lat.toFixed(2)}°N, {activeHub.lng.toFixed(2)}°E —{' '}
         {locale === 'vi'
           ? 'Bấm vào địa điểm để bay xuống cảnh 3D'

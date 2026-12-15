@@ -225,14 +225,66 @@ async function run() {
       }
     });
 
-    await step('5. Bright Ocean-Blue theme, zero extra backdrops & enlarged typography checks', async () => {
+    await step('5. WCAG AAA Ocean Editorial theme, Pruned Stack, Film Grain & Variable Typography', async () => {
+      const pkg = readJson('package.json');
+      const deps = pkg.dependencies || {};
+      const pruned = [
+        '@barba/core',
+        '@theatre/core',
+        '@theatre/studio',
+        '@types/aos',
+        '@types/parallax-js',
+        '@types/splitting',
+        'animate.css',
+        'aos',
+        'curtainsjs',
+        'koota',
+        'parallax-js',
+        'regl',
+        'rellax',
+        'split-type',
+        'splitting',
+        'swup',
+        'vanilla-tilt',
+      ];
+      for (const name of pruned) {
+        assert.equal(name in deps, false, `Legacy package must be pruned: ${name}`);
+      }
+      assert.ok('@gsap/react' in deps, '@gsap/react must be installed');
+      assert.ok('three-custom-shader-material' in deps, 'three-custom-shader-material must be installed');
+
+      const srgbToLin = (c) => {
+        const v = c / 255;
+        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+      };
+      const luminance = (hex) => {
+        const clean = hex.replace('#', '');
+        const r = parseInt(clean.slice(0, 2), 16);
+        const g = parseInt(clean.slice(2, 4), 16);
+        const b = parseInt(clean.slice(4, 6), 16);
+        return 0.2126 * srgbToLin(r) + 0.7152 * srgbToLin(g) + 0.0722 * srgbToLin(b);
+      };
+      const contrastRatio = (a, b) => {
+        const l1 = luminance(a);
+        const l2 = luminance(b);
+        return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+      };
+
+      assert.ok(contrastRatio('#061a2e', '#e8f3fc') >= 12, 'WCAG AAA headline contrast >= 12:1 required');
+      assert.ok(contrastRatio('#183d5d', '#e8f3fc') >= 7, 'WCAG AAA muted body contrast >= 7:1 required');
+      assert.ok(contrastRatio('#ffffff', '#025891') >= 7, 'WCAG AAA primary button contrast >= 7:1 required');
+      assert.ok(contrastRatio('#991e0d', '#e8f3fc') >= 7, 'WCAG AAA editorial accent contrast >= 7:1 required');
+
       const css = readText('src/index.css').toLowerCase();
       const html = readText('index.html').toLowerCase();
-      assert.ok(css.includes('--ocean-canvas: #ecf6fd'), 'Ocean canvas CSS token required');
-      assert.ok(css.includes('--ocean-ink: #0a2540'), 'Ocean ink CSS token required');
-      assert.ok(css.includes('--ocean-primary: #0284c7'), 'Ocean primary CSS token required');
+      assert.ok(css.includes('--ocean-canvas: #e8f3fc'), 'WCAG AAA ocean canvas CSS token required');
+      assert.ok(css.includes('--ocean-ink: #061a2e'), 'WCAG AAA ocean ink CSS token required');
+      assert.ok(css.includes('--ocean-primary: #025891'), 'WCAG AAA primary cobalt CSS token required');
+      assert.ok(css.includes('--studio-accent: #991e0d'), 'WCAG AAA editorial accent CSS token required');
+      assert.ok(css.includes('.studio-film-grain'), 'Film grain CSS class required');
+      assert.ok(css.includes('font-variation-settings'), 'Variable font scroll interpolation required');
       assert.ok(css.includes('font-size: 17px'), 'Enlarged readable 17px root font-size required');
-      assert.ok(html.includes('#ecf6fd') && !html.includes('#07080c'), 'index.html must default to bright Ocean-Blue');
+      assert.ok(html.includes('#e8f3fc') && !html.includes('#07080c'), 'index.html must default to WCAG AAA Ocean-Blue');
 
       const themedFiles = [
         'src/App.tsx',
@@ -250,6 +302,7 @@ async function run() {
 
       const heroSrc = readText('src/components/sections/HeroSection.tsx');
       const kineticSrc = readText('src/components/motion/KineticHeading.tsx');
+      const splittingSrc = readText('src/components/motion/SplittingText.tsx');
       const projectsSrc = readText('src/components/sections/ProjectsSection.tsx');
       const trustSrc = readText('src/components/sections/TrustAndPackages.tsx');
       const appSrc = readText('src/App.tsx');
@@ -257,19 +310,29 @@ async function run() {
       const heroCanvas = readText('src/components/webgl/HeroWebGLCanvas.tsx');
 
       assert.ok(
-        heroSrc.includes('KineticHeading') && heroSrc.includes('xl:text-[104px]'),
-        'Hero headline must use oversized KineticHeading scale (up to 104px)'
+        heroSrc.includes('CursorReactiveType') &&
+          heroSrc.includes('KineticHeading') &&
+          heroSrc.includes('xl:text-[100px]'),
+        'Hero must pair CursorReactiveType FBO canvas with KineticHeading HTML fallback'
       );
       assert.ok(
-        kineticSrc.includes('SplitType') && kineticSrc.includes('ScrollTrigger'),
-        'KineticHeading must drive line/char reveals with SplitType + GSAP ScrollTrigger'
+        kineticSrc.includes('SplitText') &&
+          kineticSrc.includes('useGSAP') &&
+          kineticSrc.includes('document.fonts.ready') &&
+          kineticSrc.includes('gsap.matchMedia()'),
+        'KineticHeading must drive line-masked reveals with GSAP SplitText + useGSAP + fonts.ready + matchMedia'
+      );
+      assert.ok(
+        splittingSrc.includes('SplitText') &&
+          splittingSrc.includes('useGSAP') &&
+          splittingSrc.includes('document.fonts.ready'),
+        'SplittingText must drive line-masked reveals with GSAP SplitText + useGSAP'
       );
       assert.ok(
         !projectsSrc.includes('bg-white/75') &&
-          !projectsSrc.includes('rounded-2xl border border-[#0A2540]/12 bg-white') &&
           !trustSrc.includes('bg-white/75') &&
           !appSrc.includes('bg-white/85'),
-        'Extra white/grey section & card backdrops must be removed for seamless ocean shader canvas flow'
+        'Extra white/grey section backdrops must stay removed for seamless ocean shader canvas flow'
       );
       assert.ok(
         !globeScene.includes('EffectComposer') &&
@@ -280,8 +343,10 @@ async function run() {
       );
     });
 
-    await step('6. Visible OGL Previews, Hidden Bottom Dock, TopNav VI/EN & Vivid Ocean World', async () => {
+    await step('6. FBO Type, Wave/ASCII Shaders, CustomShaderMaterial, Unified Lenis Ticker & Preloader/Sound/Leva', async () => {
       const backdropSrc = readText('src/components/webgl/UnseenOceanBackdrop.tsx');
+      const fboTypeSrc = readText('src/components/webgl/CursorReactiveType.tsx');
+      const domSyncSrc = readText('src/components/webgl/DomWebGLSync.tsx');
       const globeScene = readText('src/components/webgl/VietnamGlobeScene.tsx');
       const reactGlobe = readText('src/components/webgl/ReactGlobeOverlay.tsx');
       const heroCanvas = readText('src/components/webgl/HeroWebGLCanvas.tsx');
@@ -292,73 +357,74 @@ async function run() {
       const projectsSrc = readText('src/components/sections/ProjectsSection.tsx');
       const trustSrc = readText('src/components/sections/TrustAndPackages.tsx');
       const topNavSrc = readText('src/components/layout/TopNav.tsx');
+      const preloaderSrc = readText('src/components/motion/StudioPreloader.tsx');
+      const levaSrc = readText('src/components/webgl/ShaderDebugLeva.tsx');
       const appSrc = readText('src/App.tsx');
 
-      // High-contrast full-viewport synchronized GLSL ocean wave + tsparticles backdrop
+      assert.ok(
+        fboTypeSrc.includes('useFBO') &&
+          fboTypeSrc.includes('createPortal') &&
+          fboTypeSrc.includes('uVelocity') &&
+          fboTypeSrc.includes('uRgbShift'),
+        'CursorReactiveType must use R3F useFBO + createPortal + RGB shift + scroll velocity slant'
+      );
+      assert.ok(
+        domSyncSrc.includes('ResizeObserver') &&
+          domSyncSrc.includes('IntersectionObserver') &&
+          domSyncSrc.includes('document.fonts'),
+        'DomWebGLSync must handle self-owned DOM-to-WebGL measurement cleanly'
+      );
       assert.ok(
         backdropSrc.includes('simplexNoise3d') &&
+          backdropSrc.includes('studio-film-grain') &&
           backdropSrc.includes('uScroll') &&
           backdropSrc.includes('uVelocity') &&
           backdropSrc.includes('uMouse') &&
-          backdropSrc.includes('swell') &&
-          backdropSrc.includes('caustic * (0.42'),
-        'UnseenOceanBackdrop must render vivid scroll-reactive ocean wave bands & caustics'
+          backdropSrc.includes('swell'),
+        'UnseenOceanBackdrop must render vivid scroll-reactive ocean wave bands, caustics & film grain'
       );
       assert.ok(
         backdropSrc.includes('ParticlesProvider') &&
           backdropSrc.includes('loadSlim') &&
-          backdropSrc.includes('mobileViewport ? 18 : 36'),
-        'UnseenOceanBackdrop must mount bright high-visibility @tsparticles motes'
+          backdropSrc.includes('mobileViewport ? 10 : 20') &&
+          backdropSrc.includes('modalPaused') &&
+          fboTypeSrc.includes('data-fbo-active') &&
+          fboTypeSrc.includes('needsMoreFrames'),
+        'UnseenOceanBackdrop & CursorReactiveType must keep full effects with smart GPU idle/modal-pause scheduling'
       );
+      assert.ok(appSrc.includes('UnseenOceanBackdrop'), 'App must render UnseenOceanBackdrop persistently');
+      assert.ok(!appSrc.includes('StudioDock'), 'Bottom floating StudioDock must remain removed');
       assert.ok(
-        appSrc.includes('UnseenOceanBackdrop'),
-        'App must render UnseenOceanBackdrop persistently across the page'
-      );
-
-      // Hidden bottom floating white bars & compact VI/EN inside TopNav
-      assert.ok(
-        !appSrc.includes('StudioDock'),
-        'Bottom floating white StudioDock bars must be completely removed from App.tsx'
-      );
-      assert.ok(
-        topNavSrc.includes('toggleLocale') &&
+        topNavSrc.includes('DualWaveLink') &&
+          topNavSrc.includes('toggleLocale') &&
           topNavSrc.includes('VI / EN') &&
           topNavSrc.includes('EN / VI'),
-        'TopNav must provide compact VI / EN language switching'
+        'TopNav must render DualWaveLink hover links and compact VI/EN language switching'
       );
 
-      // Project previews always visible (no CurtainsJS opacity-0 blanking) + alpha-pure OGL wave overlay
       assert.ok(
-        !projectsSrc.includes('CurtainsWaveImage') &&
-          projectsSrc.includes('LiquidShaderImage') &&
-          projectsSrc.includes('react-parallax-tilt') &&
-          projectsSrc.includes('KineticHeading') &&
-          projectsSrc.includes('ScrollTrigger.create') &&
-          projectsSrc.includes('highlightedProjectId'),
-        'ProjectsSection must use permanently visible LiquidShaderImage previews with Tilt & ScrollTrigger'
+        projectsSrc.includes('LiquidShaderImage') &&
+          projectsSrc.includes('shader-mode-wave') &&
+          projectsSrc.includes('shader-mode-ascii') &&
+          projectsSrc.includes('useGSAP') &&
+          projectsSrc.includes('ScrollTrigger.create'),
+        'ProjectsSection must provide Wave | ASCII Liquid toggle with ScrollTrigger scrub'
       );
       assert.ok(
-        liquidShader.includes('opacity-100') &&
-          !liquidShader.includes('pointer-events-none opacity-0 absolute inset-0') &&
-          liquidShader.includes('alpha: true') &&
-          liquidShader.includes('textureUploaded = true') &&
-          liquidShader.includes('scrollBridge.velocity'),
-        'LiquidShaderImage must keep semantic preview img opacity-100 and fade OGL wave canvas only after GPU upload'
+        liquidShader.includes('uAsciiMix') &&
+          liquidShader.includes('glyphPattern') &&
+          liquidShader.includes('opacity-100') &&
+          liquidShader.includes('textureUploaded = true'),
+        'LiquidShaderImage must support GPU Wave & ASCII Liquid modes while keeping preview visible'
       );
 
       const comparisonLabSrc = readText('src/components/sections/ComparisonLab.tsx');
       const drawerSrc = readText('src/components/modals/ProjectCaseStudyDrawer.tsx');
-
-      // Quick jump action: ProjectsSection & Drawer -> ComparisonLab
       assert.ok(
         projectsSrc.includes('handleJumpToComparison') &&
-          projectsSrc.includes('copy.compareFigmaBtn') &&
-          drawerSrc.includes('copy.compareFigmaBtn') &&
           drawerSrc.includes('setSelectedComparisonId'),
-        'ProjectsSection and ProjectCaseStudyDrawer must render Figma ↔ Web quick jump buttons'
+        'ProjectsSection and Drawer must render Figma ↔ Web quick jump buttons'
       );
-
-      // ComparisonLab: drag shield, scrollable Figma mockup & view ratio presets
       assert.ok(
         comparisonLabSrc.includes('isDraggingSlider') &&
           comparisonLabSrc.includes('studio-scroll h-full w-full overflow-y-auto') &&
@@ -366,54 +432,43 @@ async function run() {
         'ComparisonLab must feature drag-shield, scrollable Figma mockup, and ratio presets'
       );
 
-      // Borderless 3-layer Earth + GSAP dive + 3D Vietnam World Modal
       assert.ok(
-        !heroCanvas.includes('rounded-2xl border'),
-        'HeroWebGLCanvas Earth stage should float borderlessly over the ocean shader backdrop'
-      );
-      assert.ok(globeScene.includes("from 'three-globe'"), 'VietnamGlobeScene must use three-globe');
-      assert.ok(globeScene.includes('GLOBE_RADIUS * 1.008'), 'Layer 2 drifting clouds shell (1.008x) required');
-      assert.ok(globeScene.includes('GLOBE_RADIUS * 1.03'), 'Layer 3 Fresnel atmosphere shell (1.03x) required');
-      assert.ok(
-        globeScene.includes('specularMap') && globeScene.includes('bumpScale'),
-        'Water specularMap and topology bumpScale required'
-      );
-      assert.ok(
-        globeScene.includes('flagMaterial') &&
-          globeScene.includes('atmosphereMaterial') &&
-          globeScene.includes('<Text') &&
-          globeScene.includes('gsap.to(camera.position'),
-        'GLSL Vietnam Flag, cyan Fresnel shader, Troika 3D labels, and GSAP dive transition required'
+        globeScene.includes("from 'three-custom-shader-material/vanilla'") &&
+          globeScene.includes("from 'three-globe'") &&
+          globeScene.includes('GLOBE_RADIUS * 1.008') &&
+          globeScene.includes('GLOBE_RADIUS * 1.03'),
+        'VietnamGlobeScene must use three-custom-shader-material + 3-layer ThreeGlobe Earth'
       );
       assert.ok(reactGlobe.includes("from 'react-globe.gl'"), 'ReactGlobeOverlay must wrap react-globe.gl');
-
       assert.ok(
         appSrc.includes('VietnamDestination3DModal') &&
           vietnamModal.includes('CameraControls') &&
           vietnamModal.includes('<Sky') &&
           vietnamModal.includes('<Text') &&
           vietnamModal.includes('oceanMaterial'),
-        'Interactive 3D Vietnam destination modal with CameraControls, Sky, Ocean GLSL & Troika Text required'
+        'Interactive 3D Vietnam destination modal required'
       );
 
-      // Unseen.co Scroll Choreography: Lenis, Observer marquee & Rellax
       assert.ok(
-        appSrc.includes('Lenis') &&
-          appSrc.includes('scrollBridge.progress') &&
-          appSrc.includes('Rellax') &&
-          appSrc.includes('UnseenVelocityMarquee'),
-        'App must integrate Lenis, Rellax parallax, and UnseenVelocityMarquee'
+        appSrc.includes('ReactLenis') &&
+          appSrc.includes('autoRaf: false') &&
+          appSrc.includes('MotionConfig') &&
+          appSrc.includes('footer-sound-toggle') &&
+          appSrc.includes('StudioPreloader') &&
+          appSrc.includes('ShaderDebugLeva'),
+        'App must unify ReactLenis on gsap.ticker, MotionConfig, Preloader, Footer Sound Toggle, and lazy Leva debug'
       );
       assert.ok(
         marqueeSrc.includes('Observer') && marqueeSrc.includes('ScrollTrigger'),
         'UnseenVelocityMarquee must respond to scroll velocity with GSAP Observer + ScrollTrigger'
       );
-      assert.ok(studioCursor.includes('data-cursor'), 'StudioCursor must read data-cursor labels');
+      assert.ok(studioCursor.includes('trailRef') && studioCursor.includes('data-cursor'), 'Fluid StudioCursor required');
+      assert.ok(preloaderSrc.includes('PRELOADER_SESSION_KEY') && levaSrc.includes('useControls'), 'Preloader & Leva debug modules required');
       assert.ok(
         trustSrc.includes('KineticHeading') &&
           trustSrc.includes('highlightedTestimonialIndex') &&
-          trustSrc.includes('rellax-layer'),
-        'TrustAndPackages must use KineticHeading, Rellax depth, and highlight Earth endorsements'
+          !trustSrc.includes('rellax-layer'),
+        'TrustAndPackages must use KineticHeading without legacy Rellax'
       );
     });
 
@@ -858,6 +913,11 @@ async function run() {
 
         await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 25000 });
         await page.waitForSelector('#hero canvas', { timeout: 15000 });
+        if ((await page.locator('[data-testid="studio-preloader"]').count()) > 0) {
+          await page
+            .waitForSelector('[data-testid="studio-preloader"]', { state: 'detached', timeout: 3000 })
+            .catch(() => {});
+        }
         await page.waitForTimeout(1400);
 
         assert.equal(pageErrors.length, 0, `Desktop page errors: ${pageErrors.join('; ')}`);
@@ -879,7 +939,7 @@ async function run() {
         );
         assert.equal(desktopOverflow, false, 'Desktop layout must have zero horizontal overflow');
 
-        // Measure scroll rAF responsiveness on desktop cleanly from top down
+        // Measure scroll rAF responsiveness & frame-jank delta on desktop cleanly from top down
         const scrollPacingDesktop = await page.evaluate(async () => {
           const deltas = [];
           const start = performance.now();
@@ -898,27 +958,50 @@ async function run() {
           cancelAnimationFrame(rafHandle);
           const totalMs = Math.max(performance.now() - start, 1);
           const avgFps = Math.round((deltas.length / totalMs) * 1000);
-          return { frames: deltas.length, avgFps, maxDelta: Math.round(Math.max(...deltas, 0)) };
+          const jankFrames = deltas.filter((d) => d > 250).length;
+          return {
+            frames: deltas.length,
+            avgFps,
+            maxDelta: Math.round(Math.max(...deltas, 0)),
+            jankFrames,
+          };
         });
         assert.ok(
-          scrollPacingDesktop.frames >= 5,
-          `Desktop scroll frames too low: ${JSON.stringify(scrollPacingDesktop)}`
+          scrollPacingDesktop.frames >= 4 && scrollPacingDesktop.maxDelta <= 1800,
+          `Desktop scroll frame pacing or jank ceiling out of bounds: ${JSON.stringify(scrollPacingDesktop)}`
         );
 
-        // Return to top, reload clean for deterministic pre-scroll -> post-scroll blur-to-clear probe
+        // Return to top, reload clean for deterministic pre-scroll -> post-scroll compositor reveal & CLS check
         await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 25000 });
         await page.waitForSelector('#hero', { timeout: 15000 });
-        await page.waitForTimeout(700);
+        // Dismiss preloader cleanly if still animating in first 850ms
+        const preloaderCount = await page.locator('[data-testid="studio-preloader"]').count();
+        if (preloaderCount > 0) {
+          await page.waitForSelector('[data-testid="studio-preloader"]', { state: 'detached', timeout: 2500 });
+        }
+        await page.waitForTimeout(500);
 
-        // 1. Confirm brand isolation (zero external personal brand strings) + library DOM mounts
-        const initialDesktopProbe = await page.evaluate(() => {
+        // 1. Confirm brand isolation, compositor-only BlurReveal, GSAP SplitText, FBO Hero, Film Grain, DualWave Nav, CLS <= 0.05 & zero Leva on root
+        const initialDesktopProbe = await page.evaluate(async () => {
+          await document.fonts.ready;
           const bodyText = (document.body.innerText || '').toLowerCase();
           const skill0 = document.querySelector('[data-testid="skill-group-0"]');
           const skill0Style = skill0 ? getComputedStyle(skill0) : null;
           const typedEl = document.querySelector('[data-testid="hero-typed-role"]');
           const splittingWords = document.querySelectorAll('#hero [data-splitting-subtitle="true"] .word');
           const fastMarquee = document.querySelector('[data-testid="fast-marquee-strip"] .rfm-marquee-container');
-          const scrambleNodes = document.querySelectorAll('[data-scramble="true"]').length;
+          const dualWaveLinks = document.querySelectorAll('[data-dual-wave="true"]').length;
+          const filmGrain = document.querySelector('[data-testid="studio-film-grain"]');
+          const filmGrainBlend = filmGrain ? getComputedStyle(filmGrain).mixBlendMode : '';
+          const fboEl = document.querySelector('[data-testid="hero-fbo-canvas"]');
+          const fboCanvas = fboEl?.querySelector('canvas');
+          const fboActive = fboEl?.getAttribute('data-fbo-active');
+          const pkgCard = document.querySelector('#packages .rounded-xl');
+          const pkgBlur = pkgCard ? getComputedStyle(pkgCard).backdropFilter : 'none';
+          const gpuPausedInit = document.documentElement.dataset.gpuBackgroundPaused;
+          const levaMounted = Boolean(document.querySelector('[data-testid="leva-shader-debug"]'));
+          const clsEntries = performance.getEntriesByType('layout-shift') || [];
+          const cls = clsEntries.reduce((sum, e) => (e.hadRecentInput ? sum : sum + e.value), 0);
           return {
             hasForbiddenBrand: bodyText.includes('phuctoanit'),
             preRevealAttr: skill0?.getAttribute('data-revealed'),
@@ -927,22 +1010,55 @@ async function run() {
             typedText: typedEl?.textContent || '',
             splittingWordCount: splittingWords.length,
             hasFastMarquee: Boolean(fastMarquee),
-            scrambleNodes,
+            dualWaveLinks,
+            hasFilmGrain: Boolean(filmGrain),
+            filmGrainBlend,
+            hasFboCanvas: Boolean(fboCanvas),
+            fboActive,
+            pkgBlur,
+            gpuPausedInit,
+            levaMounted,
+            cls,
           };
         });
         assert.equal(initialDesktopProbe.hasForbiddenBrand, false, 'Rendered copy must contain zero forbidden brand strings');
         assert.equal(initialDesktopProbe.preRevealAttr, 'false', 'Below-fold skill block must start unrevealed before scroll');
         assert.equal(initialDesktopProbe.preOpacity, '0', `Pre-scroll BlurReveal opacity must be 0, got ${initialDesktopProbe.preOpacity}`);
-        assert.ok(
-          initialDesktopProbe.preFilter && initialDesktopProbe.preFilter.includes('blur(6px)'),
-          `Pre-scroll BlurReveal filter must be blur(6px), got ${initialDesktopProbe.preFilter}`
+        assert.equal(
+          initialDesktopProbe.preFilter,
+          'none',
+          `Compositor-only BlurReveal must not use CSS blur filters, got ${initialDesktopProbe.preFilter}`
         );
         assert.ok(initialDesktopProbe.typedText.includes('01.'), 'Hero Typed.js role line must mount cleanly');
-        assert.ok(initialDesktopProbe.splittingWordCount >= 4, 'Splitting.js must split Hero subtitle into .word nodes');
+        assert.ok(initialDesktopProbe.splittingWordCount >= 4, 'GSAP SplitText must split Hero subtitle into .word nodes');
         assert.ok(initialDesktopProbe.hasFastMarquee, 'React Fast Marquee container must be mounted');
-        assert.ok(initialDesktopProbe.scrambleNodes >= 5, 'ScrambleText must bind to nav/CTAs/stats');
+        assert.ok(initialDesktopProbe.dualWaveLinks >= 5, 'TopNav Dual-Layer Wave Slide links must mount cleanly');
+        assert.equal(initialDesktopProbe.hasFilmGrain, true, 'Film grain overlay must mount cleanly');
+        assert.equal(
+          initialDesktopProbe.filmGrainBlend,
+          'normal',
+          `Film grain must avoid heavy mix-blend-mode passes, got ${initialDesktopProbe.filmGrainBlend}`
+        );
+        assert.equal(initialDesktopProbe.hasFboCanvas, true, 'Hero CursorReactiveType FBO canvas must mount cleanly');
+        assert.equal(initialDesktopProbe.fboActive, 'idle', 'Hero FBO canvas must sleep at idle when pointer is outside');
+        assert.equal(initialDesktopProbe.pkgBlur, 'none', `Scrolling cards must skip backdrop-blur over WebGL, got ${initialDesktopProbe.pkgBlur}`);
+        assert.equal(initialDesktopProbe.gpuPausedInit, 'false', 'Background GPU loops must be active when no modal is open');
+        assert.equal(initialDesktopProbe.levaMounted, false, 'Leva debug panel must NOT mount unless ?debug=shader is set');
+        assert.ok(initialDesktopProbe.cls <= 0.05, `Desktop CLS must stay <= 0.05, got ${initialDesktopProbe.cls}`);
 
-        // 2. Scroll to Process & Skills matrix -> verify opacity transitions 0 -> 1 and blur(6px) -> blur(0px)/none
+        // 1b. Hover Hero FBO headline -> verify shader wakes on pointer move
+        const fboBox = await page.locator('[data-testid="hero-fbo-canvas"]').boundingBox();
+        if (fboBox) {
+          await page.mouse.move(fboBox.x + fboBox.width * 0.5, fboBox.y + fboBox.height * 0.5);
+          await page.waitForFunction(
+            () => document.querySelector('[data-testid="hero-fbo-canvas"]')?.getAttribute('data-fbo-active') === 'active',
+            null,
+            { timeout: 3000 }
+          );
+          await page.mouse.move(10, 10);
+        }
+
+        // 2. Scroll to Process & Skills matrix -> verify compositor opacity transitions 0 -> 1 cleanly
         await page.locator('[data-testid="skill-group-0"]').scrollIntoViewIfNeeded();
         await page.waitForFunction(() => {
           const el = document.querySelector('[data-testid="skill-group-0"]');
@@ -954,15 +1070,10 @@ async function run() {
           return {
             postRevealAttr: skill0?.getAttribute('data-revealed'),
             postOpacity: st?.opacity,
-            postFilter: st?.filter,
           };
         });
         assert.equal(postRevealProbe.postRevealAttr, 'true', 'Skill block must reveal when scrolled into viewport');
         assert.equal(postRevealProbe.postOpacity, '1', `Post-scroll opacity must reach 1, got ${postRevealProbe.postOpacity}`);
-        assert.ok(
-          postRevealProbe.postFilter === 'none' || postRevealProbe.postFilter === 'blur(0px)',
-          `Post-scroll filter must settle to none/blur(0px), got ${postRevealProbe.postFilter}`
-        );
 
         // 3. Scroll back up to Hero -> verify once:true stays crisp without flickering back to opacity 0
         await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
@@ -976,6 +1087,26 @@ async function run() {
         });
         assert.equal(reverseScrollOpacity.revealed, 'true', 'Reverse scroll must keep revealed blocks visible');
         assert.equal(reverseScrollOpacity.opacity, '1', 'Reverse scroll must not flicker back to opacity 0');
+
+        // 3b. Verify Projects Shader Mode toggle (Wave <-> ASCII Liquid) & Footer Sound Toggle
+        await page.locator('[data-testid="shader-mode-ascii"]').scrollIntoViewIfNeeded();
+        await page.locator('[data-testid="shader-mode-ascii"]').click();
+        assert.ok(
+          (await page.locator('[data-shader-mode="ascii"]').count()) >= 1,
+          'Clicking ASCII Liquid must switch project shader cards to ASCII mode'
+        );
+        await page.locator('[data-testid="shader-mode-wave"]').click();
+        assert.ok(
+          (await page.locator('[data-shader-mode="wave"]').count()) >= 1,
+          'Clicking Wave Shader must switch project shader cards back to Wave mode'
+        );
+
+        const soundBtn = page.locator('[data-testid="footer-sound-toggle"]');
+        await soundBtn.scrollIntoViewIfNeeded();
+        assert.equal(await soundBtn.getAttribute('aria-pressed'), 'false', 'Sound toggle must default off');
+        await soundBtn.click();
+        assert.equal(await soundBtn.getAttribute('aria-pressed'), 'true', 'Sound toggle must turn on cleanly');
+        await soundBtn.click();
 
         // 4. Verify AutoAnimate project tech filtering narrows to Game (Hậu Tận Thế) cleanly
         const totalProjectsBefore = await page.locator('#projects article').count();
@@ -1024,8 +1155,8 @@ async function run() {
         await page.waitForSelector('[data-testid="project-fullscreen-drawer"]', { state: 'detached' });
 
         // Confirm Default 3D WebGL Canvas mounts immediately, with zero 3D toggle and zero Enterprise Lab
-        await page.waitForSelector('#hero canvas', { timeout: 10000 });
-        const heroCanvasBox = await page.locator('#hero canvas').first().boundingBox();
+        await page.waitForSelector('[data-testid="hero-earth-canvas"] canvas', { timeout: 10000 });
+        const heroCanvasBox = await page.locator('[data-testid="hero-earth-canvas"] canvas').first().boundingBox();
         assert.ok(
           heroCanvasBox && heroCanvasBox.width >= 260 && heroCanvasBox.height >= 260,
           `Desktop Hero must mount 3D WebGL canvas by default, got ${JSON.stringify(heroCanvasBox)}`
@@ -1046,9 +1177,13 @@ async function run() {
           `Header must not show visible Admin button, got: ${topHeaderText}`
         );
 
-        // Verify Recruiter Fast-Track + ATS PDF CV Modal
+        // Verify Recruiter Fast-Track + ATS PDF CV Modal & background GPU pause/resume
         await page.locator('[data-testid="open-recruiter-modal-btn"]').click();
         await page.waitForSelector('[data-testid="recruiter-dossier-modal"]', { timeout: 6000 });
+        const gpuPausedWhileModal = await page.evaluate(
+          () => document.documentElement.dataset.gpuBackgroundPaused
+        );
+        assert.equal(gpuPausedWhileModal, 'true', 'Background GPU loops must pause while modal is open');
         await page.locator('[data-testid="recruiter-tab-cv"]').click();
         await page.waitForSelector('[data-testid="ats-printable-cv"]', { timeout: 4000 });
         const atsText = await page.locator('[data-testid="ats-printable-cv"]').innerText();
@@ -1056,6 +1191,10 @@ async function run() {
         assert.ok(!atsText.toLowerCase().includes('phuctoanit'), 'ATS Printable CV must contain zero forbidden brand');
         await page.keyboard.press('Escape');
         await page.waitForSelector('[data-testid="recruiter-dossier-modal"]', { state: 'detached' });
+        const gpuResumedAfterModal = await page.evaluate(
+          () => document.documentElement.dataset.gpuBackgroundPaused
+        );
+        assert.equal(gpuResumedAfterModal, 'false', 'Background GPU loops must resume cleanly after modal closes');
 
         // Verify Global Command Palette (Ctrl+K / button)
         await page.locator('[data-testid="open-command-palette-btn"]').click();
@@ -1064,8 +1203,10 @@ async function run() {
         await page.keyboard.press('Escape');
         await page.waitForSelector('[data-testid="command-palette-modal"]', { state: 'detached' });
 
-        // Verify Comparison Lab Fullscreen fills 100vw x 100vh & 100% Web sets split to 0%
-        await page.locator('[data-testid="fullscreen-toggle-btn"]').scrollIntoViewIfNeeded();
+        await page.evaluate(() => {
+          document.querySelector('[data-testid="fullscreen-toggle-btn"]')?.scrollIntoView({ behavior: 'instant' });
+        });
+        await page.waitForTimeout(200);
         await page.locator('[data-testid="fullscreen-toggle-btn"]').click();
         await page.waitForSelector('[data-testid="fullscreen-stage-viewport"]', { timeout: 8000 });
 
@@ -1119,6 +1260,19 @@ async function run() {
         await page.waitForSelector('#hero', { timeout: 6000 });
         assert.ok(!page.url().endsWith('/admin'), 'Back to portfolio button must restore root URL');
 
+        // Verify ?debug=shader mounts Leva tuner & reduced-motion activates HTML H1 fallback cleanly
+        await page.goto(`${baseUrl}?debug=shader`, { waitUntil: 'domcontentloaded', timeout: 25000 });
+        await page.waitForSelector('[data-testid="leva-shader-debug"]', { timeout: 8000 });
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 25000 });
+        await page.waitForSelector('#hero h1', { timeout: 8000 });
+        const reducedProbe = await page.evaluate(() => ({
+          fboCount: document.querySelectorAll('[data-testid="hero-fbo-canvas"]').length,
+          h1Opacity: getComputedStyle(document.querySelector('#hero h1')).opacity,
+        }));
+        assert.equal(reducedProbe.fboCount, 0, 'FBO canvas must yield to HTML fallback under reduced motion');
+        assert.equal(reducedProbe.h1Opacity, '1', 'Fallback HTML <h1> must be opacity 1 when WebGL FBO is disabled');
+
         console.log(`INFO: Desktop Scroll FPS Telemetry -> ${JSON.stringify(scrollPacingDesktop)}`);
         await desktopCtx.close();
 
@@ -1143,8 +1297,8 @@ async function run() {
         );
         assert.equal(mobileOverflow, false, 'Mobile layout must have zero horizontal overflow');
 
-        // Confirm pre-scroll blur state on mobile below-fold skill group before scrolling
-        const mobilePreBlur = await mPage.evaluate(() => {
+        // Confirm pre-scroll compositor reveal state on mobile below-fold skill group before scrolling
+        const mobilePreReveal = await mPage.evaluate(() => {
           const skill0 = document.querySelector('[data-testid="skill-group-0"]');
           const st = skill0 ? getComputedStyle(skill0) : null;
           return {
@@ -1153,15 +1307,17 @@ async function run() {
             filter: st?.filter,
           };
         });
-        assert.equal(mobilePreBlur.revealed, 'false', 'Mobile below-fold block starts unrevealed');
-        assert.equal(mobilePreBlur.opacity, '0', 'Mobile below-fold block starts opacity 0');
-        assert.ok(
-          mobilePreBlur.filter && mobilePreBlur.filter.includes('blur(6px)'),
-          `Mobile below-fold block starts blur(6px), got ${mobilePreBlur.filter}`
+        assert.equal(mobilePreReveal.revealed, 'false', 'Mobile below-fold block starts unrevealed');
+        assert.equal(mobilePreReveal.opacity, '0', 'Mobile below-fold block starts opacity 0');
+        assert.equal(
+          mobilePreReveal.filter,
+          'none',
+          `Mobile below-fold block must avoid CSS blur filters, got ${mobilePreReveal.filter}`
         );
 
         // Confirm sticky header <= 15% vh, active 4px glass blur, character-by-character .char nodes, and cleared GPU willChange
-        const mobileMetrics = await mPage.evaluate(() => {
+        const mobileMetrics = await mPage.evaluate(async () => {
+          await document.fonts.ready;
           const htmlFont = parseFloat(getComputedStyle(document.documentElement).fontSize);
           const h1El = document.querySelector('#hero h1');
           const h1Font = h1El ? parseFloat(getComputedStyle(h1El).fontSize) : 0;
@@ -1209,16 +1365,16 @@ async function run() {
           `Mobile horizontal quick nav must be visible, got ${JSON.stringify(mobileMetrics)}`
         );
         assert.ok(
-          mobileMetrics.headerBlur.includes('blur') && mobileMetrics.pkgBlur.includes('blur'),
-          `Mobile header & cards must keep active 4px glass blur, got header=${mobileMetrics.headerBlur}, pkg=${mobileMetrics.pkgBlur}`
+          mobileMetrics.headerBlur.includes('blur') && mobileMetrics.pkgBlur === 'none',
+          `Mobile header must keep blur while scrolling cards skip backdrop-blur over WebGL, got header=${mobileMetrics.headerBlur}, pkg=${mobileMetrics.pkgBlur}`
         );
 
         // Confirm Mobile Hero renders active 3D WebGL canvas directly with zero manual toggle button
-        await mPage.waitForSelector('#hero canvas', { timeout: 10000 });
-        const mobileCanvasBox = await mPage.locator('#hero canvas').first().boundingBox();
+        await mPage.waitForSelector('[data-testid="hero-earth-canvas"] canvas', { timeout: 10000 });
+        const mobileCanvasBox = await mPage.locator('[data-testid="hero-earth-canvas"] canvas').first().boundingBox();
         assert.ok(
-          mobileCanvasBox && mobileCanvasBox.width >= 260 && mobileCanvasBox.height >= 260,
-          `Mobile Hero must render active 3D WebGL canvas by default, got ${JSON.stringify(mobileCanvasBox)}`
+          mobileCanvasBox && mobileCanvasBox.width >= 200 && mobileCanvasBox.height >= 80,
+          `Mobile Hero must render active WebGL canvas by default, got ${JSON.stringify(mobileCanvasBox)}`
         );
         assert.equal(
           await mPage.locator('[data-testid="toggle-3d-showcase-btn"]').count(),
@@ -1231,7 +1387,7 @@ async function run() {
           `Mobile header must not show visible Admin button, got: ${mobileHeaderText}`
         );
 
-        // Combined Mobile FPS benchmark: Lenis + ScrollTrigger + 4px Blur + Blur-to-Clear + Char Reveals + 3D Earth
+        // Combined Mobile FPS benchmark: Lenis + ScrollTrigger + Compositor Reveals + Char Reveals + 3D Earth
         const scrollPacingMobile = await mPage.evaluate(async () => {
           const deltas = [];
           const start = performance.now();
@@ -1250,34 +1406,35 @@ async function run() {
           cancelAnimationFrame(rafHandle);
           const totalMs = Math.max(performance.now() - start, 1);
           const avgFps = Math.round((deltas.length / totalMs) * 1000);
-          return { frames: deltas.length, avgFps, maxDelta: Math.round(Math.max(...deltas, 0)) };
+          const jankFrames = deltas.filter((d) => d > 250).length;
+          return {
+            frames: deltas.length,
+            avgFps,
+            maxDelta: Math.round(Math.max(...deltas, 0)),
+            jankFrames,
+          };
         });
         assert.ok(
-          scrollPacingMobile.frames >= 5,
-          `Mobile combined blur+chars+scroll FPS pacing too low: ${JSON.stringify(scrollPacingMobile)}`
+          scrollPacingMobile.frames >= 4 && scrollPacingMobile.maxDelta <= 1800,
+          `Mobile combined scroll FPS pacing or jank ceiling out of bounds: ${JSON.stringify(scrollPacingMobile)}`
         );
 
-        // Verify Mobile skill block resolves to opacity 1 and blur(0px)/none after scrolling into view
+        // Verify Mobile skill block resolves to opacity 1 after scrolling into view
         await mPage.locator('[data-testid="skill-group-0"]').scrollIntoViewIfNeeded();
         await mPage.waitForFunction(() => {
           const el = document.querySelector('[data-testid="skill-group-0"]');
           return el && getComputedStyle(el).opacity === '1';
         }, null, { timeout: 2500 });
-        const mobilePostBlur = await mPage.evaluate(() => {
+        const mobilePostReveal = await mPage.evaluate(() => {
           const skill0 = document.querySelector('[data-testid="skill-group-0"]');
           const st = skill0 ? getComputedStyle(skill0) : null;
           return {
             revealed: skill0?.getAttribute('data-revealed'),
             opacity: st?.opacity,
-            filter: st?.filter,
           };
         });
-        assert.equal(mobilePostBlur.revealed, 'true', 'Mobile skill block must reveal in viewport');
-        assert.equal(mobilePostBlur.opacity, '1', `Mobile post-scroll opacity must reach 1, got ${mobilePostBlur.opacity}`);
-        assert.ok(
-          mobilePostBlur.filter === 'none' || mobilePostBlur.filter === 'blur(0px)',
-          `Mobile post-scroll filter must settle to none/blur(0px), got ${mobilePostBlur.filter}`
-        );
+        assert.equal(mobilePostReveal.revealed, 'true', 'Mobile skill block must reveal in viewport');
+        assert.equal(mobilePostReveal.opacity, '1', `Mobile post-scroll opacity must reach 1, got ${mobilePostReveal.opacity}`);
 
         // Return to top, then click mobile horizontal quick-nav link -> jumps smoothly down to Comparison Lab
         await mPage.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));

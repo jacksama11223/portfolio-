@@ -217,68 +217,68 @@ export function ConversionHub() {
     >
       <div className="mx-auto grid max-w-[1360px] grid-cols-1 gap-6 sm:gap-12 lg:grid-cols-12">
         <div className="lg:col-span-5">
-          <p className="font-mono-tech text-xs font-semibold text-[#0284C7] sm:text-base">
+          <p className="font-mono-tech text-xs font-semibold text-[#991E0D] sm:text-base">
             07. {copy.kicker}
           </p>
           <KineticHeading
             as="h2"
             text={copy.title}
-            className="mt-1.5 font-display text-3xl font-bold leading-[1.0] tracking-tight text-[#0A2540] text-balance sm:mt-2 sm:text-6xl lg:text-7xl"
+            className="mt-1.5 font-display text-3xl font-bold leading-[1.0] tracking-tight text-[#061A2E] text-balance sm:mt-2 sm:text-6xl lg:text-7xl"
           />
           <SplittingText
             text={copy.subtitle}
-            className="mt-3 text-sm leading-relaxed text-[#335470] sm:mt-5 sm:text-xl"
+            className="mt-3 text-sm leading-relaxed text-[#183D5D] sm:mt-5 sm:text-xl"
           />
 
-          <BlurReveal aos className="mt-5 space-y-2.5 sm:mt-8 sm:space-y-3">
-            <div className="text-xs font-semibold text-[#335470] sm:text-sm">{copy.directLabel}</div>
+          <BlurReveal className="mt-5 space-y-2.5 sm:mt-8 sm:space-y-3">
+            <div className="text-xs font-semibold text-[#183D5D] sm:text-sm">{copy.directLabel}</div>
             <a
               href="mailto:jacktayden@gmail.com?subject=JackDEV%20Project%20Inquiry"
-              className="flex items-center justify-between rounded-xl border border-[#0A2540]/15 isolate bg-[#F4FAFF]/82 backdrop-blur-[4px] px-4 py-2.5 text-sm font-medium text-[#0A2540] transition-colors hover:border-[#0284C7] md:bg-[#F4FAFF]/75 md:backdrop-blur-sm sm:px-5 sm:py-3.5 sm:text-base"
+              className="flex items-center justify-between rounded-xl border border-[#061A2E]/18 bg-[#F3F9FE]/94 px-4 py-2.5 text-sm font-medium text-[#061A2E] transition-colors hover:border-[#025891] sm:px-5 sm:py-3.5 sm:text-base"
             >
               <span className="inline-flex items-center gap-2.5 sm:gap-3">
-                <Mail className="h-4 w-4 text-[#0284C7] sm:h-5 sm:w-5" />
+                <Mail className="h-4 w-4 text-[#025891] sm:h-5 sm:w-5" />
                 <span>Email · jacktayden@gmail.com</span>
               </span>
-              <span className="font-mono-tech text-xs font-semibold text-[#0284C7] sm:text-sm">Direct</span>
+              <span className="font-mono-tech text-xs font-semibold text-[#024B7D] sm:text-sm">Direct</span>
             </a>
 
             <a
               href="https://zalo.me"
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-between rounded-xl border border-[#0A2540]/15 isolate bg-[#F4FAFF]/82 backdrop-blur-[4px] px-4 py-2.5 text-sm font-medium text-[#0A2540] transition-colors hover:border-[#0284C7] md:bg-[#F4FAFF]/75 md:backdrop-blur-sm sm:px-5 sm:py-3.5 sm:text-base"
+              className="flex items-center justify-between rounded-xl border border-[#061A2E]/18 bg-[#F3F9FE]/94 px-4 py-2.5 text-sm font-medium text-[#061A2E] transition-colors hover:border-[#025891] sm:px-5 sm:py-3.5 sm:text-base"
             >
               <span className="inline-flex items-center gap-2.5 sm:gap-3">
-                <MessageCircle className="h-4 w-4 text-[#0284C7] sm:h-5 sm:w-5" />
+                <MessageCircle className="h-4 w-4 text-[#025891] sm:h-5 sm:w-5" />
                 <span>Zalo Studio · JackDEV VN</span>
               </span>
-              <span className="font-mono-tech text-xs text-[#335470] sm:text-sm">Chat</span>
+              <span className="font-mono-tech text-xs text-[#183D5D] sm:text-sm">Chat</span>
             </a>
 
             <a
               href="https://t.me"
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-between rounded-xl border border-[#0A2540]/15 isolate bg-[#F4FAFF]/82 backdrop-blur-[4px] px-4 py-2.5 text-sm font-medium text-[#0A2540] transition-colors hover:border-[#0284C7] md:bg-[#F4FAFF]/75 md:backdrop-blur-sm sm:px-5 sm:py-3.5 sm:text-base"
+              className="flex items-center justify-between rounded-xl border border-[#061A2E]/18 bg-[#F3F9FE]/94 px-4 py-2.5 text-sm font-medium text-[#061A2E] transition-colors hover:border-[#025891] sm:px-5 sm:py-3.5 sm:text-base"
             >
               <span className="inline-flex items-center gap-2.5 sm:gap-3">
-                <Send className="h-4 w-4 text-[#0284C7] sm:h-5 sm:w-5" />
+                <Send className="h-4 w-4 text-[#025891] sm:h-5 sm:w-5" />
                 <span>Telegram · @jackdev_studio</span>
               </span>
-              <span className="font-mono-tech text-xs text-[#335470] sm:text-sm">Fast</span>
+              <span className="font-mono-tech text-xs text-[#183D5D] sm:text-sm">Fast</span>
             </a>
           </BlurReveal>
         </div>
 
-        <BlurReveal aos delayMs={80} className="lg:col-span-7">
+        <BlurReveal delayMs={80} className="lg:col-span-7">
           <form
             onSubmit={handleSubmit}
-            className="space-y-4 rounded-xl border border-[#0A2540]/15 isolate bg-[#F4FAFF]/86 backdrop-blur-[4px] p-4 shadow-sm sm:space-y-5 sm:rounded-2xl sm:p-8 md:bg-[#F4FAFF]/85 md:backdrop-blur-sm"
+            className="space-y-4 rounded-xl border border-[#061A2E]/18 bg-[#F3F9FE]/95 p-4 shadow-sm sm:space-y-5 sm:rounded-2xl sm:p-8"
           >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-sm font-semibold text-[#0A2540]">
+              <label className="block text-sm font-semibold text-[#061A2E]">
                 {copy.nameLabel}
               </label>
               <input
@@ -288,15 +288,15 @@ export function ConversionHub() {
                 maxLength={120}
                 value={clientName}
                 onChange={(e) => setClientName(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-[#0A2540]/20 bg-[#F4FAFF] px-4 py-3 text-base text-[#0A2540] outline-none focus:border-[#0284C7]"
+                className="mt-1.5 w-full rounded-lg border border-[#061A2E]/20 bg-[#F4FAFF] px-4 py-3 text-base text-[#061A2E] outline-none focus:border-[#025891]"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-[#0A2540]">
+              <label className="block text-sm font-semibold text-[#061A2E]">
                 {copy.channelLabel}
               </label>
-              <div className="mt-1.5 grid grid-cols-3 gap-1 rounded-lg border border-[#0A2540]/20 bg-[#ECF6FD] p-1">
+              <div className="mt-1.5 grid grid-cols-3 gap-1 rounded-lg border border-[#061A2E]/20 bg-[#ECF6FD] p-1">
                 {(['zalo', 'email', 'telegram'] as const).map((ch) => (
                   <button
                     key={ch}
@@ -304,8 +304,8 @@ export function ConversionHub() {
                     onClick={() => setContactChannel(ch)}
                     className={`rounded-md py-2 text-sm font-medium uppercase transition-colors ${
                       contactChannel === ch
-                        ? 'bg-[#0284C7] text-white font-semibold'
-                        : 'text-[#335470] hover:text-[#0A2540]'
+                        ? 'bg-[#025891] text-white font-semibold'
+                        : 'text-[#183D5D] hover:text-[#061A2E]'
                     }`}
                   >
                     {ch}
@@ -317,7 +317,7 @@ export function ConversionHub() {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-sm font-semibold text-[#0A2540]">
+              <label className="block text-sm font-semibold text-[#061A2E]">
                 {copy.contactLabel}
               </label>
               <input
@@ -327,18 +327,18 @@ export function ConversionHub() {
                 maxLength={160}
                 value={contactValue}
                 onChange={(e) => setContactValue(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-[#0A2540]/20 bg-[#F4FAFF] px-4 py-3 text-base text-[#0A2540] outline-none focus:border-[#0284C7]"
+                className="mt-1.5 w-full rounded-lg border border-[#061A2E]/20 bg-[#F4FAFF] px-4 py-3 text-base text-[#061A2E] outline-none focus:border-[#025891]"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-[#0A2540]">
+              <label className="block text-sm font-semibold text-[#061A2E]">
                 {copy.budgetLabel}
               </label>
               <select
                 value={budgetTier}
                 onChange={(e) => setBudgetTier(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-[#0A2540]/20 bg-[#F4FAFF] px-4 py-3 text-base text-[#0A2540] outline-none focus:border-[#0284C7]"
+                className="mt-1.5 w-full rounded-lg border border-[#061A2E]/20 bg-[#F4FAFF] px-4 py-3 text-base text-[#061A2E] outline-none focus:border-[#025891]"
               >
                 {BUDGET_OPTIONS.map((opt) => (
                   <option key={opt} value={opt}>
@@ -351,7 +351,7 @@ export function ConversionHub() {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-sm font-semibold text-[#0A2540]">
+              <label className="block text-sm font-semibold text-[#061A2E]">
                 {copy.urlLabel}
               </label>
               <input
@@ -360,14 +360,14 @@ export function ConversionHub() {
                 placeholder="https://figma.com/file/..."
                 value={referenceUrl}
                 onChange={(e) => setReferenceUrl(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-[#0A2540]/20 bg-[#F4FAFF] px-4 py-3 text-base text-[#0A2540] outline-none focus:border-[#0284C7]"
+                className="mt-1.5 w-full rounded-lg border border-[#061A2E]/20 bg-[#F4FAFF] px-4 py-3 text-base text-[#061A2E] outline-none focus:border-[#025891]"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-[#0A2540]">
+              <label className="block text-sm font-semibold text-[#061A2E]">
                 <span className="inline-flex items-center gap-1.5">
-                  <CalendarClock className="h-4 w-4 text-[#0284C7]" />
+                  <CalendarClock className="h-4 w-4 text-[#025891]" />
                   <span>{copy.callLabel}</span>
                 </span>
               </label>
@@ -377,27 +377,27 @@ export function ConversionHub() {
                 placeholder={locale === 'vi' ? 'Ví dụ: 14:00 thứ 5 (GMT+7)' : 'e.g., Thu 14:00 (GMT+7)'}
                 value={preferredCallSlot}
                 onChange={(e) => setPreferredCallSlot(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-[#0A2540]/20 bg-[#F4FAFF] px-4 py-3 text-base text-[#0A2540] outline-none focus:border-[#0284C7]"
+                className="mt-1.5 w-full rounded-lg border border-[#061A2E]/20 bg-[#F4FAFF] px-4 py-3 text-base text-[#061A2E] outline-none focus:border-[#025891]"
               />
             </div>
           </div>
 
           {mockupPreview && (
-            <div className="flex items-center justify-between rounded-xl border border-[#0284C7]/40 bg-[#ECF6FD] p-3 text-sm">
+            <div className="flex items-center justify-between rounded-xl border border-[#025891]/40 bg-[#ECF6FD] p-3 text-sm">
               <div className="flex items-center gap-3">
                 <img
                   src={mockupPreview}
                   alt="Attached mockup"
                   className="h-12 w-16 rounded object-cover"
                 />
-                <span className="font-semibold text-[#0284C7]">
+                <span className="font-semibold text-[#025891]">
                   {locale === 'vi' ? 'Đã đính kèm bản mẫu từ Lab' : 'Mockup attached from Lab'}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setMockupPreview('')}
-                className="font-semibold text-[#335470] hover:text-[#0A2540]"
+                className="font-semibold text-[#183D5D] hover:text-[#061A2E]"
               >
                 ✕
               </button>
@@ -405,7 +405,7 @@ export function ConversionHub() {
           )}
 
           <div>
-            <label className="block text-sm font-semibold text-[#0A2540]">
+            <label className="block text-sm font-semibold text-[#061A2E]">
               {copy.notesLabel}
             </label>
             <textarea
@@ -415,14 +415,14 @@ export function ConversionHub() {
               rows={4}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="mt-1.5 w-full rounded-lg border border-[#0A2540]/20 bg-[#F4FAFF] px-4 py-3 text-base text-[#0A2540] outline-none focus:border-[#0284C7]"
+              className="mt-1.5 w-full rounded-lg border border-[#061A2E]/20 bg-[#F4FAFF] px-4 py-3 text-base text-[#061A2E] outline-none focus:border-[#025891]"
             />
           </div>
 
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-lg bg-[#0284C7] px-6 py-3.5 text-base font-semibold text-white transition-colors hover:bg-[#0369A1] disabled:opacity-60"
+            className="w-full rounded-lg bg-[#025891] px-6 py-3.5 text-base font-semibold text-white transition-colors hover:bg-[#014675] disabled:opacity-60"
           >
             {submitting ? copy.sending : <ScrambleText text={copy.submitBtn} />}
           </button>
@@ -434,7 +434,7 @@ export function ConversionHub() {
               className={`rounded-xl border px-4 py-3 text-sm leading-relaxed ${
                 deliveryFeedback.status === 'sent'
                   ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
-                  : 'border-[#0284C7]/35 bg-[#E0F2FE]/80 text-[#0A2540]'
+                  : 'border-[#025891]/35 bg-[#E0F2FE]/80 text-[#061A2E]'
               }`}
             >
               {deliveryFeedback.status === 'sent' ? (

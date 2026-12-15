@@ -1,9 +1,10 @@
+import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { useEffect, useRef } from 'react';
-import SplitType from 'split-type';
+import { SplitText } from 'gsap/SplitText';
+import { useRef } from 'react';
 
-gsap.registerPlugin(ScrollTrigger);
+gsap.registerPlugin(ScrollTrigger, SplitText, useGSAP);
 
 interface KineticHeadingProps {
   as?: 'h1' | 'h2' | 'h3';
@@ -20,79 +21,95 @@ export function KineticHeading({
 }: KineticHeadingProps) {
   const splitTargetRef = useRef<HTMLSpanElement>(null);
 
-  useEffect(() => {
-    const el = splitTargetRef.current;
-    if (!el) return;
+  useGSAP(
+    () => {
+      const el = splitTargetRef.current;
+      if (!el) return;
 
-    el.textContent = text;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      return;
-    }
+      el.textContent = text;
+      let cancelled = false;
+      let splitInstance: SplitText | null = null;
+      let tween: gsap.core.Tween | null = null;
+      const mm = gsap.matchMedia();
 
-    const isMobile = window.innerWidth < 768;
-
-    const split = new SplitType(el, {
-      types: 'lines,words,chars',
-      lineClass: 'split-line overflow-hidden block',
-      wordClass: 'split-word inline-block',
-      charClass: 'char inline-block',
-    });
-
-    const chars = split.chars || [];
-    if (!chars.length) {
-      split.revert();
-      return;
-    }
-
-    const ctx = gsap.context(() => {
-      gsap.fromTo(
-        chars,
-        isMobile
-          ? {
-              yPercent: 75,
-              opacity: 0,
-              filter: 'blur(5px)',
-              willChange: 'transform, opacity, filter',
-            }
-          : {
-              yPercent: 100,
-              opacity: 0,
-              rotateX: -24,
-              filter: 'blur(6px)',
-              willChange: 'transform, opacity, filter',
-            },
-        {
-          yPercent: 0,
-          opacity: 1,
-          filter: 'blur(0px)',
-          ...(isMobile ? {} : { rotateX: 0 }),
-          duration: isMobile ? 0.56 : 0.66,
-          stagger: isMobile ? 0.008 : 0.013,
-          ease: isMobile ? 'power3.out' : 'power4.out',
-          force3D: true,
-          clearProps: 'transform,filter,willChange',
-          ...(immediate
-            ? {}
-            : {
-                scrollTrigger: {
-                  trigger: el,
-                  start: 'top 92%',
-                  once: true,
-                },
-              }),
+      const setup = async () => {
+        try {
+          await document.fonts.ready;
+        } catch {
+          // continue safely if FontFaceSet unavailable
         }
-      );
-    }, el);
+        if (cancelled || !el.isConnected) return;
 
-    return () => {
-      ctx.revert();
-      split.revert();
-    };
-  }, [text, immediate]);
+        mm.add(
+          {
+            reduced: '(prefers-reduced-motion: reduce)',
+            mobile: '(max-width: 767px)',
+            desktop: '(min-width: 768px)',
+          },
+          (context) => {
+            const { reduced, mobile } = context.conditions || {};
+            if (reduced) {
+              el.textContent = text;
+              return;
+            }
+
+            el.textContent = text;
+            splitInstance = SplitText.create(el, {
+              type: 'lines,words,chars',
+              mask: 'lines',
+              linesClass: 'split-line',
+              wordsClass: 'split-word inline-block',
+              charsClass: 'char inline-block',
+            });
+
+            const chars = splitInstance.chars || [];
+            if (!chars.length) return;
+
+            tween = gsap.fromTo(
+              chars,
+              {
+                yPercent: mobile ? 85 : 110,
+                opacity: 0,
+                willChange: 'transform, opacity',
+              },
+              {
+                yPercent: 0,
+                opacity: 1,
+                duration: mobile ? 0.56 : 0.68,
+                stagger: mobile ? 0.008 : 0.012,
+                ease: mobile ? 'power3.out' : 'power4.out',
+                force3D: true,
+                clearProps: 'transform,willChange',
+                ...(immediate
+                  ? {}
+                  : {
+                      scrollTrigger: {
+                        trigger: el,
+                        start: 'top 92%',
+                        once: true,
+                      },
+                    }),
+              }
+            );
+          }
+        );
+      };
+
+      setup();
+
+      return () => {
+        cancelled = true;
+        tween?.kill();
+        splitInstance?.revert();
+        mm.revert();
+      };
+    },
+    { scope: splitTargetRef, dependencies: [text, immediate] }
+  );
 
   const Tag = as;
   return (
-    <Tag className={`splitting ${className}`}>
+    <Tag className={className}>
       <span className="sr-only">{text}</span>
       <span ref={splitTargetRef} aria-hidden="true" className="block" />
     </Tag>

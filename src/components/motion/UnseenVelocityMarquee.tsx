@@ -1,15 +1,17 @@
+import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 import { Observer } from 'gsap/Observer';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
 import MarqueePkg from 'react-fast-marquee';
 import { cn } from '../../lib/cn';
+import { scrollBridge } from '../../lib/scrollBridge';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
 
 const Marquee = ((MarqueePkg as unknown as { default?: typeof MarqueePkg }).default ??
   MarqueePkg) as typeof MarqueePkg;
 
-gsap.registerPlugin(Observer, ScrollTrigger);
+gsap.registerPlugin(Observer, ScrollTrigger, useGSAP);
 
 interface UnseenVelocityMarqueeProps {
   items: string[];
@@ -19,7 +21,7 @@ interface UnseenVelocityMarqueeProps {
 
 /**
  * Combines react-fast-marquee smooth infinite track with GSAP Observer + ScrollTrigger.
- * Modulates Web Animation playbackRate directly on compositor without React state re-renders.
+ * Caches Web Animation handles and updates playbackRate purely on compositor with zero React re-renders.
  */
 export function UnseenVelocityMarquee({
   items,
@@ -29,81 +31,83 @@ export function UnseenVelocityMarquee({
   const wrapRef = useRef<HTMLDivElement>(null);
   const performanceMode = usePortfolioStore((s) => s.performanceMode);
 
-  const [direction, setDirection] = useState<'left' | 'right'>(
-    reverseDefault ? 'right' : 'left'
-  );
-  const lastDirectionRef = useRef<'left' | 'right'>(reverseDefault ? 'right' : 'left');
+  useGSAP(
+    () => {
+      const wrap = wrapRef.current;
+      if (!wrap) return;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-  useEffect(() => {
-    const wrap = wrapRef.current;
-    if (!wrap) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      let cachedAnims: Animation[] = [];
+      let lastRate = 1;
+      let settleTimer = 0;
 
-    const baseDirection: 'left' | 'right' = reverseDefault ? 'right' : 'left';
-    const oppositeDirection: 'left' | 'right' = reverseDefault ? 'left' : 'right';
-    const rateState = { value: 1 };
-
-    const applyPlaybackRate = (rate: number) => {
-      const tracks = wrap.querySelectorAll<HTMLElement>('.rfm-marquee');
-      tracks.forEach((track) => {
-        track.getAnimations?.().forEach((anim) => {
-          try {
-            anim.updatePlaybackRate(rate);
-          } catch {
-            // fallback safely on browsers without updatePlaybackRate
-          }
+      const collectAnims = () => {
+        if (cachedAnims.length > 0) return cachedAnims;
+        const tracks = wrap.querySelectorAll<HTMLElement>('.rfm-marquee');
+        const found: Animation[] = [];
+        tracks.forEach((track) => {
+          track.getAnimations?.().forEach((anim) => found.push(anim));
         });
-      });
-    };
+        cachedAnims = found;
+        return cachedAnims;
+      };
 
-    const ctx = gsap.context(() => {
+      const applyPlaybackRate = (rate: number) => {
+        if (scrollBridge.modalPaused) return;
+        const clamped = Math.max(0.8, Math.min(2.4, rate));
+        if (Math.abs(clamped - lastRate) < 0.05) return;
+        lastRate = clamped;
+        const anims = collectAnims();
+        for (let i = 0; i < anims.length; i++) {
+          try {
+            anims[i].updatePlaybackRate(clamped);
+          } catch {
+            // fallback safely
+          }
+        }
+      };
+
+      const scheduleSettle = () => {
+        if (settleTimer) window.clearTimeout(settleTimer);
+        settleTimer = window.setTimeout(() => {
+          settleTimer = 0;
+          applyPlaybackRate(1);
+        }, 160);
+      };
+
       const obs = Observer.create({
         target: window,
-        type: 'wheel,touch,scroll',
+        type: 'wheel,touch',
         onChangeY(self) {
-          if (self.deltaY === 0) return;
-          const nextDir = self.deltaY > 0 ? baseDirection : oppositeDirection;
-          if (nextDir !== lastDirectionRef.current) {
-            lastDirectionRef.current = nextDir;
-            setDirection(nextDir);
-          }
-          const targetRate = Math.min(2.6, 1 + Math.abs(self.velocityY) * 0.0014);
-          gsap.to(rateState, {
-            value: targetRate,
-            duration: 0.25,
-            overwrite: true,
-            onUpdate: () => applyPlaybackRate(rateState.value),
-            onComplete: () => {
-              gsap.to(rateState, {
-                value: 1,
-                duration: 0.85,
-                ease: 'power2.out',
-                onUpdate: () => applyPlaybackRate(rateState.value),
-              });
-            },
-          });
+          if (scrollBridge.modalPaused || self.deltaY === 0) return;
+          const targetRate = Math.min(2.3, 1 + Math.abs(self.velocityY) * 0.0011);
+          applyPlaybackRate(targetRate);
+          scheduleSettle();
         },
       });
 
-      ScrollTrigger.create({
+      const st = ScrollTrigger.create({
         trigger: wrap,
         start: 'top bottom',
         end: 'bottom top',
         onUpdate(self) {
-          const boost = Math.min(1.5, Math.abs(self.getVelocity()) / 1200);
-          if (boost > 0.12) {
+          if (scrollBridge.modalPaused) return;
+          const boost = Math.min(1.3, Math.abs(self.getVelocity()) / 1300);
+          if (boost > 0.14) {
             applyPlaybackRate(1 + boost);
+            scheduleSettle();
           }
         },
       });
 
       return () => {
+        if (settleTimer) window.clearTimeout(settleTimer);
         obs.kill();
+        st.kill();
       };
-    }, wrap);
-
-    return () => ctx.revert();
-  }, [reverseDefault, performanceMode]);
+    },
+    { scope: wrapRef, dependencies: [reverseDefault, performanceMode] }
+  );
 
   return (
     <div
@@ -114,7 +118,7 @@ export function UnseenVelocityMarquee({
     >
       <Marquee
         autoFill
-        direction={direction}
+        direction={reverseDefault ? 'right' : 'left'}
         speed={48}
         gradient={false}
         pauseOnHover
@@ -127,14 +131,14 @@ export function UnseenVelocityMarquee({
                 'font-display text-2xl font-bold tracking-tight sm:text-7xl lg:text-8xl',
                 idx % 2 === 0
                   ? accent
-                    ? 'text-[#0284C7]/90'
-                    : 'text-[#0A2540]'
-                  : 'font-editorial italic font-semibold text-[#0284C7]/45'
+                    ? 'text-[#024B7D]'
+                    : 'text-[#061A2E]'
+                  : 'font-editorial-variable italic font-semibold text-[#025891]/65'
               )}
             >
               {label}
             </span>
-            <span className="mx-3.5 font-mono-tech text-lg font-bold text-[#22D3EE] sm:mx-10 sm:text-3xl">
+            <span className="mx-3.5 font-mono-tech text-lg font-bold text-[#991E0D] sm:mx-10 sm:text-3xl">
               ✦
             </span>
           </div>

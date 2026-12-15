@@ -115,7 +115,7 @@ export function ProjectCaseStudyDrawer({ projects }: ProjectCaseStudyDrawerProps
             {isLiveFullscreen ? (
               /* Floating slim translucent action bar so live site owns 100vw x 100vh underneath */
               <div className="pointer-events-none fixed left-3 right-3 top-3 z-50 flex flex-wrap items-center justify-between gap-2">
-                <div className="pointer-events-auto flex items-center gap-1 rounded-xl bg-white/92 p-1 shadow-lg backdrop-blur-md">
+                <div className="pointer-events-auto flex items-center gap-1 rounded-xl bg-white/95 p-1 shadow-lg">
                   <Tabs.List className="flex items-center gap-1">
                     <Tabs.Trigger
                       value="live"
@@ -141,7 +141,7 @@ export function ProjectCaseStudyDrawer({ projects }: ProjectCaseStudyDrawerProps
                   </Tabs.List>
                 </div>
 
-                <div className="pointer-events-auto flex items-center gap-1.5 rounded-xl bg-white/92 p-1 shadow-lg backdrop-blur-md">
+                <div className="pointer-events-auto flex items-center gap-1.5 rounded-xl bg-white/95 p-1 shadow-lg">
                   <button
                     type="button"
                     onClick={handleJumpCompare}

@@ -1,12 +1,19 @@
 import { Mesh, Program, Renderer, Texture, Triangle } from 'ogl';
 import { useEffect, useRef, useState } from 'react';
-import { scrollBridge } from '../../lib/scrollBridge';
+import {
+  scrollBridge,
+  shaderConfig,
+  subscribeGpuPauseChange,
+} from '../../lib/scrollBridge';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
+
+export type ProjectShaderMode = 'wave' | 'ascii';
 
 interface LiquidShaderImageProps {
   src: string;
   alt: string;
   className?: string;
+  shaderMode?: ProjectShaderMode;
 }
 
 const VERTEX = `
@@ -24,35 +31,93 @@ precision highp float;
 uniform sampler2D tMap;
 uniform float uTime;
 uniform float uHover;
+uniform float uAsciiMix;
+uniform float uAsciiDensity;
+uniform float uRippleStrength;
+uniform float uRgbShift;
+uniform float uWaveSpeed;
 uniform vec2 uMouse;
+uniform vec2 uResolution;
 varying vec2 vUv;
+
+float glyphPattern(float lum, vec2 cellUv) {
+  vec2 p = abs(cellUv - 0.5);
+  float d = length(cellUv - 0.5);
+  /* Quantized procedural typographic glyph masks: dot -> plus -> bracket -> block */
+  if (lum < 0.18) {
+    return 0.08;
+  } else if (lum < 0.36) {
+    return step(d, 0.16);
+  } else if (lum < 0.56) {
+    float cross = max(step(p.x, 0.09) * step(p.y, 0.34), step(p.y, 0.09) * step(p.x, 0.34));
+    return cross;
+  } else if (lum < 0.78) {
+    float ring = step(0.18, d) * step(d, 0.38);
+    return max(ring, step(p.x, 0.07) * step(p.y, 0.42));
+  }
+  return max(step(p.x, 0.36) * step(p.y, 0.36), step(p.x, 0.12) * step(p.y, 0.46));
+}
 
 void main() {
   vec2 uv = vUv;
+  float t = uTime * uWaveSpeed;
   float dist = distance(uv, uMouse);
-  float ripple = sin(dist * 18.0 - uTime * 4.6) * exp(-dist * 3.4) * uHover * 0.022;
-  float oceanSwell = sin(uv.y * 8.0 + uTime * 2.2) * uHover * 0.005;
+  float ripple = sin(dist * 18.0 - t * 4.6) * exp(-dist * 3.4) * uHover * 0.024 * uRippleStrength;
+  float oceanSwell = sin(uv.y * 8.0 + t * 2.2) * uHover * 0.0055;
   vec2 distortedUv = clamp(uv + vec2(ripple + oceanSwell, ripple * 0.65), 0.002, 0.998);
 
-  float shift = uHover * 0.0042;
+  float shift = uHover * 0.0044 * uRgbShift;
   float r = texture2D(tMap, clamp(distortedUv + vec2(shift, 0.0), 0.002, 0.998)).r;
   float g = texture2D(tMap, distortedUv).g;
   float b = texture2D(tMap, clamp(distortedUv - vec2(shift, 0.0), 0.002, 0.998)).b;
+  vec3 waveColor = vec3(r, g, b);
 
-  gl_FragColor = vec4(r, g, b, 1.0);
+  if (uAsciiMix <= 0.01) {
+    gl_FragColor = vec4(waveColor, 1.0);
+    return;
+  }
+
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  vec2 grid = vec2(uAsciiDensity * aspect, uAsciiDensity);
+  vec2 cellIdx = floor(distortedUv * grid);
+  vec2 cellUv = fract(distortedUv * grid);
+  vec2 sampleUv = clamp((cellIdx + 0.5) / grid, 0.002, 0.998);
+
+  vec3 texCell = texture2D(tMap, sampleUv).rgb;
+  float lum = dot(texCell, vec3(0.299, 0.587, 0.114));
+  float mask = glyphPattern(1.0 - lum * 0.72 + uHover * 0.12, cellUv);
+
+  vec3 bgCell = mix(vec3(0.03, 0.11, 0.20), vec3(0.91, 0.96, 1.0), 0.15);
+  vec3 inkCell = mix(vec3(0.13, 0.83, 0.93), texCell * 1.15, 0.55);
+  vec3 asciiColor = mix(bgCell, inkCell, mask);
+
+  vec3 finalCol = mix(waveColor, asciiColor, uAsciiMix);
+  gl_FragColor = vec4(finalCol, 1.0);
 }
 `;
 
-export function LiquidShaderImage({ src, alt, className = '' }: LiquidShaderImageProps) {
+export function LiquidShaderImage({
+  src,
+  alt,
+  className = '',
+  shaderMode = 'wave',
+}: LiquidShaderImageProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const hoverTargetRef = useRef(0);
+  const asciiTargetRef = useRef(shaderMode === 'ascii' ? 1 : 0);
   const mouseRef = useRef<[number, number]>([0.5, 0.5]);
+  const wakeLoopRef = useRef<(() => void) | null>(null);
   const [textureReady, setTextureReady] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
   const [imageError, setImageError] = useState(false);
 
   const performanceMode = usePortfolioStore((s) => s.performanceMode);
   const detectedLowFps = usePortfolioStore((s) => s.detectedLowFps);
+
+  useEffect(() => {
+    asciiTargetRef.current = shaderMode === 'ascii' ? 1 : 0;
+    wakeLoopRef.current?.();
+  }, [shaderMode]);
 
   useEffect(() => {
     setTextureReady(false);
@@ -128,7 +193,13 @@ export function LiquidShaderImage({ src, alt, className = '' }: LiquidShaderImag
           tMap: { value: texture },
           uTime: { value: 0 },
           uHover: { value: 0 },
+          uAsciiMix: { value: asciiTargetRef.current },
+          uAsciiDensity: { value: shaderConfig.asciiDensity },
+          uRippleStrength: { value: shaderConfig.rippleStrength },
+          uRgbShift: { value: shaderConfig.rgbShift },
+          uWaveSpeed: { value: shaderConfig.waveSpeed },
           uMouse: { value: [0.5, 0.5] },
+          uResolution: { value: [container.clientWidth || 640, container.clientHeight || 360] },
         },
       });
       const mesh = new Mesh(gl, { geometry, program });
@@ -138,6 +209,7 @@ export function LiquidShaderImage({ src, alt, className = '' }: LiquidShaderImag
         const w = container.clientWidth || 640;
         const h = container.clientHeight || 360;
         renderer.setSize(w, h);
+        program.uniforms.uResolution.value = [w, h];
       };
       resize();
 
@@ -167,25 +239,53 @@ export function LiquidShaderImage({ src, alt, className = '' }: LiquidShaderImag
       texImg.src = src;
 
       let hoverCurrent = 0;
+      let asciiCurrent = asciiTargetRef.current;
       const renderLoop = (time: number) => {
-        if (mountedDisposed) return;
-        if (textureUploaded) {
-          const scrollBoost = Math.min(Math.abs(scrollBridge.velocity) * 0.015, 0.42);
-          const targetHover = Math.max(hoverTargetRef.current, scrollBoost);
-          if (targetHover > 0.002 || hoverCurrent > 0.002) {
-            hoverCurrent += (targetHover - hoverCurrent) * 0.12;
-            program.uniforms.uTime.value = time * 0.001;
-            program.uniforms.uHover.value = hoverCurrent;
-            program.uniforms.uMouse.value = mouseRef.current;
-            renderer.render({ scene: mesh });
-          }
+        rafId = 0;
+        if (mountedDisposed || scrollBridge.modalPaused) return;
+        if (!textureUploaded) return;
+
+        const targetHover = hoverTargetRef.current;
+        const targetAscii = asciiTargetRef.current;
+        const needsUpdate =
+          targetHover > 0.002 ||
+          hoverCurrent > 0.004 ||
+          Math.abs(targetAscii - asciiCurrent) > 0.005;
+
+        if (!needsUpdate) {
+          hoverCurrent = 0;
+          asciiCurrent = targetAscii;
+          return;
         }
+
+        hoverCurrent += (targetHover - hoverCurrent) * 0.14;
+        asciiCurrent += (targetAscii - asciiCurrent) * 0.16;
+        program.uniforms.uTime.value = time * 0.001;
+        program.uniforms.uHover.value = hoverCurrent;
+        program.uniforms.uAsciiMix.value = asciiCurrent;
+        program.uniforms.uAsciiDensity.value = shaderConfig.asciiDensity;
+        program.uniforms.uRippleStrength.value = shaderConfig.rippleStrength;
+        program.uniforms.uRgbShift.value = shaderConfig.rgbShift;
+        program.uniforms.uWaveSpeed.value = shaderConfig.waveSpeed;
+        program.uniforms.uMouse.value = mouseRef.current;
+        renderer.render({ scene: mesh });
+
         rafId = window.requestAnimationFrame(renderLoop);
       };
-      rafId = window.requestAnimationFrame(renderLoop);
+
+      const wakeLoop = () => {
+        if (mountedDisposed || scrollBridge.modalPaused || rafId) return;
+        rafId = window.requestAnimationFrame(renderLoop);
+      };
+      wakeLoopRef.current = wakeLoop;
+      const unsubPause = subscribeGpuPauseChange(() => {
+        if (!scrollBridge.modalPaused) wakeLoop();
+      });
 
       activeCleanup = () => {
         mountedDisposed = true;
+        wakeLoopRef.current = null;
+        unsubPause();
         if (rafId) window.cancelAnimationFrame(rafId);
         ro.disconnect();
         if (gl.canvas.parentNode === container) {
@@ -230,11 +330,14 @@ export function LiquidShaderImage({ src, alt, className = '' }: LiquidShaderImag
   return (
     <div
       ref={containerRef}
+      data-shader-mode={shaderMode}
       onMouseEnter={() => {
         hoverTargetRef.current = 1;
+        wakeLoopRef.current?.();
       }}
       onMouseLeave={() => {
         hoverTargetRef.current = 0;
+        wakeLoopRef.current?.();
       }}
       onMouseMove={(e) => {
         const rect = e.currentTarget.getBoundingClientRect();
@@ -242,8 +345,9 @@ export function LiquidShaderImage({ src, alt, className = '' }: LiquidShaderImag
           (e.clientX - rect.left) / rect.width,
           1 - (e.clientY - rect.top) / rect.height,
         ];
+        if (hoverTargetRef.current > 0) wakeLoopRef.current?.();
       }}
-      className={`relative overflow-hidden bg-gradient-to-br from-[#DFF2FE] via-[#BAE6FD] to-[#7DD3FC] ${className}`}
+      className={`relative overflow-hidden bg-gradient-to-br from-[#D7ECFC] via-[#BAE6FD] to-[#7DD3FC] ${className}`}
     >
       {/* Semantic preview image stays permanently visible (opacity-100) so cards never blank out */}
       {!imageError ? (
@@ -261,7 +365,7 @@ export function LiquidShaderImage({ src, alt, className = '' }: LiquidShaderImag
         />
       ) : (
         <div className="flex h-full w-full items-center justify-center p-6 text-center">
-          <span className="font-display text-xl font-bold text-[#0A2540]">{alt}</span>
+          <span className="font-display text-xl font-bold text-[#061A2E]">{alt}</span>
         </div>
       )}
     </div>

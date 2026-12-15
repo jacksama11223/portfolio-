@@ -4,13 +4,14 @@ import gsap from 'gsap';
 import { damp3 } from 'maath/easing';
 import { type ComponentRef, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import CustomShaderMaterial from 'three-custom-shader-material/vanilla';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import ThreeGlobe from 'three-globe';
 import simplexNoise3d from 'glsl-noise/simplex/3d.glsl?raw';
 import { EARTH_TEXTURE_URLS, GLOBE_ARCS, GLOBE_HUBS } from '../../data/globeHubs';
 import { audioEngine } from '../../lib/audioEngine';
 import { createVietnamFlagTexture, GLOBE_RADIUS, latLonToVec3 } from '../../lib/earthTextures';
-import { scrollBridge } from '../../lib/scrollBridge';
+import { isFastScrollingNow, scrollBridge } from '../../lib/scrollBridge';
 import type { GlobeHub } from '../../types/portfolio';
 
 interface VietnamGlobeSceneProps {
@@ -68,15 +69,6 @@ export function VietnamGlobeScene({
     };
   }, [gl, scene, isMobile, isSoftwareGl]);
 
-  // On software WebGL (e.g. SwiftShader), pace invalidations smoothly so UI & scroll never stall
-  useEffect(() => {
-    if (!isSoftwareGl) return;
-    invalidate();
-    const timer = window.setInterval(() => {
-      invalidate();
-    }, 160);
-    return () => window.clearInterval(timer);
-  }, [isSoftwareGl, invalidate, activeHubId, focusHubSignal, cameraPreset]);
 
   // 1. Initialize vasturiano/three-globe with real NASA Earth day, topology bump & water specular maps
   const globeInstance = useMemo(() => {
@@ -163,7 +155,7 @@ export function VietnamGlobeScene({
     return new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      side: THREE.BackSide,
+      side: THREE.FrontSide,
       blending: THREE.AdditiveBlending,
       vertexShader: `
         varying vec3 vNormal;
@@ -180,9 +172,10 @@ export function VietnamGlobeScene({
         varying vec3 vViewPos;
         void main() {
           vec3 viewDir = normalize(vViewPos);
-          float rim = pow(clamp(0.74 - dot(vNormal, viewDir), 0.0, 1.0), 2.35);
-          vec3 cyanHalo = mix(vec3(0.22, 0.74, 0.97), vec3(0.13, 0.83, 0.93), rim);
-          gl_FragColor = vec4(cyanHalo, rim * 0.88);
+          float fresnel = 1.0 - max(0.0, dot(vNormal, viewDir));
+          float rim = pow(fresnel, 3.0);
+          vec3 cyanHalo = mix(vec3(0.22, 0.74, 0.97), vec3(0.13, 0.83, 0.93), fresnel);
+          gl_FragColor = vec4(cyanHalo, rim * 0.85);
         }
       `,
     });
@@ -227,12 +220,46 @@ export function VietnamGlobeScene({
     });
   }, [flagTex]);
 
+  // 4. Lighting-aware PBR + GLSL Orbital Meridian using three-custom-shader-material
+  const meridianMaterial = useMemo(() => {
+    return new CustomShaderMaterial({
+      baseMaterial: THREE.MeshPhysicalMaterial,
+      color: new THREE.Color('#38bdf8'),
+      metalness: 0.78,
+      roughness: 0.18,
+      clearcoat: 0.9,
+      uniforms: {
+        uTime: { value: 0 },
+      },
+      vertexShader: `
+        uniform float uTime;
+        varying vec2 vRingUv;
+        void main() {
+          vRingUv = uv;
+          float ripple = sin(uv.x * 18.849 + uTime * 2.4) * 0.45;
+          csm_Position = position + normal * ripple;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        varying vec2 vRingUv;
+        void main() {
+          float pulse = 0.5 + 0.5 * sin(vRingUv.x * 25.132 - uTime * 3.0);
+          vec3 skyCyan = vec3(0.13, 0.83, 0.93);
+          vec3 editorialCrimson = vec3(0.75, 0.22, 0.14);
+          csm_DiffuseColor.rgb = mix(csm_DiffuseColor.rgb, mix(skyCyan, editorialCrimson, pulse * 0.22), 0.42);
+        }
+      `,
+    });
+  }, []);
+
   useEffect(() => {
     return () => {
       atmosphereMaterial.dispose();
       flagMaterial.dispose();
+      meridianMaterial.dispose();
     };
-  }, [atmosphereMaterial, flagMaterial]);
+  }, [atmosphereMaterial, flagMaterial, meridianMaterial]);
 
   // Vietnam Flag Anchor (Central Vietnam: 16.05°N, 108.2°E) aligned with three-globe getCoords
   const { vnSurfacePos, vnQuaternion } = useMemo(() => {
@@ -299,6 +326,7 @@ export function VietnamGlobeScene({
     }
 
     flagMaterial.uniforms.uTime.value = t;
+    meridianMaterial.uniforms.uTime.value = t;
 
     // Layer 2 clouds drift independently & accelerate slightly with scrollProgress
     if (cloudsRef.current) {
@@ -416,10 +444,9 @@ export function VietnamGlobeScene({
           />
         </mesh>
 
-        {/* Subtle Cyan Orbital Meridian */}
-        <mesh rotation={[Math.PI / 2.25, 0.22, 0]}>
-          <torusGeometry args={[GLOBE_RADIUS * 1.16, 0.45, 8, isMobile || isSoftwareGl ? 48 : 96]} />
-          <meshStandardMaterial color="#38bdf8" metalness={0.85} roughness={0.22} />
+        {/* Lighting-aware PBR + GLSL Orbital Meridian (three-custom-shader-material) */}
+        <mesh rotation={[Math.PI / 2.25, 0.22, 0]} material={meridianMaterial}>
+          <torusGeometry args={[GLOBE_RADIUS * 1.16, 0.48, 12, isMobile || isSoftwareGl ? 48 : 96]} />
         </mesh>
 
         {/* GLSL Cloth-Waving Vietnam Flag anchored cleanly to Central Vietnam */}

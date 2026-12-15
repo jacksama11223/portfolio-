@@ -20,6 +20,7 @@ import { Pagination } from 'swiper/modules';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { getCopy } from '../../data/i18n';
 import { audioEngine } from '../../lib/audioEngine';
+import { setBackgroundGpuPaused } from '../../lib/scrollBridge';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
 import type { AnnotationPin, ComparisonPair } from '../../types/portfolio';
 import { BlurReveal } from '../motion/BlurReveal';
@@ -82,8 +83,9 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
   const rightScrollRef = useRef<HTMLDivElement>(null);
   const syncingRef = useRef(false);
 
-  // Close full screen on Escape key & lock body scroll while open
+  // Close full screen on Escape key, lock body scroll & pause background GPU while open
   useEffect(() => {
+    setBackgroundGpuPaused('comparison-fullscreen', isFullScreen);
     if (!isFullScreen) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -92,6 +94,7 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => {
+      setBackgroundGpuPaused('comparison-fullscreen', false);
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
@@ -220,32 +223,31 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
       className="relative z-10 bg-transparent px-4 py-12 sm:px-6 sm:py-24 lg:py-28"
     >
       <div className="mx-auto max-w-[1360px]">
-        <div className="scroll-view-divider flex flex-col justify-between gap-4 border-b border-[#0A2540]/10 pb-5 sm:gap-6 sm:pb-8 lg:flex-row lg:items-end">
+        <div className="scroll-view-divider flex flex-col justify-between gap-4 border-b border-[#061A2E]/14 pb-5 sm:gap-6 sm:pb-8 lg:flex-row lg:items-end">
           <div className="max-w-4xl">
-            <p className="font-mono-tech text-xs font-semibold text-[#0284C7] sm:text-base">
+            <p className="font-mono-tech text-xs font-semibold text-[#991E0D] sm:text-base">
               03. {copy.kicker}
             </p>
             <KineticHeading
               as="h2"
               text={copy.title}
-              className="mt-1.5 font-display text-3xl font-bold leading-[1.0] tracking-tight text-[#0A2540] text-balance sm:mt-2 sm:text-6xl lg:text-7xl"
+              className="mt-1.5 font-display text-3xl font-bold leading-[1.0] tracking-tight text-[#061A2E] text-balance sm:mt-2 sm:text-6xl lg:text-7xl"
             />
           </div>
 
           <button
             type="button"
             onClick={handleCopyShare}
-            className="inline-flex items-center gap-1.5 self-start rounded-lg border border-[#0A2540]/18 isolate bg-[#F4FAFF]/86 backdrop-blur-[4px] px-3.5 py-2 text-xs font-semibold text-[#0A2540] md:bg-[#F4FAFF]/80 md:backdrop-blur-sm transition-colors hover:border-[#0284C7] hover:text-[#0284C7] whitespace-nowrap shrink-0 sm:gap-2 sm:px-5 sm:py-3 sm:text-base"
+            className="inline-flex items-center gap-1.5 self-start rounded-lg border border-[#061A2E]/22 bg-[#F3F9FE]/95 px-3.5 py-2 text-xs font-semibold text-[#061A2E] transition-colors hover:border-[#025891] hover:text-[#024B7D] whitespace-nowrap shrink-0 sm:gap-2 sm:px-5 sm:py-3 sm:text-base"
           >
-            <Copy className="h-3.5 w-3.5 text-[#0284C7] sm:h-4 sm:w-4" />
+            <Copy className="h-3.5 w-3.5 text-[#025891] sm:h-4 sm:w-4" />
             <ScrambleText text={copy.copyShare} />
           </button>
         </div>
 
         {/* Controls Panel - Borderless Clean Surface */}
         <BlurReveal
-          aos
-          className="mt-5 flex flex-col gap-3 rounded-xl isolate bg-[#F4FAFF]/82 backdrop-blur-[4px] p-3 shadow-sm sm:mt-8 sm:gap-4 sm:rounded-2xl sm:p-5 md:bg-[#F4FAFF]/75 md:backdrop-blur-sm"
+          className="mt-5 flex flex-col gap-3 rounded-xl border border-[#061A2E]/14 bg-[#F3F9FE]/94 p-3 shadow-sm sm:mt-8 sm:gap-4 sm:rounded-2xl sm:p-5"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
@@ -263,8 +265,8 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
                     }}
                     className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 sm:px-3.5 sm:py-2 sm:text-sm ${
                       isSelected
-                        ? 'bg-[#0284C7] text-white font-semibold'
-                        : 'bg-[#F4FAFF] text-[#335470] hover:text-[#0A2540] hover:bg-white'
+                        ? 'bg-[#025891] text-white font-semibold'
+                        : 'bg-[#F4FAFF] text-[#183D5D] hover:text-[#061A2E] hover:bg-white'
                     }`}
                   >
                     {locale === 'vi' ? pair.titleVi.split('—')[0] : pair.titleEn.split('—')[0]}
@@ -281,8 +283,8 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
                 }}
                 className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 sm:gap-1.5 sm:px-3.5 sm:py-2 sm:text-sm ${
                   tryOwnMode
-                    ? 'bg-[#E0F2FE] text-[#0284C7]'
-                    : 'bg-white/85 text-[#0A2540] hover:bg-white'
+                    ? 'bg-[#E0F2FE] text-[#025891]'
+                    : 'bg-white/85 text-[#061A2E] hover:bg-white'
                 }`}
               >
                 <Upload className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
@@ -300,8 +302,8 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
                   }}
                   className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 sm:gap-1.5 sm:px-3.5 sm:py-1.5 sm:text-sm ${
                     comparisonViewMode === 'split'
-                      ? 'bg-[#0284C7] text-white font-semibold'
-                      : 'text-[#335470] hover:text-[#0A2540]'
+                      ? 'bg-[#025891] text-white font-semibold'
+                      : 'text-[#183D5D] hover:text-[#061A2E]'
                   }`}
                 >
                   <MoveHorizontal className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
@@ -315,8 +317,8 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
                   }}
                   className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 sm:gap-1.5 sm:px-3.5 sm:py-1.5 sm:text-sm ${
                     comparisonViewMode === 'side-by-side'
-                      ? 'bg-[#0284C7] text-white font-semibold'
-                      : 'text-[#335470] hover:text-[#0A2540]'
+                      ? 'bg-[#025891] text-white font-semibold'
+                      : 'text-[#183D5D] hover:text-[#061A2E]'
                   }`}
                 >
                   <Columns2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
@@ -333,8 +335,8 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
                   }}
                   className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 sm:gap-1.5 sm:px-3.5 sm:py-2 sm:text-sm ${
                     syncScrollEnabled
-                      ? 'bg-[#E0F2FE] text-[#0284C7] font-semibold'
-                      : 'bg-white/85 text-[#335470] hover:text-[#0A2540]'
+                      ? 'bg-[#E0F2FE] text-[#025891] font-semibold'
+                      : 'bg-white/85 text-[#183D5D] hover:text-[#061A2E]'
                   }`}
                 >
                   {syncScrollEnabled ? (
@@ -355,11 +357,11 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
                   }}
                   className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 sm:gap-1.5 sm:px-3.5 sm:py-2 sm:text-sm ${
                     showPins
-                      ? 'bg-[#E0F2FE] text-[#0A2540] font-semibold'
-                      : 'bg-white/85 text-[#335470] hover:text-[#0A2540]'
+                      ? 'bg-[#E0F2FE] text-[#061A2E] font-semibold'
+                      : 'bg-white/85 text-[#183D5D] hover:text-[#061A2E]'
                   }`}
                 >
-                  <MapPin className="h-3.5 w-3.5 text-[#0284C7] sm:h-4 sm:w-4" />
+                  <MapPin className="h-3.5 w-3.5 text-[#025891] sm:h-4 sm:w-4" />
                   <span>{showPins ? copy.pinsOn : copy.pinsOff}</span>
                 </button>
               )}
@@ -372,7 +374,7 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
                   audioEngine.playClick();
                   setIsFullScreen(true);
                 }}
-                className="inline-flex items-center gap-1 rounded-lg bg-white/95 px-2.5 py-1.5 text-xs font-semibold text-[#0284C7] shadow-sm transition-colors hover:bg-[#0284C7] hover:text-white whitespace-nowrap shrink-0 sm:gap-1.5 sm:px-3.5 sm:py-2 sm:text-sm"
+                className="inline-flex items-center gap-1 rounded-lg bg-white/95 px-2.5 py-1.5 text-xs font-semibold text-[#025891] shadow-sm transition-colors hover:bg-[#025891] hover:text-white whitespace-nowrap shrink-0 sm:gap-1.5 sm:px-3.5 sm:py-2 sm:text-sm"
                 title={locale === 'vi' ? 'Xem toàn màn hình tràn viền' : 'Enter full screen edge-to-edge view'}
               >
                 <Maximize2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
@@ -384,56 +386,56 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
           {tryOwnMode && (
             <div className="grid grid-cols-1 gap-4 rounded-xl bg-[#F4FAFF] p-5 md:grid-cols-2">
               <div>
-                <label className="block text-sm font-semibold text-[#0A2540]">
+                <label className="block text-sm font-semibold text-[#061A2E]">
                   {copy.uploadLabel}
                 </label>
                 <input
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
                   onChange={handleFileUpload}
-                  className="mt-2 block w-full cursor-pointer rounded-lg border border-[#0A2540]/15 bg-white px-3 py-2 text-sm text-[#335470] file:mr-3 file:rounded-md file:border-0 file:bg-[#0284C7] file:px-3.5 file:py-1.5 file:text-sm file:font-semibold file:text-white"
+                  className="mt-2 block w-full cursor-pointer rounded-lg border border-[#061A2E]/15 bg-white px-3 py-2 text-sm text-[#183D5D] file:mr-3 file:rounded-md file:border-0 file:bg-[#025891] file:px-3.5 file:py-1.5 file:text-sm file:font-semibold file:text-white"
                 />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-[#0A2540]">
+                <label className="block text-sm font-semibold text-[#061A2E]">
                   {copy.urlLabel}
                 </label>
                 <div className="mt-2 flex gap-2">
-                  <div className="flex flex-1 items-center gap-2 rounded-lg border border-[#0A2540]/15 bg-white px-3.5">
-                    <Link2 className="h-4 w-4 text-[#335470]" />
+                  <div className="flex flex-1 items-center gap-2 rounded-lg border border-[#061A2E]/15 bg-white px-3.5">
+                    <Link2 className="h-4 w-4 text-[#183D5D]" />
                     <input
                       type="url"
                       value={customUrlInput}
                       onChange={(e) => setCustomUrlInput(e.target.value)}
                       placeholder={copy.urlPlaceholder}
-                      className="w-full bg-transparent py-2 text-sm text-[#0A2540] outline-none"
+                      className="w-full bg-transparent py-2 text-sm text-[#061A2E] outline-none"
                     />
                   </div>
                   <button
                     type="button"
                     onClick={handleApplyUrl}
-                    className="rounded-lg bg-[#0284C7] px-5 py-2 text-sm font-semibold text-white hover:bg-[#0369A1] whitespace-nowrap shrink-0"
+                    className="rounded-lg bg-[#025891] px-5 py-2 text-sm font-semibold text-white hover:bg-[#014675] whitespace-nowrap shrink-0"
                   >
                     {copy.applyUrl}
                   </button>
                 </div>
-                <p className="mt-2 text-sm text-[#335470]">{copy.iframeNote}</p>
+                <p className="mt-2 text-sm text-[#183D5D]">{copy.iframeNote}</p>
               </div>
             </div>
           )}
 
           {!tryOwnMode && (
-            <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[#0A2540]/10 pt-2.5 text-xs sm:gap-4 sm:pt-3.5 sm:text-base">
-              <SplittingText text={summary} className="max-w-3xl text-[#335470]" />
+            <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[#061A2E]/14 pt-2.5 text-xs sm:gap-4 sm:pt-3.5 sm:text-base">
+              <SplittingText text={summary} className="max-w-3xl text-[#183D5D]" />
               <div className="flex items-center gap-4 font-mono-tech text-xs sm:gap-5 sm:text-sm">
-                <span className="animate__animated animate__fadeIn rounded bg-[#E0F2FE] px-2 py-0.5">
+                <span className="rounded bg-[#D7ECFC] px-2 py-0.5 text-[#061A2E]">
                   Match:{' '}
-                  <strong className="text-[#0284C7]">
+                  <strong className="text-[#024B7D]">
                     <ScrambleText text={activePair.fidelityPercent} />
                   </strong>
                 </span>
-                <span>
-                  Build: <strong className="text-[#0A2540]">{activePair.turnaroundDays}d</strong>
+                <span className="text-[#183D5D]">
+                  Build: <strong className="text-[#061A2E]">{activePair.turnaroundDays}d</strong>
                 </span>
               </div>
             </div>
@@ -442,9 +444,9 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
 
         {/* Quick Ratio Presets for Split View */}
         {comparisonViewMode === 'split' && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#335470]">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#183D5D]">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono-tech font-semibold text-[#0284C7]">
+              <span className="font-mono-tech font-semibold text-[#025891]">
                 {locale === 'vi' ? 'Chế độ xem:' : 'View Ratio:'}
               </span>
               <button
@@ -455,8 +457,8 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
                 }}
                 className={`rounded-md px-3 py-1 font-mono-tech text-xs transition-colors whitespace-nowrap shrink-0 ${
                   splitPercent <= 2
-                    ? 'bg-[#0284C7] text-white font-semibold'
-                    : 'bg-white/80 hover:bg-white text-[#335470]'
+                    ? 'bg-[#025891] text-white font-semibold'
+                    : 'bg-white/80 hover:bg-white text-[#183D5D]'
                 }`}
               >
                 {locale === 'vi' ? '100% Web thật (Tương tác đầy đủ)' : '100% Live Web (Full Interactive)'}
@@ -469,8 +471,8 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
                 }}
                 className={`rounded-md px-3 py-1 font-mono-tech text-xs transition-colors whitespace-nowrap shrink-0 ${
                   splitPercent >= 42 && splitPercent <= 58
-                    ? 'bg-[#0284C7] text-white font-semibold'
-                    : 'bg-white/80 hover:bg-white text-[#335470]'
+                    ? 'bg-[#025891] text-white font-semibold'
+                    : 'bg-white/80 hover:bg-white text-[#183D5D]'
                 }`}
               >
                 50 / 50 Split Slider
@@ -483,15 +485,15 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
                 }}
                 className={`rounded-md px-3 py-1 font-mono-tech text-xs transition-colors whitespace-nowrap shrink-0 ${
                   splitPercent >= 98
-                    ? 'bg-[#0284C7] text-white font-semibold'
-                    : 'bg-white/80 hover:bg-white text-[#335470]'
+                    ? 'bg-[#025891] text-white font-semibold'
+                    : 'bg-white/80 hover:bg-white text-[#183D5D]'
                 }`}
               >
                 {locale === 'vi' ? '100% Bản vẽ Figma' : '100% Figma Spec'}
               </button>
             </div>
 
-            <span className="font-mono-tech text-[#335470]">
+            <span className="font-mono-tech text-[#183D5D]">
               {locale === 'vi'
                 ? 'Kéo thanh chia hoặc click lướt trực tiếp trên web thật'
                 : 'Drag center slider or interact freely on the live web'}
@@ -524,7 +526,7 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
 
               {/* Right: Live Interactive Web Sandbox */}
               <div className="absolute inset-0 z-0">
-                <div className="absolute right-2.5 top-2.5 z-20 flex items-center gap-1.5 rounded-lg isolate bg-white/88 backdrop-blur-[4px] px-2.5 py-1 text-xs font-semibold text-[#0284C7] shadow-sm md:bg-white/90 md:backdrop-blur-md sm:right-4 sm:top-4 sm:px-3.5 sm:py-1.5 sm:text-sm">
+                <div className="absolute right-2.5 top-2.5 z-20 flex items-center gap-1.5 rounded-lg bg-white/95 px-2.5 py-1 text-xs font-semibold text-[#025891] shadow-sm sm:right-4 sm:top-4 sm:px-3.5 sm:py-1.5 sm:text-sm">
                   <span>{copy.rightLabel}</span>
                   {activePair.liveUrl && (
                     <a
@@ -532,7 +534,7 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={(e) => e.stopPropagation()}
-                      className="inline-flex items-center text-[#0284C7] hover:underline"
+                      className="inline-flex items-center text-[#025891] hover:underline"
                       title={activePair.liveUrl}
                     >
                       <ExternalLink className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
@@ -555,7 +557,7 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
                 style={{ clipPath: `inset(0 ${100 - splitPercent}% 0 0)` }}
               >
                 {splitPercent > 5 && (
-                  <div className="absolute left-2.5 top-2.5 z-20 rounded-lg isolate bg-white/88 backdrop-blur-[4px] px-2.5 py-1 text-xs font-semibold text-[#0A2540] shadow-sm md:bg-white/90 md:backdrop-blur-md sm:left-4 sm:top-4 sm:px-3.5 sm:py-1.5 sm:text-sm">
+                  <div className="absolute left-2.5 top-2.5 z-20 rounded-lg bg-white/95 px-2.5 py-1 text-xs font-semibold text-[#061A2E] shadow-sm sm:left-4 sm:top-4 sm:px-3.5 sm:py-1.5 sm:text-sm">
                     {locale === 'vi' ? 'Bản thiết kế Figma / Ý tưởng' : copy.leftLabel}
                   </div>
                 )}
@@ -585,7 +587,7 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
                       setActivePin(activePin?.id === pin.id ? null : pin);
                     }}
                     style={{ left: `${pin.x}%`, top: `${pin.y}%` }}
-                    className="absolute z-30 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-[#0284C7] font-mono-tech text-sm font-bold text-white shadow-lg transition-transform hover:scale-110"
+                    className="absolute z-30 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-[#025891] font-mono-tech text-sm font-bold text-white shadow-lg transition-transform hover:scale-110"
                   >
                     {idx + 1}
                   </button>
@@ -622,19 +624,19 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
                   }
                 }}
                 style={{ left: `${splitPercent}%` }}
-                className="absolute bottom-0 top-0 z-30 w-1 -translate-x-1/2 cursor-ew-resize bg-[#0284C7]"
+                className="absolute bottom-0 top-0 z-30 w-1 -translate-x-1/2 cursor-ew-resize bg-[#025891]"
               >
-                <div className="absolute left-1/2 top-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-[#0284C7] text-white shadow-xl transition-transform hover:scale-110 active:scale-95">
+                <div className="absolute left-1/2 top-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-[#025891] text-white shadow-xl transition-transform hover:scale-110 active:scale-95">
                   <MoveHorizontal className="h-5 w-5" />
                 </div>
               </div>
             </div>
           ) : (
             <div className="grid grid-cols-1 items-stretch gap-4 sm:gap-6 lg:grid-cols-2">
-              <div className="flex h-[430px] sm:h-[620px] flex-col overflow-hidden rounded-xl sm:rounded-2xl isolate bg-[#F4FAFF]/88 backdrop-blur-[4px] shadow-md md:bg-[#F4FAFF]/90 md:backdrop-blur-sm">
-                <div className="flex items-center justify-between border-b border-[#0A2540]/10 px-4 py-2.5 text-xs sm:px-5 sm:py-3.5 sm:text-sm">
-                  <span className="font-semibold text-[#0A2540]">{copy.leftLabel}</span>
-                  <span className="font-mono-tech text-[#335470]">Figma Multi-Screen</span>
+              <div className="flex h-[430px] sm:h-[620px] flex-col overflow-hidden rounded-xl sm:rounded-2xl bg-[#F4FAFF]/95 shadow-md">
+                <div className="flex items-center justify-between border-b border-[#061A2E]/10 px-4 py-2.5 text-xs sm:px-5 sm:py-3.5 sm:text-sm">
+                  <span className="font-semibold text-[#061A2E]">{copy.leftLabel}</span>
+                  <span className="font-mono-tech text-[#183D5D]">Figma Multi-Screen</span>
                 </div>
                 <div
                   ref={leftScrollRef}
@@ -656,7 +658,7 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
                       {screens.map((scr) => (
                         <SwiperSlide key={scr.label}>
                           <div>
-                            <div className="border-b border-[#0A2540]/10 bg-[#F4FAFF] px-4 py-2 font-mono-tech text-xs font-semibold text-[#0284C7] sm:text-sm">
+                            <div className="border-b border-[#061A2E]/10 bg-[#F4FAFF] px-4 py-2 font-mono-tech text-xs font-semibold text-[#025891] sm:text-sm">
                               {scr.label}
                             </div>
                             <img
@@ -673,10 +675,10 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
                 </div>
               </div>
 
-              <div className="flex h-[430px] sm:h-[620px] flex-col overflow-hidden rounded-xl sm:rounded-2xl isolate bg-[#F4FAFF]/88 backdrop-blur-[4px] shadow-md md:bg-[#F4FAFF]/90 md:backdrop-blur-sm">
-                <div className="flex items-center justify-between border-b border-[#0A2540]/10 px-4 py-2.5 text-xs sm:px-5 sm:py-3.5 sm:text-sm">
-                  <span className="font-semibold text-[#0284C7]">{copy.rightLabel}</span>
-                  <span className="font-mono-tech text-[#335470]">Interactive Build</span>
+              <div className="flex h-[430px] sm:h-[620px] flex-col overflow-hidden rounded-xl sm:rounded-2xl bg-[#F4FAFF]/95 shadow-md">
+                <div className="flex items-center justify-between border-b border-[#061A2E]/10 px-4 py-2.5 text-xs sm:px-5 sm:py-3.5 sm:text-sm">
+                  <span className="font-semibold text-[#025891]">{copy.rightLabel}</span>
+                  <span className="font-mono-tech text-[#183D5D]">Interactive Build</span>
                 </div>
                 <div className="min-h-0 flex-1">
                   {!isFullScreen && (
@@ -694,19 +696,19 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
           )}
 
           {activePin && !tryOwnMode && (
-            <div className="mt-4 flex items-start justify-between gap-4 rounded-xl border border-[#0284C7]/40 bg-white p-5 shadow-sm">
+            <div className="mt-4 flex items-start justify-between gap-4 rounded-xl border border-[#025891]/40 bg-white p-5 shadow-sm">
               <div>
-                <h4 className="font-display text-base font-semibold text-[#0284C7]">
+                <h4 className="font-display text-base font-semibold text-[#025891]">
                   {locale === 'vi' ? activePin.titleVi : activePin.titleEn}
                 </h4>
-                <p className="mt-1 text-base leading-relaxed text-[#335470]">
+                <p className="mt-1 text-base leading-relaxed text-[#183D5D]">
                   {locale === 'vi' ? activePin.detailVi : activePin.detailEn}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setActivePin(null)}
-                className="text-sm font-semibold text-[#335470] hover:text-[#0A2540]"
+                className="text-sm font-semibold text-[#183D5D] hover:text-[#061A2E]"
               >
                 ✕
               </button>
@@ -717,7 +719,7 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
             <button
               type="button"
               onClick={handleBuildFromThis}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#0284C7] px-6 py-3 text-base font-semibold text-white transition-colors hover:bg-[#0369A1]"
+              className="inline-flex items-center gap-2 rounded-lg bg-[#025891] px-6 py-3 text-base font-semibold text-white transition-colors hover:bg-[#014675]"
             >
               <ScrambleText text={copy.buildThisCta} />
               <ArrowRight className="h-5 w-5" />
@@ -736,7 +738,7 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
           >
             {/* Floating Slim Control Strip (never pushes down 100vh iframe height) */}
             <div className="pointer-events-none fixed left-3 right-3 top-3 z-40 flex flex-wrap items-center justify-between gap-2">
-            <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-xl bg-white/92 p-1 shadow-lg backdrop-blur-md">
+            <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-xl bg-white/95 p-1 shadow-lg">
               {comparisons.map((pair) => (
                 <button
                   key={pair.id}
@@ -747,8 +749,8 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
                   }}
                   className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                     pair.id === activePair.id
-                      ? 'bg-[#0284C7] text-white font-semibold'
-                      : 'text-[#335470] hover:bg-[#ECF6FD] hover:text-[#0A2540]'
+                      ? 'bg-[#025891] text-white font-semibold'
+                      : 'text-[#183D5D] hover:bg-[#ECF6FD] hover:text-[#061A2E]'
                   }`}
                 >
                   {locale === 'vi' ? pair.titleVi.split('—')[0] : pair.titleEn.split('—')[0]}
@@ -756,7 +758,7 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
               ))}
             </div>
 
-            <div className="pointer-events-auto flex items-center gap-1.5 rounded-xl bg-white/92 p-1 shadow-lg backdrop-blur-md">
+            <div className="pointer-events-auto flex items-center gap-1.5 rounded-xl bg-white/95 p-1 shadow-lg">
               <div className="flex items-center rounded-lg bg-[#ECF6FD] p-0.5">
                 <button
                   type="button"
@@ -766,7 +768,7 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
                     setSplitPercent(0);
                   }}
                   className={`rounded px-2.5 py-1 text-xs font-medium whitespace-nowrap shrink-0 ${
-                    splitPercent <= 2 ? 'bg-[#0284C7] text-white font-semibold' : 'text-[#335470]'
+                    splitPercent <= 2 ? 'bg-[#025891] text-white font-semibold' : 'text-[#183D5D]'
                   }`}
                 >
                   {locale === 'vi' ? '100% Web thật' : '100% Web'}
@@ -778,7 +780,7 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
                     setSplitPercent(50);
                   }}
                   className={`rounded px-2.5 py-1 text-xs font-medium whitespace-nowrap shrink-0 ${
-                    splitPercent >= 42 && splitPercent <= 58 ? 'bg-[#0284C7] text-white font-semibold' : 'text-[#335470]'
+                    splitPercent >= 42 && splitPercent <= 58 ? 'bg-[#025891] text-white font-semibold' : 'text-[#183D5D]'
                   }`}
                 >
                   50 / 50
@@ -790,7 +792,7 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
                     setSplitPercent(100);
                   }}
                   className={`rounded px-2.5 py-1 text-xs font-medium whitespace-nowrap shrink-0 ${
-                    splitPercent >= 98 ? 'bg-[#0284C7] text-white font-semibold' : 'text-[#335470]'
+                    splitPercent >= 98 ? 'bg-[#025891] text-white font-semibold' : 'text-[#183D5D]'
                   }`}
                 >
                   {locale === 'vi' ? '100% Figma' : '100% Figma'}
@@ -804,7 +806,7 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
                   audioEngine.playClick();
                   setIsFullScreen(false);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A2540] px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#0284C7] whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#061A2E] px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#025891] whitespace-nowrap shrink-0"
               >
                 <Minimize2 className="h-3.5 w-3.5" />
                 <span>{locale === 'vi' ? 'Thu nhỏ' : 'Exit'}</span>
@@ -851,7 +853,7 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
               style={{ clipPath: `inset(0 ${100 - splitPercent}% 0 0)` }}
             >
               {splitPercent > 5 && (
-                <div className="absolute left-4 bottom-4 z-20 rounded-lg bg-white/92 px-3.5 py-1.5 text-sm font-semibold text-[#0A2540] shadow-sm backdrop-blur-md">
+                <div className="absolute left-4 bottom-4 z-20 rounded-lg bg-white/95 px-3.5 py-1.5 text-sm font-semibold text-[#061A2E] shadow-sm">
                   {locale === 'vi' ? 'Bản thiết kế Figma / Ý tưởng' : copy.leftLabel}
                 </div>
               )}
@@ -900,9 +902,9 @@ export function ComparisonLab({ comparisons }: ComparisonLabProps) {
                 }
               }}
               style={{ left: `${splitPercent}%` }}
-              className="absolute bottom-0 top-0 z-30 w-1 -translate-x-1/2 cursor-ew-resize bg-[#0284C7]"
+              className="absolute bottom-0 top-0 z-30 w-1 -translate-x-1/2 cursor-ew-resize bg-[#025891]"
             >
-              <div className="absolute left-1/2 top-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-[#0284C7] text-white shadow-xl transition-transform hover:scale-110 active:scale-95">
+              <div className="absolute left-1/2 top-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-[#025891] text-white shadow-xl transition-transform hover:scale-110 active:scale-95">
                 <MoveHorizontal className="h-5 w-5" />
               </div>
             </div>

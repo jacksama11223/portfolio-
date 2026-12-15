@@ -1,7 +1,8 @@
-// Verified imports & categorized registry for the 50-library creative portfolio stack
+// Verified imports & categorized registry for the streamlined JackDEV 2026 creative stack
 
 // 1. 3D Core, WebGL & React 3D Ecosystem
 import * as THREE from 'three';
+import CustomShaderMaterial from 'three-custom-shader-material/vanilla';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
@@ -15,37 +16,28 @@ import * as maathEasing from 'maath/easing';
 import * as R3FA11y from '@react-three/a11y';
 import { create as createZustandStore } from 'zustand';
 import { persist as zustandPersist } from 'zustand/middleware';
-import * as Koota from 'koota';
 import ThreeGlobe from 'three-globe';
 import ReactGlobe from 'react-globe.gl';
 
-// 2. Custom Shaders, Distortion, Liquid & Transitions
+// 2. Custom Shaders, Distortion, Liquid & Debug
 import * as twgl from 'twgl.js';
 import simplexNoise3d from 'glsl-noise/simplex/3d.glsl?raw';
-import { Curtains, Plane } from 'curtainsjs';
 import * as OGL from 'ogl';
-import createREGL from 'regl';
-import * as TheatreCore from '@theatre/core';
 import * as UIKit from '@react-three/uikit';
 import { Text as TroikaText } from 'troika-three-text';
 import * as Leva from 'leva';
 import { Perf as R3FPerf } from 'r3f-perf';
 
 // 3. Scroll Animation, Smooth Scroll & Spatial Motion
-import Lenis from 'lenis';
+import { ReactLenis } from 'lenis/react';
 import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
 import { Observer } from 'gsap/Observer';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { SplitText } from 'gsap/SplitText';
 import * as MotionReact from 'motion/react';
-import Swup from 'swup';
-import barba from '@barba/core';
-import VanillaTilt from 'vanilla-tilt';
 import ReactParallaxTilt from 'react-parallax-tilt';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
-import Rellax from 'rellax';
-import SplitType from 'split-type';
-import Splitting from 'splitting';
-import Parallax from 'parallax-js';
 
 // 4. Typography, Editorial Layout & Case Study Showcase
 import * as RadixUI from 'radix-ui';
@@ -70,6 +62,7 @@ import * as Hamo from '@darkroom.engineering/hamo';
 export const CREATIVE_STACK_MODULES = {
   core3D: {
     THREE,
+    CustomShaderMaterial,
     EffectComposer,
     GLTFLoader,
     DRACOLoader,
@@ -83,38 +76,28 @@ export const CREATIVE_STACK_MODULES = {
     R3FA11y,
     createZustandStore,
     zustandPersist,
-    Koota,
     ThreeGlobe,
     ReactGlobe,
   },
   shadersAndFX: {
     twgl,
     simplexNoise3d,
-    Curtains,
-    Plane,
     OGL,
-    createREGL,
-    TheatreCore,
     UIKit,
     TroikaText,
     Leva,
     R3FPerf,
   },
   motionAndScroll: {
-    Lenis,
+    ReactLenis,
     gsap,
+    useGSAP,
     Observer,
     ScrollTrigger,
+    SplitText,
     MotionReact,
-    Swup,
-    barba,
-    VanillaTilt,
     ReactParallaxTilt,
     useAutoAnimate,
-    Rellax,
-    SplitType,
-    Splitting,
-    Parallax,
   },
   uiAndShowcase: {
     RadixUI,

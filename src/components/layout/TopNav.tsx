@@ -3,13 +3,25 @@ import { useRef } from 'react';
 import { getCopy } from '../../data/i18n';
 import { audioEngine } from '../../lib/audioEngine';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
-import { ScrambleText } from '../motion/ScrambleText';
 
 interface TopNavProps {
   onOpenAdmin: () => void;
 }
 
-const CONSECUTIVE_CLICK_GAP_MS = 2500;
+const CONSECUTIVE_CLICK_GAP_MS = 4000;
+
+function DualWaveLink({ text }: { text: string }) {
+  return (
+    <span className="dual-wave-link" data-dual-wave="true">
+      <span className="dual-wave-inner">
+        <span className="dual-wave-layer dual-wave-primary">{text}</span>
+        <span aria-hidden="true" className="dual-wave-layer dual-wave-clone">
+          {text}
+        </span>
+      </span>
+    </span>
+  );
+}
 
 export function TopNav({ onOpenAdmin }: TopNavProps) {
   const locale = usePortfolioStore((s) => s.locale);
@@ -48,7 +60,7 @@ export function TopNav({ onOpenAdmin }: TopNavProps) {
   return (
     <header
       data-testid="top-header"
-      className="sticky top-0 z-30 isolate border-b border-[#0A2540]/10 bg-[#DFF2FE]/82 backdrop-blur-[4px] md:bg-[#DFF2FE]/78 md:backdrop-blur-md"
+      className="sticky top-0 z-30 isolate border-b border-[#061A2E]/12 bg-[#E8F3FC]/86 backdrop-blur-[4px] md:bg-[#E8F3FC]/82 md:backdrop-blur-md"
     >
       <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-4 px-4 py-2.5 sm:gap-8 sm:px-6 sm:py-4">
         <a
@@ -57,12 +69,12 @@ export function TopNav({ onOpenAdmin }: TopNavProps) {
             e.preventDefault();
             scrollToSection('hero');
           }}
-          className="font-display text-xl font-bold tracking-tight text-[#0A2540] whitespace-nowrap shrink-0 sm:text-2xl"
+          className="font-display text-xl font-bold tracking-tight text-[#061A2E] whitespace-nowrap shrink-0 sm:text-2xl"
         >
-          JackDEV
+          Jack<span className="font-editorial italic text-[#991E0D]">DEV</span>
         </a>
 
-        <nav className="hidden items-center gap-7 text-base font-medium text-[#335470] md:flex">
+        <nav className="hidden items-center gap-7 text-base font-medium text-[#183D5D] md:flex">
           <a
             href="#projects"
             data-testid="nav-projects-link"
@@ -70,9 +82,10 @@ export function TopNav({ onOpenAdmin }: TopNavProps) {
               e.preventDefault();
               handleProjectsNavClick();
             }}
-            className="transition-colors hover:text-[#0284C7] whitespace-nowrap shrink-0"
+            onMouseEnter={() => audioEngine.playHover()}
+            className="transition-colors hover:text-[#024B7D] whitespace-nowrap shrink-0"
           >
-            <ScrambleText text={copy.projects} />
+            <DualWaveLink text={copy.projects} />
           </a>
           <a
             href="#comparison-lab"
@@ -80,9 +93,10 @@ export function TopNav({ onOpenAdmin }: TopNavProps) {
               e.preventDefault();
               scrollToSection('comparison-lab');
             }}
-            className="transition-colors hover:text-[#0284C7] whitespace-nowrap shrink-0"
+            onMouseEnter={() => audioEngine.playHover()}
+            className="transition-colors hover:text-[#024B7D] whitespace-nowrap shrink-0"
           >
-            <ScrambleText text={copy.compare} />
+            <DualWaveLink text={copy.compare} />
           </a>
           <a
             href="#process"
@@ -90,9 +104,10 @@ export function TopNav({ onOpenAdmin }: TopNavProps) {
               e.preventDefault();
               scrollToSection('process');
             }}
-            className="transition-colors hover:text-[#0284C7] whitespace-nowrap shrink-0"
+            onMouseEnter={() => audioEngine.playHover()}
+            className="transition-colors hover:text-[#024B7D] whitespace-nowrap shrink-0"
           >
-            <ScrambleText text={copy.process} />
+            <DualWaveLink text={copy.process} />
           </a>
           <a
             href="#packages"
@@ -100,9 +115,10 @@ export function TopNav({ onOpenAdmin }: TopNavProps) {
               e.preventDefault();
               scrollToSection('packages');
             }}
-            className="transition-colors hover:text-[#0284C7] whitespace-nowrap shrink-0"
+            onMouseEnter={() => audioEngine.playHover()}
+            className="transition-colors hover:text-[#024B7D] whitespace-nowrap shrink-0"
           >
-            <ScrambleText text={copy.packages} />
+            <DualWaveLink text={copy.packages} />
           </a>
         </nav>
 
@@ -114,9 +130,9 @@ export function TopNav({ onOpenAdmin }: TopNavProps) {
               audioEngine.playClick();
               toggleLocale();
             }}
-            className="inline-flex items-center gap-1 rounded-lg border border-[#0A2540]/18 px-2.5 py-1.5 text-xs font-semibold text-[#0A2540] transition-colors hover:border-[#0284C7] hover:text-[#0284C7] whitespace-nowrap shrink-0 sm:gap-1.5 sm:px-3 sm:py-2 sm:text-sm"
+            className="inline-flex items-center gap-1 rounded-lg border border-[#061A2E]/22 px-2.5 py-1.5 text-xs font-semibold text-[#061A2E] transition-colors hover:border-[#025891] hover:text-[#024B7D] whitespace-nowrap shrink-0 sm:gap-1.5 sm:px-3 sm:py-2 sm:text-sm"
           >
-            <Globe className="h-3.5 w-3.5 text-[#0284C7] sm:h-4 sm:w-4" />
+            <Globe className="h-3.5 w-3.5 text-[#025891] sm:h-4 sm:w-4" />
             <span>{locale === 'vi' ? 'VI / EN' : 'EN / VI'}</span>
           </button>
 
@@ -124,9 +140,9 @@ export function TopNav({ onOpenAdmin }: TopNavProps) {
             type="button"
             onClick={() => scrollToSection('contact')}
             data-cursor="START"
-            className="rounded-lg bg-[#0284C7] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#0369A1] whitespace-nowrap shrink-0 sm:px-5 sm:py-2.5 sm:text-base"
+            className="rounded-lg bg-[#025891] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#014675] whitespace-nowrap shrink-0 sm:px-5 sm:py-2.5 sm:text-base"
           >
-            <ScrambleText text={copy.cta} />
+            <DualWaveLink text={copy.cta} />
           </button>
         </div>
       </div>
@@ -135,7 +151,7 @@ export function TopNav({ onOpenAdmin }: TopNavProps) {
       <nav
         aria-label={locale === 'vi' ? 'Điều hướng nhanh' : 'Mobile quick navigation'}
         data-testid="mobile-quick-nav"
-        className="flex items-center gap-4 overflow-x-auto no-scrollbar border-t border-[#0A2540]/8 px-4 py-1.5 text-xs font-semibold text-[#335470] md:hidden"
+        className="flex items-center gap-4 overflow-x-auto no-scrollbar border-t border-[#061A2E]/10 px-4 py-1.5 text-xs font-semibold text-[#183D5D] md:hidden"
       >
         <a
           href="#projects"
@@ -144,7 +160,7 @@ export function TopNav({ onOpenAdmin }: TopNavProps) {
             e.preventDefault();
             handleProjectsNavClick();
           }}
-          className="transition-colors hover:text-[#0284C7] whitespace-nowrap shrink-0"
+          className="transition-colors hover:text-[#024B7D] whitespace-nowrap shrink-0"
         >
           {copy.projects}
         </a>
@@ -154,7 +170,7 @@ export function TopNav({ onOpenAdmin }: TopNavProps) {
             e.preventDefault();
             scrollToSection('comparison-lab');
           }}
-          className="transition-colors hover:text-[#0284C7] whitespace-nowrap shrink-0"
+          className="transition-colors hover:text-[#024B7D] whitespace-nowrap shrink-0"
         >
           {copy.compare}
         </a>
@@ -164,7 +180,7 @@ export function TopNav({ onOpenAdmin }: TopNavProps) {
             e.preventDefault();
             scrollToSection('process');
           }}
-          className="transition-colors hover:text-[#0284C7] whitespace-nowrap shrink-0"
+          className="transition-colors hover:text-[#024B7D] whitespace-nowrap shrink-0"
         >
           {copy.process}
         </a>
@@ -174,7 +190,7 @@ export function TopNav({ onOpenAdmin }: TopNavProps) {
             e.preventDefault();
             scrollToSection('packages');
           }}
-          className="transition-colors hover:text-[#0284C7] whitespace-nowrap shrink-0"
+          className="transition-colors hover:text-[#024B7D] whitespace-nowrap shrink-0"
         >
           {copy.packages}
         </a>
