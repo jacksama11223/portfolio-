@@ -206,29 +206,45 @@
   }
 }
 
-/* ATS-friendly clean A4 resume print stylesheet */
+/* ATS-friendly clean 1-page A4 resume print stylesheet */
 @media print {
   @page {
     size: A4 portrait;
-    margin: 8mm 12mm;
+    margin: 6mm 10mm;
+  }
+  *,
+  *::before,
+  *::after {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
   html,
   body {
     background: #ffffff !important;
     color: #0b1215 !important;
-    font-size: 10pt !important;
-    line-height: 1.35 !important;
+    font-size: 9.5pt !important;
+    line-height: 1.32 !important;
     margin: 0 !important;
     padding: 0 !important;
   }
   body * {
     visibility: hidden !important;
   }
+  #hero,
+  #curriculum-vitae {
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+  }
   [data-testid="printable-cv-a4-sheet"],
   [data-testid="printable-cv-a4-sheet"] *,
   #ats-printable-cv,
   #ats-printable-cv * {
     visibility: visible !important;
+  }
+  body:has(#ats-printable-cv) [data-testid="printable-cv-a4-sheet"] {
+    display: none !important;
   }
   [data-testid="printable-cv-a4-sheet"],
   #ats-printable-cv {
@@ -243,6 +259,7 @@
     padding: 0 !important;
     margin: 0 !important;
     background: #ffffff !important;
+    break-inside: avoid;
     page-break-inside: avoid;
   }
   .no-print,

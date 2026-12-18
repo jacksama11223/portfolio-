@@ -1188,6 +1188,9 @@ async function run() {
         await page.waitForSelector('[data-testid="ats-printable-cv"]', { timeout: 4000 });
         const atsText = await page.locator('[data-testid="ats-printable-cv"]').innerText();
         assert.ok(atsText.includes('JackDEV'), 'ATS Printable CV must contain JackDEV identity');
+        assert.ok(atsText.includes('Đại học Thái Bình Dương'), 'ATS Printable CV must mention Thai Binh Duong University');
+        assert.ok(atsText.includes('FPT Software Sài Gòn'), 'ATS Printable CV must mention FPT Software Saigon');
+        assert.ok(atsText.includes('Upwork'), 'ATS Printable CV must mention Upwork experience');
         assert.ok(!atsText.toLowerCase().includes('phuctoanit'), 'ATS Printable CV must contain zero forbidden brand');
         await page.keyboard.press('Escape');
         await page.waitForSelector('[data-testid="recruiter-dossier-modal"]', { state: 'detached' });
@@ -1246,9 +1249,15 @@ async function run() {
           const hauLink = document.querySelector('[data-testid="cv-live-link-hau-tan-the"]');
           const ducLink = document.querySelector('[data-testid="cv-live-link-duc-english"]');
           const printSheet = document.querySelector('[data-testid="printable-cv-a4-sheet"]');
+          const eduCard = document.querySelector('[data-testid="cv-education-card"]');
+          const skillsCard = document.querySelector('[data-testid="cv-ats-skills-card"]');
+          const workCard = document.querySelector('[data-testid="cv-work-experience-card"]');
           return {
             sectionCount: cvSections.length,
             insideHero: Boolean(cvInHero),
+            hasEduCard: Boolean(eduCard),
+            hasSkillsCard: Boolean(skillsCard),
+            hasWorkCard: Boolean(workCard),
             text: cvInHero ? cvInHero.innerText : '',
             avatarLoaded: Boolean(avatarImg && avatarImg.complete && avatarImg.naturalWidth > 0),
             avatarRoundedFull: Boolean(avatarFrame && avatarFrame.className.includes('rounded-full')),
@@ -1266,16 +1275,32 @@ async function run() {
 
         assert.equal(cvAudit.sectionCount, 1, 'Must render exactly 1 Interactive CV section without duplicates');
         assert.equal(cvAudit.insideHero, true, 'Interactive CV section must be embedded inside #hero below 3D Globe');
+        assert.equal(cvAudit.hasEduCard, true, 'ATS CV must render education card');
+        assert.equal(cvAudit.hasSkillsCard, true, 'ATS CV must render grouped ATS skills matrix card');
+        assert.equal(cvAudit.hasWorkCard, true, 'ATS CV must render formal & freelance work experience card');
         assert.ok(cvAudit.text.includes('Hoàng Đăng Quang'), 'CV must display Hoang Dang Quang');
         assert.ok(cvAudit.text.includes('07/10/2004'), 'CV must display birth date 07/10/2004');
-        assert.ok(cvAudit.text.includes('Nha Trang'), 'CV must display hometown Nha Trang');
+        assert.ok(cvAudit.text.includes('Nha Trang'), 'CV must display Nha Trang');
+        assert.ok(cvAudit.text.includes('Đại học Thái Bình Dương'), 'CV must display Thai Binh Duong University');
         assert.ok(
           cvAudit.text.includes('Khoa học Máy tính') || cvAudit.text.includes('Computer Science'),
           'CV must highlight Computer Science major'
         );
+        assert.ok(cvAudit.text.includes('FPT Software Sài Gòn'), 'CV must display FPT Software Saigon');
+        assert.ok(
+          cvAudit.text.includes('Tháng 04 – Tháng 11') || cvAudit.text.includes('April – November'),
+          'CV must display April to November tenure at FPT Software'
+        );
+        assert.ok(cvAudit.text.includes('Upwork'), 'CV must display Upwork freelance experience');
+        assert.ok(
+          cvAudit.text.includes('RESTful API') &&
+            cvAudit.text.includes('Microservices') &&
+            cvAudit.text.includes('MySQL'),
+          'ATS skills matrix must highlight RESTful API, Microservices, and MySQL'
+        );
         assert.ok(
           cvAudit.text.includes('Bài toán') && cvAudit.text.includes('Cách tôi giải quyết'),
-          'CV must focus on Problem -> Execution -> Outcome instead of library clutter'
+          'CV live projects must focus on Problem -> Execution -> Outcome'
         );
         assert.equal(cvAudit.avatarLoaded, true, 'CV circular avatar image must load properly');
         assert.equal(cvAudit.avatarRoundedFull, true, 'CV avatar frame must be circular (rounded-full)');
@@ -1290,8 +1315,13 @@ async function run() {
         assert.equal(cvAudit.ducHref, 'https://ducenglish.vercel.app', 'Duc English live website link required');
         assert.equal(cvAudit.ducTarget, '_blank', 'Live link must open safely in new tab');
         assert.ok(
-          cvAudit.printHtml.includes('07/10/2004') && cvAudit.printHtml.includes('Nha Trang'),
-          'Printable A4 sheet must include 07/10/2004 and Nha Trang'
+          cvAudit.printHtml.includes('07/10/2004') &&
+            cvAudit.printHtml.includes('Đại học Thái Bình Dương') &&
+            cvAudit.printHtml.includes('FPT Software Sài Gòn') &&
+            cvAudit.printHtml.includes('Upwork') &&
+            cvAudit.printHtml.includes('Microservices') &&
+            cvAudit.printHtml.includes('MySQL'),
+          'Printable 1-page A4 sheet must include full ATS details (07/10/2004, Thai Binh Duong, FPT Software, Upwork, Microservices, MySQL)'
         );
         assert.ok(await page.locator('[data-testid="print-cv-btn"]').isVisible(), 'Print CV A4 button must be visible');
 

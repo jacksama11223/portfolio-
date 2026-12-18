@@ -4,17 +4,19 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
   BarChart3,
+  Briefcase,
   Calendar,
   Check,
   Code2,
   Copy,
+  Cpu,
   ExternalLink,
   GraduationCap,
   Layers,
   Mail,
   MapPin,
   Printer,
-  Zap,
+  Target,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useInView } from 'react-intersection-observer';
@@ -70,7 +72,6 @@ export function InteractiveCVSection({ embeddedInHero = false }: InteractiveCVSe
     []
   );
 
-  // Anime.js smooth tabular metric count-up for live site load speeds
   useEffect(() => {
     if (!metricsInView) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -101,7 +102,6 @@ export function InteractiveCVSection({ embeddedInHero = false }: InteractiveCVSe
     };
   }, [metricsInView]);
 
-  // GSAP ScrollTrigger staggered card reveals synchronized with Lenis + safety observer
   useGSAP(
     () => {
       const root = sectionRef.current;
@@ -124,12 +124,12 @@ export function InteractiveCVSection({ embeddedInHero = false }: InteractiveCVSe
 
         const tween = gsap.fromTo(
           cards,
-          { y: 24, opacity: 0, willChange: 'transform, opacity' },
+          { y: 20, opacity: 0, willChange: 'transform, opacity' },
           {
             y: 0,
             opacity: 1,
-            duration: 0.55,
-            stagger: 0.08,
+            duration: 0.5,
+            stagger: 0.07,
             ease: 'power3.out',
             force3D: true,
             clearProps: 'transform,willChange',
@@ -195,7 +195,7 @@ export function InteractiveCVSection({ embeddedInHero = false }: InteractiveCVSe
       setCopied(true);
       setTimeout(() => setCopied(false), 2400);
     } catch {
-      // clipboard blocked in sandbox
+      // clipboard fallback
     }
   };
 
@@ -215,8 +215,8 @@ export function InteractiveCVSection({ embeddedInHero = false }: InteractiveCVSe
           : 'relative z-10 mx-auto max-w-[1360px] px-4 py-12 sm:px-6 sm:py-24'
       }
     >
-      {/* Section Header + Print CV & Share Controls */}
-      <div className="flex flex-col justify-between gap-4 border-b border-[#061A2E]/12 pb-5 sm:gap-5 sm:pb-7 lg:flex-row lg:items-end">
+      {/* Top Section Heading & Print Controls */}
+      <div className="flex flex-col justify-between gap-4 pb-5 sm:gap-5 sm:pb-6 lg:flex-row lg:items-end">
         <div className="max-w-3xl">
           <p className="font-mono-tech text-xs font-semibold text-[#991E0D] sm:text-sm">
             {copy.kicker}
@@ -266,141 +266,165 @@ export function InteractiveCVSection({ embeddedInHero = false }: InteractiveCVSe
         </div>
       </div>
 
-      {/* Candidate Identity Strip: Circular Blue-Bordered Face-Centered Avatar + Personal Details */}
-      <div className="cv-stagger-card mt-6 rounded-2xl border border-[#061A2E]/14 bg-[#F3F9FE]/95 p-5 shadow-xs sm:p-7">
-        <div className="flex flex-col items-center gap-5 md:flex-row md:items-center md:gap-8">
-          {/* Circular Blue-Bordered Portrait with Centered Face Alignment */}
-          <div
-            data-testid="cv-avatar-frame"
-            className="relative h-32 w-32 shrink-0 overflow-hidden rounded-full border-4 border-[#025891] bg-[#D7ECFC] ring-4 ring-[#025891]/15 shadow-sm sm:h-36 sm:w-36"
-          >
-            <img
-              src={profile.avatarUrl}
-              alt={profile.fullName}
-              data-testid="cv-avatar-img"
-              loading="eager"
-              referrerPolicy="no-referrer"
-              style={{ objectPosition: '50% 58%' }}
-              className="h-full w-full scale-[1.12] origin-[50%_58%] object-cover transition-transform duration-500 hover:scale-[1.18]"
-            />
+      {/* ATS Template #4 Style Dark Navy Candidate Header Banner */}
+      <div className="cv-stagger-card overflow-hidden rounded-2xl border border-[#061A2E]/18 bg-white shadow-sm">
+        <div className="bg-[#061A2E] px-5 py-6 text-white sm:px-8 sm:py-7">
+          <div className="flex flex-col items-center gap-5 md:flex-row md:items-center md:gap-8">
+            {/* Circular Avatar Centered on Face */}
+            <div
+              data-testid="cv-avatar-frame"
+              className="relative h-28 w-28 shrink-0 overflow-hidden rounded-full border-4 border-[#025891] bg-[#0B2942] ring-2 ring-[#38BDF8]/40 shadow-md sm:h-32 sm:w-32"
+            >
+              <img
+                src={profile.avatarUrl}
+                alt={profile.fullName}
+                data-testid="cv-avatar-img"
+                loading="eager"
+                referrerPolicy="no-referrer"
+                style={{ objectPosition: '50% 58%' }}
+                className="h-full w-full scale-[1.12] origin-[50%_58%] object-cover transition-transform duration-500 hover:scale-[1.18]"
+              />
+            </div>
+
+            <div className="flex-1 text-center md:text-left">
+              <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 font-mono-tech text-xs font-semibold text-[#38BDF8] md:justify-start">
+                <span>{profile.alias}</span>
+                <span aria-hidden="true">·</span>
+                <span>{profile.title[locale]}</span>
+              </div>
+
+              <h3 className="mt-1 font-display text-2xl font-bold tracking-tight text-white sm:text-4xl">
+                {profile.fullName}
+              </h3>
+
+              <p className="mt-0.5 text-xs font-medium text-[#BAE6FD] sm:text-sm">
+                {profile.subTitle[locale]}
+              </p>
+
+              {/* Personal Info Grid Matching ATS Standards (DOB, Gender, Location, Email, GitHub) */}
+              <div className="mt-3.5 grid grid-cols-1 gap-x-6 gap-y-1.5 font-mono-tech text-xs text-[#E8F3FC] sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-center lg:gap-x-5">
+                <span className="inline-flex items-center justify-center gap-1.5 md:justify-start">
+                  <Calendar className="h-3.5 w-3.5 text-[#38BDF8]" />
+                  <span>
+                    {profile.birthDate} · {profile.gender[locale]}
+                  </span>
+                </span>
+                <span className="inline-flex items-center justify-center gap-1.5 md:justify-start">
+                  <MapPin className="h-3.5 w-3.5 text-[#38BDF8]" />
+                  <span>{profile.workLocation[locale]}</span>
+                </span>
+                <a
+                  href={`mailto:${profile.email}`}
+                  className="inline-flex items-center justify-center gap-1.5 transition-colors hover:text-[#38BDF8] md:justify-start"
+                >
+                  <Mail className="h-3.5 w-3.5 text-[#38BDF8]" />
+                  <span>{profile.email}</span>
+                </a>
+                <a
+                  href={profile.github}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 transition-colors hover:text-[#38BDF8] md:justify-start"
+                >
+                  <Code2 className="h-3.5 w-3.5 text-[#38BDF8]" />
+                  <span>{profile.githubDisplay}</span>
+                  <ExternalLink className="h-3 w-3 opacity-75" />
+                </a>
+              </div>
+            </div>
           </div>
+        </div>
 
-          <div className="flex-1 text-center md:text-left">
-            <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs font-semibold text-[#991E0D] md:justify-start sm:text-sm">
-              <span>{profile.alias}</span>
-              <span aria-hidden="true">·</span>
-              <span>{profile.title[locale]}</span>
-            </div>
-
-            <h3 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#061A2E] sm:text-4xl">
-              {profile.fullName}
-            </h3>
-
-            {/* Unboxed Metadata with Clean Typographic Separators */}
-            <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 font-mono-tech text-xs font-medium text-[#183D5D] md:justify-start sm:text-sm">
-              <span className="inline-flex items-center gap-1.5">
-                <Calendar className="h-3.5 w-3.5 text-[#025891]" />
-                <span>
-                  {copy.dobLabel}: <strong className="text-[#061A2E]">{profile.birthDate}</strong>
-                </span>
-              </span>
-              <span aria-hidden="true" className="text-[#061A2E]/25">
-                ·
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <MapPin className="h-3.5 w-3.5 text-[#991E0D]" />
-                <span>
-                  {copy.hometownLabel}:{' '}
-                  <strong className="text-[#061A2E]">{profile.hometown[locale]}</strong>
-                </span>
-              </span>
-              <span aria-hidden="true" className="text-[#061A2E]/25">
-                ·
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <GraduationCap className="h-3.5 w-3.5 text-[#025891]" />
-                <span>
-                  {copy.majorLabel}:{' '}
-                  <strong className="text-[#061A2E]">
-                    {RESUME_DATA.education[0].major[locale]}
-                  </strong>
-                </span>
-              </span>
-            </div>
-
-            <p className="mt-3 max-w-3xl text-sm leading-relaxed text-[#183D5D] sm:text-base">
-              {profile.summary[locale]}
-            </p>
-
-            {/* Contact Links */}
-            <div className="mt-3.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs font-semibold text-[#024B7D] md:justify-start sm:text-sm">
-              <a
-                href={`mailto:${profile.email}`}
-                className="inline-flex items-center gap-1.5 transition-colors hover:text-[#061A2E]"
-              >
-                <Mail className="h-3.5 w-3.5" />
-                <span>{profile.email}</span>
-              </a>
-              <span aria-hidden="true" className="text-[#061A2E]/25">
-                ·
-              </span>
-              <a
-                href={profile.github}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 transition-colors hover:text-[#061A2E]"
-              >
-                <Code2 className="h-3.5 w-3.5" />
-                <span>{profile.githubDisplay}</span>
-                <ExternalLink className="h-3 w-3 opacity-70" />
-              </a>
-            </div>
+        {/* Career Objective Band Inside Same ATS Sheet Container */}
+        <div className="border-t border-[#061A2E]/10 bg-[#F8FBFF] px-5 py-4 sm:px-8 sm:py-5">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#024B7D] sm:text-sm">
+            <Target className="h-4 w-4 text-[#991E0D]" />
+            <span>{copy.objectiveTitle}</span>
+          </div>
+          <div className="mt-2 grid grid-cols-1 gap-3 text-xs leading-relaxed text-[#183D5D] md:grid-cols-2 md:gap-6 sm:text-sm">
+            <p>{profile.careerObjective.shortTerm[locale]}</p>
+            <p>{profile.careerObjective.longTerm[locale]}</p>
           </div>
         </div>
       </div>
 
-      {/* 2-Column Body: Left (Capabilities + Recharts Metrics + CS Education) | Right (Real Websites Experience) */}
+      {/* Main 2-Column ATS Content: Left (Education + ATS Skills + Recharts) | Right (FPT Software + Upwork + Live Websites) */}
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
         {/* Left Column (5 Cols) */}
         <div className="flex flex-col gap-6 lg:col-span-5">
-          {/* 1. Outcome-Driven Capabilities (No cluttered library % bars) */}
+          {/* 1. Education (Đại học Thái Bình Dương) */}
           <div
-            data-testid="cv-capabilities-card"
+            data-testid="cv-education-card"
             className="cv-stagger-card rounded-2xl border border-[#061A2E]/14 bg-[#F3F9FE]/95 p-5 shadow-xs sm:p-6"
           >
-            <div className="flex items-center gap-2 border-b border-[#061A2E]/10 pb-3">
-              <Zap className="h-4 w-4 text-[#025891] sm:h-5 sm:w-5" />
+            <div className="flex items-center gap-2 border-b border-[#061A2E]/12 pb-3">
+              <GraduationCap className="h-4 w-4 text-[#025891] sm:h-5 sm:w-5" />
               <h4 className="font-display text-lg font-bold text-[#061A2E] sm:text-xl">
-                {copy.capabilitiesTitle}
+                {copy.educationTitle}
               </h4>
             </div>
 
-            <div className="mt-4 divide-y divide-[#061A2E]/10">
-              {RESUME_DATA.capabilities.map((cap, idx) => (
-                <div key={idx} className={idx > 0 ? 'pt-4' : ''}>
-                  <div className="flex flex-wrap items-baseline justify-between gap-2 pb-1">
-                    <h5 className="text-sm font-bold text-[#061A2E] sm:text-base">
-                      {cap.title[locale]}
-                    </h5>
-                    <span className="font-mono-tech text-xs font-semibold text-[#025891]">
-                      {cap.proofMetric}
-                    </span>
+            {RESUME_DATA.education.map((edu, idx) => (
+              <div key={idx} className="mt-3.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h5 className="font-bold text-[#061A2E] sm:text-base">{edu.school[locale]}</h5>
+                    <p className="text-xs font-semibold text-[#024B7D] sm:text-sm">
+                      {edu.degree[locale]}
+                    </p>
                   </div>
-                  <p className="pb-3 text-xs leading-relaxed text-[#183D5D] sm:text-sm">
-                    {cap.summary[locale]}
-                  </p>
+                  <span className="font-mono-tech text-xs font-semibold text-[#183D5D] shrink-0">
+                    {edu.period}
+                  </span>
                 </div>
-              ))}
-            </div>
+
+                <ul className="mt-3 space-y-1.5 text-xs leading-relaxed text-[#183D5D] sm:text-sm">
+                  {edu.details[locale].map((d, dIdx) => (
+                    <li key={dIdx} className="flex items-start gap-2">
+                      <span aria-hidden="true" className="text-[#025891] font-bold">
+                        —
+                      </span>
+                      <span>{d}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </div>
 
-          {/* 2. Verified Live Website Telemetry Chart (Recharts + Anime.js) */}
+          {/* 2. ATS-Grouped Skills (REST API, Microservices, MySQL, OOP, Testing, Docker, Soft Skills) */}
+          <div
+            data-testid="cv-ats-skills-card"
+            className="cv-stagger-card rounded-2xl border border-[#061A2E]/14 bg-[#F3F9FE]/95 p-5 shadow-xs sm:p-6"
+          >
+            <div className="flex items-center gap-2 border-b border-[#061A2E]/12 pb-3">
+              <Cpu className="h-4 w-4 text-[#025891] sm:h-5 sm:w-5" />
+              <h4 className="font-display text-lg font-bold text-[#061A2E] sm:text-xl">
+                {copy.atsSkillsTitle}
+              </h4>
+            </div>
+
+            <dl className="mt-4 divide-y divide-[#061A2E]/10">
+              {RESUME_DATA.atsSkillGroups.map((group, idx) => (
+                <div key={idx} className={idx > 0 ? 'pt-3 pb-2.5' : 'pb-2.5'}>
+                  <dt className="font-mono-tech text-xs font-bold text-[#991E0D]">
+                    {group.category[locale]}
+                  </dt>
+                  <dd className="mt-1 text-xs leading-relaxed font-medium text-[#061A2E] sm:text-sm">
+                    {group.items[locale]}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+
+          {/* 3. Verified Live Website Telemetry Chart (Recharts + Anime.js) */}
           <div
             ref={metricsInViewRef}
             data-testid="cv-metrics-chart-card"
             className="cv-stagger-card rounded-2xl border border-[#061A2E]/14 bg-[#F3F9FE]/95 p-5 shadow-xs sm:p-6"
           >
-            <div className="flex items-center gap-2 border-b border-[#061A2E]/10 pb-3">
+            <div className="flex items-center gap-2 border-b border-[#061A2E]/12 pb-3">
               <BarChart3 className="h-4 w-4 text-[#025891] sm:h-5 sm:w-5" />
               <div>
                 <h4 className="font-display text-lg font-bold text-[#061A2E] sm:text-xl">
@@ -410,7 +434,7 @@ export function InteractiveCVSection({ embeddedInHero = false }: InteractiveCVSe
               </div>
             </div>
 
-            <div className="mt-4 h-48 w-full" data-testid="cv-recharts-container">
+            <div className="mt-4 h-44 w-full" data-testid="cv-recharts-container">
               {chartMounted && (
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
@@ -441,7 +465,7 @@ export function InteractiveCVSection({ embeddedInHero = false }: InteractiveCVSe
                       dataKey="lighthouse"
                       name="Lighthouse"
                       radius={[6, 6, 0, 0]}
-                      barSize={24}
+                      barSize={22}
                     >
                       {chartData.map((_, i) => (
                         <Cell key={`lh-${i}`} fill="#025891" />
@@ -451,7 +475,7 @@ export function InteractiveCVSection({ embeddedInHero = false }: InteractiveCVSe
                       dataKey="figma"
                       name={locale === 'vi' ? 'Chuẩn Figma (%)' : 'Figma Precision (%)'}
                       radius={[6, 6, 0, 0]}
-                      barSize={24}
+                      barSize={22}
                     >
                       {chartData.map((_, i) => (
                         <Cell key={`fg-${i}`} fill="#991E0D" />
@@ -462,7 +486,6 @@ export function InteractiveCVSection({ embeddedInHero = false }: InteractiveCVSe
               )}
             </div>
 
-            {/* Anime.js Count-Up Summary Strip */}
             <div className="mt-3 grid grid-cols-3 gap-2 border-t border-[#061A2E]/10 pt-3">
               {RESUME_DATA.projects.map((proj, idx) => (
                 <div key={proj.id} className="text-center">
@@ -482,138 +505,158 @@ export function InteractiveCVSection({ embeddedInHero = false }: InteractiveCVSe
               ))}
             </div>
           </div>
-
-          {/* 3. Computer Science Education */}
-          <div className="cv-stagger-card rounded-2xl border border-[#061A2E]/14 bg-[#F3F9FE]/95 p-5 shadow-xs sm:p-6">
-            <div className="flex items-center gap-2 border-b border-[#061A2E]/10 pb-3">
-              <GraduationCap className="h-4 w-4 text-[#025891] sm:h-5 sm:w-5" />
-              <h4 className="font-display text-lg font-bold text-[#061A2E] sm:text-xl">
-                {copy.educationTitle}
-              </h4>
-            </div>
-
-            {RESUME_DATA.education.map((edu, idx) => (
-              <div key={idx} className="mt-3.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h5 className="font-bold text-[#061A2E] sm:text-base">{edu.degree[locale]}</h5>
-                    <p className="text-xs font-medium text-[#024B7D] sm:text-sm">
-                      {edu.school[locale]}
-                    </p>
-                  </div>
-                  <span className="font-mono-tech text-xs font-semibold text-[#183D5D] shrink-0">
-                    {edu.period}
-                  </span>
-                </div>
-
-                <ul className="mt-3 space-y-1.5 text-xs leading-relaxed text-[#183D5D] sm:text-sm">
-                  {edu.details[locale].map((d, dIdx) => (
-                    <li key={dIdx} className="flex items-start gap-2">
-                      <span aria-hidden="true" className="text-[#025891] font-bold">
-                        —
-                      </span>
-                      <span>{d}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
         </div>
 
-        {/* Right Column (7 Cols): Real Production Websites (Problem -> Execution -> Outcome & Link) */}
-        <div className="cv-stagger-card rounded-2xl border border-[#061A2E]/14 bg-[#F3F9FE]/95 p-5 shadow-xs lg:col-span-7 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#061A2E]/10 pb-3">
-            <div className="flex items-center gap-2">
-              <Layers className="h-4 w-4 text-[#025891] sm:h-5 sm:w-5" />
+        {/* Right Column (7 Cols): FPT Software HCMC + Upwork Freelance + Live Production Projects */}
+        <div className="flex flex-col gap-6 lg:col-span-7">
+          {/* 1. Formal & Freelance Experience */}
+          <div
+            data-testid="cv-work-experience-card"
+            className="cv-stagger-card rounded-2xl border border-[#061A2E]/14 bg-[#F3F9FE]/95 p-5 shadow-xs sm:p-6"
+          >
+            <div className="flex items-center gap-2 border-b border-[#061A2E]/12 pb-3">
+              <Briefcase className="h-4 w-4 text-[#025891] sm:h-5 sm:w-5" />
               <h4 className="font-display text-lg font-bold text-[#061A2E] sm:text-xl">
-                {copy.projectsTitle}
+                {copy.experienceTitle}
               </h4>
             </div>
-            <span className="font-mono-tech text-xs font-semibold text-[#025891]">
-              {copy.viewLiveBadge}
-            </span>
+
+            <div className="mt-4 space-y-5">
+              {RESUME_DATA.workExperience.map((exp) => (
+                <article
+                  key={exp.id}
+                  data-testid={`cv-exp-${exp.id}`}
+                  className="rounded-xl border border-[#061A2E]/12 bg-white p-4 sm:p-5"
+                >
+                  <div className="flex flex-col justify-between gap-1 sm:flex-row sm:items-baseline">
+                    <div>
+                      <h5 className="font-display text-base font-bold text-[#061A2E] sm:text-lg">
+                        {exp.role[locale]}
+                      </h5>
+                      <p className="text-xs font-bold text-[#025891] sm:text-sm">{exp.company}</p>
+                    </div>
+                    <span className="font-mono-tech text-xs font-semibold text-[#991E0D] shrink-0">
+                      {exp.period[locale]}
+                    </span>
+                  </div>
+
+                  <div className="mt-2 space-y-1 text-xs text-[#183D5D]">
+                    <div>
+                      <strong className="text-[#061A2E]">{copy.workflowLabel}: </strong>
+                      <span>{exp.workflow[locale]}</span>
+                    </div>
+                    <div>
+                      <strong className="text-[#061A2E]">{copy.envLabel}: </strong>
+                      <span className="font-mono-tech text-[#024B7D]">{exp.environment}</span>
+                    </div>
+                  </div>
+
+                  <ul className="mt-3 space-y-1.5 text-xs leading-relaxed text-[#183D5D] sm:text-sm">
+                    {exp.bullets[locale].map((b, bIdx) => (
+                      <li key={bIdx} className="flex items-start gap-2">
+                        <span aria-hidden="true" className="text-[#025891] font-bold">
+                          —
+                        </span>
+                        <span>{b}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </article>
+              ))}
+            </div>
           </div>
 
-          <div className="mt-4 space-y-5">
-            {RESUME_DATA.projects.map((proj) => (
-              <article
-                key={proj.id}
-                data-testid={`cv-project-${proj.id}`}
-                className="rounded-xl border border-[#061A2E]/12 bg-white p-4 transition-colors hover:border-[#025891] sm:p-5"
-              >
-                <div className="flex flex-col justify-between gap-1.5 sm:flex-row sm:items-baseline">
-                  <div>
-                    <h5 className="font-display text-lg font-bold text-[#061A2E] sm:text-xl">
-                      {proj.name}
-                    </h5>
-                    <p className="text-xs font-semibold text-[#025891] sm:text-sm">
-                      {proj.role[locale]}
-                    </p>
+          {/* 2. Live Production Websites (Clickable Links) */}
+          <div className="cv-stagger-card rounded-2xl border border-[#061A2E]/14 bg-[#F3F9FE]/95 p-5 shadow-xs sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#061A2E]/12 pb-3">
+              <div className="flex items-center gap-2">
+                <Layers className="h-4 w-4 text-[#025891] sm:h-5 sm:w-5" />
+                <h4 className="font-display text-lg font-bold text-[#061A2E] sm:text-xl">
+                  {copy.projectsTitle}
+                </h4>
+              </div>
+              <span className="font-mono-tech text-xs font-semibold text-[#025891]">
+                {copy.viewLiveBadge}
+              </span>
+            </div>
+
+            <div className="mt-4 space-y-4">
+              {RESUME_DATA.projects.map((proj) => (
+                <article
+                  key={proj.id}
+                  data-testid={`cv-project-${proj.id}`}
+                  className="rounded-xl border border-[#061A2E]/12 bg-white p-4 transition-colors hover:border-[#025891] sm:p-5"
+                >
+                  <div className="flex flex-col justify-between gap-1.5 sm:flex-row sm:items-baseline">
+                    <div>
+                      <h5 className="font-display text-lg font-bold text-[#061A2E] sm:text-xl">
+                        {proj.name}
+                      </h5>
+                      <p className="text-xs font-semibold text-[#025891] sm:text-sm">
+                        {proj.role[locale]}
+                      </p>
+                    </div>
+
+                    <div className="font-mono-tech text-xs font-semibold text-[#183D5D] shrink-0">
+                      <span>Lighthouse {proj.lighthouseScore}/100</span>
+                      <span aria-hidden="true"> · </span>
+                      <span>{proj.loadTimeDisplay}</span>
+                      <span aria-hidden="true"> · </span>
+                      <span>{proj.fpsTarget} FPS</span>
+                    </div>
                   </div>
 
-                  {/* Verified Metrics Unboxed */}
-                  <div className="font-mono-tech text-xs font-semibold text-[#183D5D] shrink-0">
-                    <span>Lighthouse {proj.lighthouseScore}/100</span>
-                    <span aria-hidden="true"> · </span>
-                    <span>{proj.loadTimeDisplay}</span>
-                    <span aria-hidden="true"> · </span>
-                    <span>{proj.fpsTarget} FPS</span>
+                  <div className="mt-3 space-y-2 text-xs leading-relaxed text-[#183D5D] sm:text-sm">
+                    <div>
+                      <strong className="text-[#061A2E]">{copy.problemLabel}: </strong>
+                      <span>{proj.problem[locale]}</span>
+                    </div>
+                    <div>
+                      <strong className="text-[#061A2E]">{copy.executionLabel}: </strong>
+                      <span>{proj.execution[locale]}</span>
+                    </div>
+                    <div>
+                      <strong className="text-[#991E0D]">{copy.outcomeLabel}: </strong>
+                      <span className="font-medium text-[#061A2E]">{proj.outcome[locale]}</span>
+                    </div>
                   </div>
-                </div>
 
-                {/* Problem -> Execution -> Verified Outcome */}
-                <div className="mt-3.5 space-y-2.5 text-xs leading-relaxed text-[#183D5D] sm:text-sm">
-                  <div>
-                    <strong className="text-[#061A2E]">{copy.problemLabel}: </strong>
-                    <span>{proj.problem[locale]}</span>
-                  </div>
-                  <div>
-                    <strong className="text-[#061A2E]">{copy.executionLabel}: </strong>
-                    <span>{proj.execution[locale]}</span>
-                  </div>
-                  <div>
-                    <strong className="text-[#991E0D]">{copy.outcomeLabel}: </strong>
-                    <span className="font-medium text-[#061A2E]">{proj.outcome[locale]}</span>
-                  </div>
-                </div>
+                  <div className="mt-3.5 flex flex-wrap items-center gap-2.5 border-t border-[#061A2E]/8 pt-3">
+                    <a
+                      href={proj.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-testid={`cv-live-link-${proj.id}`}
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#025891] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#014675] whitespace-nowrap shrink-0 sm:text-sm"
+                    >
+                      <span>
+                        {copy.openLiveBtn} ({proj.displayUrl})
+                      </span>
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
 
-                {/* Clickable Live Website Links */}
-                <div className="mt-4 flex flex-wrap items-center gap-2.5 border-t border-[#061A2E]/8 pt-3.5">
-                  <a
-                    href={proj.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    data-testid={`cv-live-link-${proj.id}`}
-                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#025891] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#014675] whitespace-nowrap shrink-0 sm:text-sm"
-                  >
-                    <span>
-                      {copy.openLiveBtn} ({proj.displayUrl})
-                    </span>
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </a>
-
-                  <button
-                    type="button"
-                    onClick={scrollToComparison}
-                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#061A2E]/20 bg-[#F3F9FE] px-3.5 py-1.5 text-xs font-semibold text-[#061A2E] transition-colors hover:border-[#025891] hover:text-[#024B7D] whitespace-nowrap shrink-0 sm:text-sm"
-                  >
-                    <span>{copy.compareBtn}</span>
-                  </button>
-                </div>
-              </article>
-            ))}
+                    <button
+                      type="button"
+                      onClick={scrollToComparison}
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#061A2E]/20 bg-[#F3F9FE] px-3.5 py-1.5 text-xs font-semibold text-[#061A2E] transition-colors hover:border-[#025891] hover:text-[#024B7D] whitespace-nowrap shrink-0 sm:text-sm"
+                    >
+                      <span>{copy.compareBtn}</span>
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Embedded Clean 1-Page A4 Sheet for Browser Print / PDF Export */}
+      {/* Embedded ATS-Standard 1-Page A4 Printable PDF Sheet (Modeled after ITviec Recruiter-Suggested Template) */}
       <div data-testid="printable-cv-a4-sheet" className="printable-a4-sheet hidden print:block">
-        <div className="print-page bg-white p-5 text-[#0f172a]">
-          {/* Print Header with Circular Centered Avatar */}
-          <div className="flex items-center justify-between border-b-2 border-[#003b64] pb-3.5">
+        <div className="print-page bg-white text-[#0f172a]">
+          {/* Dark Navy ATS Header Banner (Exact print color preserved) */}
+          <div className="flex items-center justify-between bg-[#061A2E] px-5 py-4 text-white">
             <div className="flex items-center gap-4">
-              <div className="h-20 w-20 shrink-0 overflow-hidden rounded-full border-2 border-[#025891]">
+              <div className="h-20 w-20 shrink-0 overflow-hidden rounded-full border-2 border-[#38BDF8]">
                 <img
                   src={profile.avatarUrl}
                   alt={profile.fullName}
@@ -622,109 +665,114 @@ export function InteractiveCVSection({ embeddedInHero = false }: InteractiveCVSe
                 />
               </div>
               <div>
-                <h2 className="text-2xl font-bold tracking-tight text-[#003b64]">
+                <h2 className="text-xl font-bold tracking-tight text-white">
                   {profile.fullName}
                 </h2>
-                <p className="text-sm font-semibold text-slate-800">{profile.title[locale]}</p>
-                <p className="text-xs text-slate-600 mt-0.5">
-                  {copy.dobLabel}: {profile.birthDate} · {copy.hometownLabel}:{' '}
-                  {profile.hometown[locale]} · {RESUME_DATA.education[0].major[locale]}
+                <p className="text-xs font-semibold text-[#38BDF8]">{profile.title[locale]}</p>
+                <p className="mt-1 text-[10.5px] text-[#E8F3FC]">
+                  {copy.dobLabel}: {profile.birthDate} ({profile.gender[locale]}) ·{' '}
+                  {profile.workLocation[locale]}
                 </p>
               </div>
             </div>
 
-            <div className="text-right text-[11px] text-slate-700 space-y-0.5 font-mono">
+            <div className="text-right font-mono text-[10px] leading-relaxed text-[#E8F3FC]">
               <p>{profile.email}</p>
-              <p>{profile.portfolioDisplay}</p>
               <p>{profile.githubDisplay}</p>
+              <p>{profile.portfolioDisplay}</p>
             </div>
           </div>
 
-          {/* Summary */}
-          <div className="mt-3">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-[#003b64] border-b border-slate-300 pb-0.5">
-              {locale === 'vi' ? 'Mục Tiêu & Giá Trị Mang Lại' : 'Profile & Delivery Value'}
-            </h2>
-            <p className="mt-1 text-[11px] leading-relaxed text-slate-700">
-              {profile.summary[locale]}
-            </p>
-          </div>
+          <div className="px-5 py-3.5 space-y-2.5">
+            {/* 1. Career Objective */}
+            <section>
+              <h3 className="border-b border-[#061A2E] pb-0.5 text-[11px] font-bold uppercase tracking-wider text-[#061A2E]">
+                {copy.objectiveTitle}
+              </h3>
+              <p className="mt-1 text-[9.5px] leading-snug text-slate-800">
+                {profile.careerObjective.shortTerm[locale]}
+              </p>
+              <p className="mt-0.5 text-[9.5px] leading-snug text-slate-700">
+                {profile.careerObjective.longTerm[locale]}
+              </p>
+            </section>
 
-          {/* 2-Column Clean A4 Body */}
-          <div className="mt-3 grid grid-cols-12 gap-5">
-            {/* Left (5 Cols): Outcomes & Education */}
-            <div className="col-span-5 space-y-3">
-              <div>
-                <h2 className="text-xs font-bold uppercase tracking-wider text-[#003b64] border-b border-slate-300 pb-0.5">
-                  {copy.capabilitiesTitle}
-                </h2>
-                <div className="mt-1.5 space-y-2">
-                  {RESUME_DATA.capabilities.map((cap, i) => (
-                    <div key={i} className="text-[10.5px]">
-                      <div className="font-bold text-slate-900">{cap.title[locale]}</div>
-                      <div className="font-mono text-[9.5px] text-[#025891]">{cap.proofMetric}</div>
-                      <p className="text-slate-600 leading-snug">{cap.summary[locale]}</p>
-                    </div>
-                  ))}
+            {/* 2. Education */}
+            <section>
+              <h3 className="border-b border-[#061A2E] pb-0.5 text-[11px] font-bold uppercase tracking-wider text-[#061A2E]">
+                {copy.educationTitle}
+              </h3>
+              {RESUME_DATA.education.map((edu, i) => (
+                <div key={i} className="mt-1 text-[9.5px]">
+                  <div className="flex justify-between font-bold text-slate-900">
+                    <span>
+                      {edu.school[locale]} — {edu.degree[locale]}
+                    </span>
+                    <span className="font-mono text-slate-700">{edu.period}</span>
+                  </div>
+                  <p className="text-slate-700 leading-snug">{edu.details[locale][0]}</p>
                 </div>
-              </div>
+              ))}
+            </section>
 
-              <div>
-                <h2 className="text-xs font-bold uppercase tracking-wider text-[#003b64] border-b border-slate-300 pb-0.5">
-                  {copy.educationTitle}
-                </h2>
-                {RESUME_DATA.education.map((edu, i) => (
-                  <div key={i} className="mt-1.5 text-[10.5px]">
-                    <div className="font-bold text-slate-900">{edu.degree[locale]}</div>
-                    <div className="text-slate-700">
-                      {edu.school[locale]} ({edu.period})
+            {/* 3. Work Experience */}
+            <section>
+              <h3 className="border-b border-[#061A2E] pb-0.5 text-[11px] font-bold uppercase tracking-wider text-[#061A2E]">
+                {copy.experienceTitle}
+              </h3>
+              <div className="mt-1 space-y-2">
+                {RESUME_DATA.workExperience.map((exp) => (
+                  <div key={exp.id} className="text-[9.5px]">
+                    <div className="flex justify-between font-bold text-slate-900">
+                      <span>
+                        {exp.role[locale]} · {exp.company}
+                      </span>
+                      <span className="font-mono text-[#003b64]">{exp.period[locale]}</span>
                     </div>
-                    <ul className="mt-1 space-y-0.5 text-[10px] text-slate-600">
-                      {edu.details[locale].map((d, j) => (
-                        <li key={j}>— {d}</li>
+                    <div className="text-[9px] font-mono text-slate-600">
+                      {exp.workflow[locale]} | {exp.environment}
+                    </div>
+                    <ul className="mt-0.5 space-y-0.5 text-slate-800 leading-tight">
+                      {exp.bullets[locale].map((b, idx) => (
+                        <li key={idx}>• {b}</li>
                       ))}
                     </ul>
                   </div>
                 ))}
               </div>
-            </div>
+            </section>
 
-            {/* Right (7 Cols): Verified Live Production Websites */}
-            <div className="col-span-7">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-[#003b64] border-b border-slate-300 pb-0.5">
-                {copy.projectsTitle}
-              </h2>
-              <div className="mt-1.5 space-y-2.5">
-                {RESUME_DATA.projects.map((proj) => (
-                  <div key={proj.id} className="text-[10.5px]">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="font-bold text-slate-900">
-                        {proj.name} ({proj.url})
-                      </span>
-                      <span className="font-mono text-[9.5px] text-[#003b64] shrink-0">
-                        {proj.lighthouseScore}/100 · {proj.loadTimeDisplay}
-                      </span>
-                    </div>
-                    <div className="text-[10px] font-semibold text-slate-700">
-                      {proj.role[locale]}
-                    </div>
-                    <div className="mt-0.5 text-[10px] text-slate-600 leading-snug">
-                      <strong>{copy.problemLabel}:</strong> {proj.problem[locale]}
-                    </div>
-                    <div className="text-[10px] text-slate-600 leading-snug">
-                      <strong>{copy.executionLabel}:</strong> {proj.execution[locale]}
-                    </div>
-                    <div className="text-[10px] font-medium text-slate-900 leading-snug">
-                      <strong>{copy.outcomeLabel}:</strong> {proj.outcome[locale]}
-                    </div>
+            {/* 4. ATS Skills Grid */}
+            <section>
+              <h3 className="border-b border-[#061A2E] pb-0.5 text-[11px] font-bold uppercase tracking-wider text-[#061A2E]">
+                {copy.atsSkillsTitle}
+              </h3>
+              <div className="mt-1 grid grid-cols-2 gap-x-4 gap-y-1 text-[9px] leading-snug">
+                {RESUME_DATA.atsSkillGroups.map((group, idx) => (
+                  <div key={idx}>
+                    <strong className="text-[#003b64]">{group.category[locale]}: </strong>
+                    <span className="text-slate-800">{group.items[locale]}</span>
                   </div>
                 ))}
               </div>
-            </div>
-          </div>
+            </section>
 
-          <div className="mt-3 border-t border-slate-300 pt-1.5 text-center text-[9px] text-slate-500">
-            Hoàng Đăng Quang · 07/10/2004 · Nha Trang · Khoa học Máy tính · {profile.portfolioDisplay}
+            {/* 5. Live Production Projects */}
+            <section>
+              <h3 className="border-b border-[#061A2E] pb-0.5 text-[11px] font-bold uppercase tracking-wider text-[#061A2E]">
+                {copy.projectsTitle}
+              </h3>
+              <div className="mt-1 grid grid-cols-2 gap-3 text-[9px] leading-snug">
+                {RESUME_DATA.projects.slice(0, 2).map((proj) => (
+                  <div key={proj.id}>
+                    <div className="font-bold text-slate-900">
+                      {proj.name} ({proj.url})
+                    </div>
+                    <div className="text-slate-700">{proj.outcome[locale]}</div>
+                  </div>
+                ))}
+              </div>
+            </section>
           </div>
         </div>
       </div>

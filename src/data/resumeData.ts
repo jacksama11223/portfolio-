@@ -15,10 +15,20 @@ export interface ResumeProject {
   figmaFidelity: number;
 }
 
-export interface ExecutionCapability {
-  title: { vi: string; en: string };
-  proofMetric: string;
-  summary: { vi: string; en: string };
+export interface AtsSkillGroup {
+  category: { vi: string; en: string };
+  items: { vi: string; en: string };
+}
+
+export interface WorkExperienceEntry {
+  id: string;
+  role: { vi: string; en: string };
+  company: string;
+  period: { vi: string; en: string };
+  location: { vi: string; en: string };
+  workflow: { vi: string; en: string };
+  environment: string;
+  bullets: { vi: string[]; en: string[] };
 }
 
 export interface EducationItem {
@@ -34,79 +44,51 @@ export const RESUME_DATA = {
     fullName: 'Hoàng Đăng Quang',
     alias: 'JackDEV',
     birthDate: '07/10/2004',
+    gender: { vi: 'Nam', en: 'Male' },
     hometown: {
       vi: 'Nha Trang, Khánh Hòa',
       en: 'Nha Trang, Khanh Hoa',
     },
+    workLocation: {
+      vi: 'TP. Hồ Chí Minh / Nha Trang (Sẵn sàng On-site, Hybrid & Remote)',
+      en: 'Ho Chi Minh City / Nha Trang (On-site, Hybrid & Remote Ready)',
+    },
     title: {
-      vi: 'Kỹ Sư Phần Mềm · Khoa Học Máy Tính',
-      en: 'Software Engineer · Computer Science',
+      vi: 'Full-Stack Web Developer (Fresher / Junior) · Khoa Học Máy Tính',
+      en: 'Full-Stack Web Developer (Fresher / Junior) · Computer Science',
     },
     subTitle: {
-      vi: 'Biến ý tưởng & bản vẽ thành sản phẩm web thực tế đạt 98–99/100 hiệu năng',
-      en: 'Turning designs into live production web apps scoring 98–99/100 Lighthouse',
+      vi: 'Kiến trúc Microservices · REST API · MySQL & React/WebGL 60 FPS',
+      en: 'Microservices · REST API · MySQL & 60 FPS React/WebGL Production',
     },
     email: 'jacktayden@gmail.com',
     github: 'https://github.com/jacksama11223',
     githubDisplay: 'github.com/jacksama11223',
     portfolio: 'https://jackdev-seven.vercel.app/',
     portfolioDisplay: 'jackdev-seven.vercel.app',
-    location: {
-      vi: 'Quê quán: Nha Trang · Sẵn sàng Remote & On-site',
-      en: 'Hometown: Nha Trang · Available Remote & On-site',
-    },
+    upworkLabel: 'Upwork Freelance Developer',
     avatarUrl: '/assets/aistudio/6ced7290-08bc-48a8-b2eb-3d16aa6f4e8f_04fb65eb.jfif',
-    summary: {
-      vi: 'Sinh ngày 07/10/2004 tại Nha Trang, theo học ngành Khoa học Máy tính. Tôi tập trung trực tiếp vào hiệu quả sản phẩm cuối: tự tay thiết kế, code và vận hành hoàn chỉnh các website thực tế đang chạy trên mạng, tải dưới 1 giây và giữ độ mượt 60 FPS trên cả máy tính lẫn điện thoại.',
-      en: 'Born 07/10/2004 in Nha Trang, majoring in Computer Science. Focused strictly on real-world product delivery: engineering and shipping live production websites that load in under 1 second and maintain 60 FPS across desktop and mobile.',
+    careerObjective: {
+      shortTerm: {
+        vi: 'Ngắn hạn (1–2 năm): Tham gia đội ngũ kỹ thuật phát triển sản phẩm Web & Backend/Full-Stack theo quy trình Agile/Scrum; vận dụng kinh nghiệm thực tế tại FPT Software Sài Gòn và dự án Upwork để tối ưu REST API, Microservices, cơ sở dữ liệu MySQL và giao diện đạt chuẩn 98–99/100 hiệu năng.',
+        en: 'Short-term (1–2 yrs): Contribute to production Full-Stack & Backend systems under Agile/Scrum workflows, leveraging FPT Software HCMC and Upwork experience across REST APIs, Microservices, MySQL optimization, and high-performance interfaces.',
+      },
+      longTerm: {
+        vi: 'Dài hạn (3–5 năm): Phát triển thành Senior Software Engineer / System Architect có năng lực thiết kế hệ thống phân tán chịu tải cao, chuẩn hóa CI/CD, bảo mật và dẫn dắt kỹ thuật cho các sản phẩm quy mô lớn.',
+        en: 'Long-term (3–5 yrs): Grow into a Senior Software Engineer / System Architect designing scalable distributed systems, automated CI/CD pipelines, and leading core technical architecture.',
+      },
     },
   },
-
-  capabilities: [
-    {
-      title: {
-        vi: 'Biến thiết kế thành web chạy thật dưới 1 giây',
-        en: 'Design to Sub-Second Live Web Apps',
-      },
-      proofMetric: '99.8% Figma · 0.5s Load',
-      summary: {
-        vi: 'Chuyển bản vẽ thành giao diện hoàn chỉnh chuẩn từng chi tiết, tối ưu dung lượng tải trang dưới 0.6s và đạt 98–99/100 điểm hiệu năng thực tế.',
-        en: 'Translate Figma specs into complete, pixel-faithful web interfaces loading under 0.6s with audited 98–99/100 Lighthouse scores.',
-      },
-    },
-    {
-      title: {
-        vi: 'Xây dựng ứng dụng tương tác & đồ họa 60 FPS',
-        en: 'Interactive Apps & Smooth 60 FPS Graphics',
-      },
-      proofMetric: '60 FPS · Zero Context Leak',
-      summary: {
-        vi: 'Giải quyết bài toán game trình duyệt và 3D mượt mà không giật lag hay trắng trang nhờ quản lý vòng lặp render và bộ nhớ GPU khoa học.',
-        en: 'Deliver lag-free browser games and 3D spatial scenes without freezes or blank screens via disciplined GPU memory & render loops.',
-      },
-    },
-    {
-      title: {
-        vi: 'Tự chủ hoàn thiện sản phẩm từ giao diện tới dữ liệu',
-        en: 'End-to-End Product Ownership',
-      },
-      proofMetric: '100% Live Deployment',
-      summary: {
-        vi: 'Chủ động làm việc từ lúc lên cấu trúc dữ liệu, kết nối lưu trữ thời gian thực, xử lý gửi email tự động đến lúc deploy chạy ổn định trên Vercel.',
-        en: 'Own full delivery lifecycle from data modeling, real-time storage, and automated notifications to live Vercel production.',
-      },
-    },
-  ] as ExecutionCapability[],
 
   education: [
     {
       degree: {
-        vi: 'Khoa học Máy tính (Computer Science)',
-        en: 'Bachelor in Computer Science',
+        vi: 'Cử nhân Khoa học Máy tính (Computer Science)',
+        en: 'Bachelor of Computer Science',
       },
       school: {
-        vi: 'Chương trình Đào tạo Kỹ sư Công nghệ & Khoa học Máy tính',
-        en: 'Computer Science Engineering Program',
+        vi: 'Đại học Thái Bình Dương (Pacific Ocean University)',
+        en: 'Pacific Ocean University (Đại học Thái Bình Dương)',
       },
       period: '2022 – 2026',
       major: {
@@ -115,39 +97,171 @@ export const RESUME_DATA = {
       },
       details: {
         vi: [
-          'Áp dụng tư duy Cấu trúc dữ liệu & Giải thuật để tối ưu tốc độ phản hồi và xử lý trạng thái ứng dụng lớn.',
-          'Ứng dụng toán học không gian 3D và tối ưu tài nguyên đồ họa giúp web chạy nhẹ trên thiết bị cấu hình thấp.',
+          'Nền tảng Khoa học Máy tính: Cấu trúc dữ liệu & Giải thuật (DSA), Lập trình hướng đối tượng (OOP), Hệ quản trị Cơ sở dữ liệu quan hệ (MySQL), Mạng máy tính & Đồ họa 3D.',
+          'Kết hợp song song việc học tại Đại học Thái Bình Dương với thực chiến doanh nghiệp tại FPT Software Sài Gòn và làm dự án quốc tế trên Upwork.',
         ],
         en: [
-          'Apply Data Structures & Algorithms to keep complex application state transitions fast and predictable.',
-          'Use 3D spatial math and asset compression to maintain smooth frame rates even on budget hardware.',
+          'Core CS foundations: Data Structures & Algorithms, OOP, Relational Databases (MySQL), Computer Networks, and 3D Graphics.',
+          'Combined academic study at Pacific Ocean University with enterprise experience at FPT Software HCMC and international Upwork freelance delivery.',
         ],
       },
     },
   ] as EducationItem[],
+
+  workExperience: [
+    {
+      id: 'fpt-software',
+      role: {
+        vi: 'Software Developer (Thực tập & Dự án Doanh nghiệp)',
+        en: 'Software Developer (Enterprise Internship & Project Delivery)',
+      },
+      company: 'FPT Software Sài Gòn (TP. Hồ Chí Minh)',
+      period: {
+        vi: 'Tháng 04 – Tháng 11',
+        en: 'April – November',
+      },
+      location: {
+        vi: 'TP. Hồ Chí Minh',
+        en: 'Ho Chi Minh City',
+      },
+      workflow: {
+        vi: 'Agile / Scrum · Daily Standup · Sprint Review · Git Flow',
+        en: 'Agile / Scrum · Daily Standup · Sprint Review · Git Flow',
+      },
+      environment: 'REST API · Microservices · MySQL · JWT · Docker · Git · Jira',
+      bullets: {
+        vi: [
+          'Tham gia phát triển và bảo trì module web doanh nghiệp theo quy trình Agile/Scrum, phối hợp chặt chẽ cùng BA, QA và Team Lead trên Jira/Confluence.',
+          'Thiết kế và tích hợp RESTful API chuẩn bảo mật (JWT / RBAC), tách dịch vụ theo tư duy Microservices và tối ưu truy vấn cơ sở dữ liệu MySQL.',
+          'Thực hiện kiểm thử đơn vị (Unit Test), xử lý log lỗi hệ thống và review code theo chuẩn clean code, giúp rút ngắn thời gian bàn giao Sprint.',
+        ],
+        en: [
+          'Built and maintained enterprise web modules in an Agile/Scrum team, collaborating closely with BAs, QA, and Tech Leads via Jira/Confluence.',
+          'Developed secure RESTful APIs (JWT / RBAC), structured modular Microservices communication, and tuned MySQL queries & indexing.',
+          'Authored Unit Tests, handled structured error logging, and participated in peer code reviews to keep Sprint deliverables reliable.',
+        ],
+      },
+    },
+    {
+      id: 'upwork-freelance',
+      role: {
+        vi: 'Freelance Full-Stack Web Developer',
+        en: 'Freelance Full-Stack Web Developer',
+      },
+      company: 'Upwork & Khách hàng Trực tiếp (Quốc tế / Việt Nam)',
+      period: {
+        vi: '2024 – Hiện tại',
+        en: '2024 – Present',
+      },
+      location: {
+        vi: 'Remote · Toàn cầu',
+        en: 'Remote · Worldwide',
+      },
+      workflow: {
+        vi: 'Làm việc trực tiếp với khách hàng · Phân tích yêu cầu · Deploy Vercel / Cloud',
+        en: 'Direct Client Scoping · Spec-to-Production · Vercel / Cloud CI/CD',
+      },
+      environment: 'React · TypeScript · Node.js · Express · MySQL · Firestore · Tailwind',
+      bullets: {
+        vi: [
+          'Nhận yêu cầu và triển khai trọn gói website thực tế trên Upwork từ khâu phân tích nghiệp vụ, thiết kế dữ liệu đến vận hành production.',
+          'Chuyển đổi thiết kế Figma chuẩn 99.6–99.8% sang ứng dụng web tải trang dưới 0.6s, đạt điểm Lighthouse 98–99/100 (Hậu Tận Thế, Duc English).',
+          'Xây dựng API backend (Node.js/Express), hệ thống lưu trữ MySQL/Firestore, phân quyền admin và thông báo email tự động.',
+        ],
+        en: [
+          'Scoped and delivered end-to-end client websites on Upwork from requirements gathering and database design to live Vercel deployment.',
+          'Translated Figma specs at 99.6–99.8% fidelity into sub-0.6s web apps scoring 98–99/100 Lighthouse (Hậu Tận Thế, Duc English).',
+          'Implemented Node.js/Express REST backends, MySQL/Firestore persistence, role-guarded admin workspaces, and automated SMTP alerts.',
+        ],
+      },
+    },
+  ] as WorkExperienceEntry[],
+
+  atsSkillGroups: [
+    {
+      category: {
+        vi: 'Ngôn ngữ & Nền tảng cốt lõi',
+        en: 'Languages & CS Core',
+      },
+      items: {
+        vi: 'TypeScript, JavaScript (ESNext), Java Core (OOP, Collections, Lambda, Multithreading), Python, HTML5 / CSS3, Cấu trúc dữ liệu & Giải thuật',
+        en: 'TypeScript, JavaScript (ESNext), Java Core (OOP, Collections, Lambda, Multithreading), Python, HTML5 / CSS3, Data Structures & Algorithms',
+      },
+    },
+    {
+      category: {
+        vi: 'Backend, REST API & Microservices',
+        en: 'Backend, REST API & Microservices',
+      },
+      items: {
+        vi: 'RESTful API Design, Kiến trúc Microservices, Node.js, Express, JWT Authentication & RBAC, ORM / Query Builder, SOLID & Refactoring',
+        en: 'RESTful API Design, Microservices Architecture, Node.js, Express, JWT Auth & RBAC, ORM / Query Builders, SOLID & Refactoring',
+      },
+    },
+    {
+      category: {
+        vi: 'Cơ sở dữ liệu & Caching',
+        en: 'Databases & Caching',
+      },
+      items: {
+        vi: 'MySQL (Thiết kế quan hệ, Indexing, Joins, Tối ưu truy vấn), PostgreSQL, Firebase Firestore (NoSQL Real-time), Redis Caching',
+        en: 'MySQL (Relational Modeling, Indexing, Joins, Query Tuning), PostgreSQL, Firebase Firestore (NoSQL Real-time), Redis Caching',
+      },
+    },
+    {
+      category: {
+        vi: 'Frontend & Đồ họa Web 60 FPS',
+        en: 'Frontend & 60 FPS Web Graphics',
+      },
+      items: {
+        vi: 'React, Tailwind CSS, Figma-to-Code (chuẩn 99.8%), Three.js / WebGL 2.0, GLSL Shaders, GSAP ScrollTrigger, Recharts',
+        en: 'React, Tailwind CSS, Figma-to-Code (99.8% accuracy), Three.js / WebGL 2.0, GLSL Shaders, GSAP ScrollTrigger, Recharts',
+      },
+    },
+    {
+      category: {
+        vi: 'Kiểm thử, DevOps & Quy trình',
+        en: 'Testing, DevOps & Agile Tools',
+      },
+      items: {
+        vi: 'Unit Test (JUnit / Playwright E2E), Docker, Linux, CI/CD, Git / GitHub, Jira / Confluence, Notion, Scrum / Agile',
+        en: 'Unit Testing (JUnit / Playwright E2E), Docker, Linux, CI/CD, Git / GitHub, Jira / Confluence, Notion, Scrum / Agile',
+      },
+    },
+    {
+      category: {
+        vi: 'Kỹ năng mềm & Ngoại ngữ',
+        en: 'Soft Skills & Languages',
+      },
+      items: {
+        vi: 'Giao tiếp khách hàng quốc tế (Upwork), Tư duy hệ thống & Giải quyết vấn đề, Tài liệu hóa kỹ thuật, Tiếng Anh (đọc tài liệu & giao tiếp công việc)',
+        en: 'International Client Communication (Upwork), System Thinking & Problem-Solving, Technical Documentation, English (Technical & Work Proficiency)',
+      },
+    },
+  ] as AtsSkillGroup[],
 
   projects: [
     {
       id: 'hau-tan-the',
       name: 'Hậu Tận Thế',
       role: {
-        vi: 'Thiết kế & Lập trình Trọn gói · Web Game Sinh tồn',
-        en: 'Sole Architect & Developer · Web Survival Game',
+        vi: 'Full-Stack & WebGL Developer (Sản phẩm thật)',
+        en: 'Full-Stack & WebGL Developer (Live Production)',
       },
       period: '2026',
       url: 'https://hautanthe.vercel.app/',
       displayUrl: 'hautanthe.vercel.app',
       problem: {
-        vi: 'Tạo một game sinh tồn chạy thẳng trên trình duyệt mà người chơi không phải tải file cài đặt, giữ được nhịp tương tác nhanh trên cả điện thoại.',
-        en: 'Build an engaging browser-native survival game requiring zero installation while staying responsive on mobile touchscreens.',
+        vi: 'Tạo game sinh tồn chạy thẳng trên trình duyệt không cần cài đặt, giữ nhịp tương tác mượt trên cả di động.',
+        en: 'Build a browser-native survival game requiring zero installation while staying responsive on mobile touchscreens.',
       },
       execution: {
-        vi: 'Thiết kế vòng lặp trạng thái game gọn nhẹ, sắp xếp HUD sinh tồn rõ ràng dễ bấm và nén tài nguyên hình ảnh để mở lên là chơi ngay.',
-        en: 'Engineered deterministic survival resource loops, crisp high-contrast HUD controls, and lightweight image assets for instant start.',
+        vi: 'Xây dựng vòng lặp trạng thái game gọn nhẹ, HUD sinh tồn trực quan và tối ưu asset để mở lên là chơi ngay.',
+        en: 'Engineered deterministic survival resource loops, crisp high-contrast HUD controls, and lightweight assets for instant start.',
       },
       outcome: {
-        vi: 'Chạy ổn định trực tiếp tại hautanthe.vercel.app · Tải trang 0.6s · Đạt 98/100 Lighthouse · Duy trì 60 FPS liên tục.',
-        en: 'Live in production at hautanthe.vercel.app · 0.6s load time · 98/100 Lighthouse score · Steady 60 FPS gameplay.',
+        vi: 'Chạy thực tế tại hautanthe.vercel.app · Tải trang 0.6s · 98/100 Lighthouse · Duy trì 60 FPS.',
+        en: 'Live at hautanthe.vercel.app · 0.6s load · 98/100 Lighthouse · Steady 60 FPS.',
       },
       lighthouseScore: 98,
       loadTimeSec: 0.6,
@@ -159,23 +273,23 @@ export const RESUME_DATA = {
       id: 'duc-english',
       name: 'Duc English',
       role: {
-        vi: 'Phát triển Chính · Nền tảng Luyện TOEIC 4 Kỹ năng',
-        en: 'Lead Product Engineer · 4-Skill TOEIC Platform',
+        vi: 'Lead Frontend & PWA Engineer (Sản phẩm thật)',
+        en: 'Lead Frontend & PWA Engineer (Live Production)',
       },
       period: '2026',
       url: 'https://ducenglish.vercel.app',
       displayUrl: 'ducenglish.vercel.app',
       problem: {
-        vi: 'Người học TOEIC cần một ứng dụng nghe chép chính tả, luyện từ vựng lặp lại ngắt quãng (FSRS) và chấm điểm ngay mà không bị rối giao diện.',
-        en: 'TOEIC learners needed an all-in-one dictation, FSRS spaced-repetition vocabulary, and instant scoring app free of visual clutter.',
+        vi: 'Người học TOEIC cần web luyện nghe chép chính tả, học 600 từ vựng FSRS và chấm điểm tức thì không rối mắt.',
+        en: 'TOEIC learners needed an all-in-one dictation, FSRS vocabulary, and instant scoring app free of clutter.',
       },
       execution: {
-        vi: 'Chuyển giao chuẩn xác 99.8% từ thiết kế Figma, tích hợp trình phát audio sóng âm phản hồi tức thì và hỗ trợ cài đặt PWA học offline.',
-        en: 'Translated Figma layouts at 99.8% precision, integrated low-latency waveform dictation audio, and enabled installable PWA study caching.',
+        vi: 'Chuyển giao chuẩn 99.8% từ Figma, tích hợp audio player sóng âm thời gian thực và cài đặt PWA học offline.',
+        en: 'Translated Figma specs at 99.8% fidelity, integrated low-latency waveform audio, and enabled PWA offline study.',
       },
       outcome: {
-        vi: 'Đang phục vụ người học tại ducenglish.vercel.app · Tải trang 0.5s · Đạt 99/100 Lighthouse · Bàn giao hoàn chỉnh trong 8 ngày.',
-        en: 'Serving learners live at ducenglish.vercel.app · 0.5s load time · 99/100 Lighthouse · Shipped in 8 days.',
+        vi: 'Hoạt động tại ducenglish.vercel.app · Tải 0.5s · 99/100 Lighthouse · Bàn giao trong 8 ngày.',
+        en: 'Live at ducenglish.vercel.app · 0.5s load · 99/100 Lighthouse · Shipped in 8 days.',
       },
       lighthouseScore: 99,
       loadTimeSec: 0.5,
@@ -187,23 +301,23 @@ export const RESUME_DATA = {
       id: 'jackdev-portfolio',
       name: 'JackDEV Studio & Globe',
       role: {
-        vi: 'Tác giả Toàn hệ thống · Portfolio 3D & Phòng Kiểm chứng',
-        en: 'Full-Stack Author · 3D Studio & Verification Lab',
+        vi: 'System Architect & Full-Stack Author',
+        en: 'System Architect & Full-Stack Author',
       },
       period: '2026',
       url: 'https://jackdev-seven.vercel.app/',
       displayUrl: 'jackdev-seven.vercel.app',
       problem: {
-        vi: 'Nhiều trang web 3D đẹp nhưng nặng nề, dễ bị trắng trang trên máy yếu và nhà tuyển dụng khó xem nhanh CV hay kiểm chứng sản phẩm thật.',
-        en: 'Creative 3D sites often lag or go blank on low-end GPUs while burying recruiter essentials like live proof and printable CVs.',
+        vi: 'Web 3D thường nặng và nhà tuyển dụng khó xem nhanh CV ATS hay kiểm chứng sản phẩm chạy thật.',
+        en: 'Creative 3D sites often lag while burying recruiter essentials like ATS resumes and live production proof.',
       },
       execution: {
-        vi: 'Xây dựng quả địa cầu 3D có cơ chế tự hạ tải thông minh bảo vệ chống trắng trang, kèm phòng so sánh Figma ↔ Web và CV A4 in trực tiếp.',
-        en: 'Built an adaptive 3D globe with automatic WebGL context-loss recovery, live Figma vs Web inspection lab, and 1-page printable A4 CV.',
+        vi: 'Dựng quả địa cầu 3D tự hạ tải thông minh, phòng đối chiếu Figma ↔ Web và CV chuẩn ATS in gọn 1 trang A4.',
+        en: 'Built an adaptive 3D globe, live Figma ↔ Web comparison lab, and 1-page printable ATS A4 resume.',
       },
       outcome: {
-        vi: 'Đạt 98/100 Lighthouse · Tải 0.8s · Mở trực tiếp 2 website thật ngay bên trong không gian kiểm chứng.',
-        en: 'Audited 98/100 Lighthouse · 0.8s load · Embeds both live production websites for instant recruiter inspection.',
+        vi: '98/100 Lighthouse · Tải 0.8s · Tích hợp đầy đủ API gửi mail, quản trị Firestore & kiểm thử E2E.',
+        en: '98/100 Lighthouse · 0.8s load · Full SMTP API, Firestore admin, and automated Playwright verification.',
       },
       lighthouseScore: 98,
       loadTimeSec: 0.8,
