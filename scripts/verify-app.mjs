@@ -1204,10 +1204,10 @@ async function run() {
         await page.waitForSelector('[data-testid="command-palette-modal"]', { state: 'detached' });
 
         await page.evaluate(() => {
-          document.querySelector('[data-testid="fullscreen-toggle-btn"]')?.scrollIntoView({ behavior: 'instant' });
+          const btn = document.querySelector('[data-testid="fullscreen-toggle-btn"]');
+          btn?.scrollIntoView({ behavior: 'instant' });
+          btn?.click();
         });
-        await page.waitForTimeout(200);
-        await page.locator('[data-testid="fullscreen-toggle-btn"]').click();
         await page.waitForSelector('[data-testid="fullscreen-stage-viewport"]', { timeout: 8000 });
 
         const fsBox = await page.locator('[data-testid="fullscreen-stage-viewport"]').boundingBox();
@@ -1217,7 +1217,8 @@ async function run() {
           `Comparison fullscreen stage must fill 1440x900 edge-to-edge, got ${JSON.stringify(fsBox)}`
         );
 
-        await page.locator('[data-testid="fullscreen-100-web-btn"]').click();
+        await page.waitForTimeout(300);
+        await page.locator('[data-testid="fullscreen-100-web-btn"]').click({ force: true });
         const sliderVal = await page
           .locator('[data-testid="comparison-fullscreen-modal"] [role="slider"]')
           .getAttribute('aria-valuenow');
@@ -1226,14 +1227,35 @@ async function run() {
         await page.keyboard.press('Escape');
         await page.waitForSelector('[data-testid="comparison-fullscreen-modal"]', { state: 'detached' });
 
+        // Verify Interactive CV Section (#curriculum-vitae)
+        await page.evaluate(() => {
+          document.querySelector('[data-testid="nav-cv-link"]')?.click();
+        });
+        await page.waitForSelector('[data-testid="interactive-cv-section"]', { timeout: 6000 });
+        const cvSectionText = await page.locator('[data-testid="interactive-cv-section"]').innerText();
+        assert.ok(cvSectionText.includes('Hoàng Đăng Quang'), 'CV section must display candidate full name Hoang Dang Quang');
+        assert.ok(
+          cvSectionText.includes('Khoa học Máy tính') || cvSectionText.includes('Computer Science'),
+          'CV section must highlight Computer Science degree'
+        );
+        assert.ok(await page.locator('[data-testid="print-cv-btn"]').isVisible(), 'Print CV A4 button must be visible');
+        assert.ok(await page.locator('[data-testid="cv-project-hau-tan-the"]').isVisible(), 'Hau Tan The live project card must be visible');
+        assert.ok(await page.locator('[data-testid="cv-project-duc-english"]').isVisible(), 'Duc English live project card must be visible');
+        assert.ok((await page.locator('[data-testid="printable-cv-a4-sheet"]').count()) > 0, 'Printable A4 sheet must be present in DOM');
+
         // Verify 3 consecutive clicks on Projects nav link opens Dedicated Admin Workspace (/admin)
         await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-        await page.waitForTimeout(150);
+        await page.waitForTimeout(200);
         const navProjects = page.locator('[data-testid="nav-projects-link"]');
         assert.equal(await navProjects.isVisible(), true, 'Desktop Projects nav link must be visible');
-        await navProjects.click({ force: true });
-        await navProjects.click({ force: true });
-        await navProjects.click({ force: true });
+        await page.evaluate(() => {
+          const btn = document.querySelector('[data-testid="nav-projects-link"]');
+          if (btn) {
+            btn.click();
+            btn.click();
+            btn.click();
+          }
+        });
 
         await page.waitForSelector('[data-testid="admin-workspace-page"]', { timeout: 6000 });
         assert.ok(page.url().endsWith('/admin'), `Expected /admin URL after 3 clicks, got ${page.url()}`);

@@ -20,42 +20,48 @@ export function RecruiterDossierModal({ projects }: RecruiterDossierModalProps) 
 
   const plainTextCv =
     locale === 'vi'
-      ? `JACKDEV — SENIOR FRONTEND & PRODUCT UI ENGINEER
-Email: jacktayden@gmail.com | Địa điểm: Nha Trang & TP.HCM (Remote / Hybrid)
+      ? `HOÀNG ĐĂNG QUANG (JACKDEV) — KỸ SƯ PHẦN MỀM · KHOA HỌC MÁY TÍNH
+Email: jacktayden@gmail.com | Địa điểm: TP.HCM & Nha Trang (Remote / On-site / Hybrid)
+Học vấn: Cử nhân Khoa học Máy tính (Computer Science)
 
 TÓM TẮT NĂNG LỰC
-- Hơn 5 năm phát triển ứng dụng React, TypeScript và kiến trúc giao diện doanh nghiệp (B2B SaaS, Dashboard, RBAC, Design System).
+- Cử nhân Khoa học Máy tính với tư duy thuật toán vững chắc và chuyên sâu phát triển ứng dụng React, TypeScript và WebGL 3D 60 FPS.
 - Chuyên chuyển đổi hệ thống thiết kế Figma thành mã nguồn sạch đạt chuẩn Lighthouse 99/100, tốc độ tải < 1.0s.
 
 KỸ NĂNG CHUYÊN MÔN
-- Core Frontend: React 19, TypeScript, Tailwind CSS v4, Zustand, TanStack Query & TanStack Table.
-- Forms & Analytics: React Hook Form, Zod schema validation, Recharts, Command-K (cmdk).
-- Motion & 3D Graphics: GSAP ScrollTrigger, Lenis, Three.js, React Three Fiber, GLSL Shaders.
-- Backend & Cloud: Node.js, Express, Vercel Serverless API, Firebase Auth & Firestore.
+- Core Frontend: React, TypeScript, Tailwind CSS, Zustand, TanStack Query.
+- 3D & Creative: Three.js, React Three Fiber, GLSL Shaders, GSAP ScrollTrigger, Lenis.
+- Computer Science: Cấu trúc dữ liệu & Giải thuật (DSA), Tối ưu bộ nhớ đệm và GPU, Kiến trúc hệ thống.
+- Backend & Cloud: Node.js, Express, Firebase Firestore, Vercel Serverless.
 
 SẢN PHẨM TIÊU BIỂU
-1. Hậu Tận Thế — Game Sinh Tồn Web Tương Tác (https://hautanthe.vercel.app/)
-   - Kiến trúc gameplay thời gian thực 60 FPS, quản lý trạng thái phức tạp và tối ưu tài nguyên đa thiết bị.
+1. Hậu Tận Thế — Web Game & Cẩm Nang Tương Tác 3D (https://hautanthe.vercel.app/)
+   - Xây dựng trải nghiệm đồ họa tương tác 60 FPS, Lighthouse 99/100, thích ứng 100% mọi màn hình.
 2. Duc English — Nền Tảng Học Tiếng Anh Trực Tuyến (https://ducenglish.vercel.app)
-   - Giao diện EdTech tối ưu chuyển đổi, tải trang dưới 1 giây và đồng bộ mượt trên thiết bị di động.`
-      : `JACKDEV — SENIOR FRONTEND & PRODUCT UI ENGINEER
-Email: jacktayden@gmail.com | Location: Nha Trang & Ho Chi Minh City (Remote / Hybrid)
+   - Chuyển đổi thiết kế Figma 1:1, hệ thống luyện phản xạ âm thanh, tải trang dưới 1 giây.
+3. JackDEV 3D Portfolio — Single-Canvas WebGL Studio (https://jackdev-seven.vercel.app/)
+   - Quả địa cầu tương tác 3D, mô phỏng chất lỏng chuột và phòng đối chiếu Figma ↔ Web.`
+      : `HOANG DANG QUANG (JACKDEV) — SOFTWARE ENGINEER · COMPUTER SCIENCE
+Email: jacktayden@gmail.com | Location: Ho Chi Minh City & Nha Trang (Remote / On-site / Hybrid)
+Education: Bachelor of Science in Computer Science
 
 EXECUTIVE SUMMARY
-- 5+ years building production React & TypeScript interfaces for B2B SaaS dashboards, RBAC portals, and creative web apps.
-- Proven track record translating Figma systems into 99/100 Lighthouse production apps under 1.0s load time.
+- Computer Science graduate with strong algorithmic foundation and expertise in production React, TypeScript, and 60 FPS WebGL 3D web apps.
+- Proven track record translating Figma design systems into 99/100 Lighthouse production applications with sub-second page loads.
 
 CORE TECHNICAL STACK
-- Frontend & State: React 19, TypeScript, Tailwind CSS v4, Zustand, TanStack Query, TanStack Table.
-- Enterprise UI: React Hook Form, Zod validation, Recharts, Command-K (cmdk), Accessible Radix Primitives.
-- Motion & Graphics: GSAP ScrollTrigger, Lenis, Three.js, React Three Fiber, GLSL Shaders.
-- Backend & Infra: Node.js, Express, Vercel Serverless Functions, Firebase Auth & Firestore.
+- Frontend & State: React, TypeScript, Tailwind CSS, Zustand, TanStack Query.
+- 3D & Motion: Three.js, React Three Fiber, GLSL Shaders, GSAP ScrollTrigger, Lenis.
+- Computer Science: Data Structures & Algorithms, GPU/Memory Optimization, System Architecture.
+- Backend & Cloud: Node.js, Express, Firebase Firestore, Vercel Serverless.
 
 PRODUCTION HIGHLIGHTS
-1. Hậu Tận Thế — Interactive Web Survival Game (https://hautanthe.vercel.app/)
-   - Built 60 FPS interactive game loop with deterministic state handling and cross-device viewport responsiveness.
+1. Hậu Tận Thế — Interactive 3D Survival Guide Web App (https://hautanthe.vercel.app/)
+   - Shipped 60 FPS spatial graphics, 99/100 Lighthouse, and responsive mobile-to-4K viewports.
 2. Duc English — Interactive English Learning Platform (https://ducenglish.vercel.app)
-   - Engineered high-conversion EdTech UI delivering sub-second loads and responsive lesson navigation.`;
+   - Pixel-perfect 1:1 Figma translation, Web Audio feedback loop, sub-second loads.
+3. JackDEV 3D Portfolio — Single-Canvas WebGL Studio (https://jackdev-seven.vercel.app/)
+   - Interactive 3D globe, fluid solver, and side-by-side Figma vs Live Web laboratory.`;
 
   const handlePrintCv = () => {
     audioEngine.playClick();
@@ -313,13 +319,15 @@ PRODUCTION HIGHLIGHTS
                 >
                   <header className="border-b border-[#0A2540]/20 pb-4">
                     <h2 className="font-display text-2xl font-bold tracking-tight text-[#0A2540]">
-                      JackDEV
+                      Hoàng Đăng Quang (JackDEV)
                     </h2>
                     <p className="mt-0.5 text-sm font-semibold text-[#0284C7]">
-                      Senior Frontend & Product UI Engineer (React · TypeScript · Enterprise UI)
+                      {locale === 'vi'
+                        ? 'Kỹ Sư Phần Mềm · Cử nhân Khoa học Máy tính'
+                        : 'Software Engineer · B.S. in Computer Science'}
                     </p>
                     <p className="mt-1 font-mono-tech text-xs text-[#335470]">
-                      jacktayden@gmail.com · Nha Trang & Ho Chi Minh City, Vietnam · Remote / Hybrid
+                      jacktayden@gmail.com · TP.HCM & Nha Trang · github.com/jacksama11223
                     </p>
                   </header>
 

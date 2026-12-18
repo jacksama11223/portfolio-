@@ -99,6 +99,18 @@ export function TopNav({ onOpenAdmin }: TopNavProps) {
             <DualWaveLink text={copy.compare} />
           </a>
           <a
+            href="#curriculum-vitae"
+            data-testid="nav-cv-link"
+            onClick={(e) => {
+              e.preventDefault();
+              scrollToSection('curriculum-vitae');
+            }}
+            onMouseEnter={() => audioEngine.playHover()}
+            className="transition-colors hover:text-[#024B7D] whitespace-nowrap shrink-0"
+          >
+            <DualWaveLink text={copy.cv} />
+          </a>
+          <a
             href="#process"
             onClick={(e) => {
               e.preventDefault();
@@ -173,6 +185,17 @@ export function TopNav({ onOpenAdmin }: TopNavProps) {
           className="transition-colors hover:text-[#024B7D] whitespace-nowrap shrink-0"
         >
           {copy.compare}
+        </a>
+        <a
+          href="#curriculum-vitae"
+          data-testid="mobile-nav-cv-link"
+          onClick={(e) => {
+            e.preventDefault();
+            scrollToSection('curriculum-vitae');
+          }}
+          className="transition-colors hover:text-[#024B7D] whitespace-nowrap shrink-0"
+        >
+          {copy.cv}
         </a>
         <a
           href="#process"

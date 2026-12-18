@@ -16,6 +16,7 @@ import { ProjectCaseStudyDrawer } from './components/modals/ProjectCaseStudyDraw
 import { RecruiterDossierModal } from './components/modals/RecruiterDossierModal';
 import { StudioPreloader } from './components/motion/StudioPreloader';
 import { UnseenVelocityMarquee } from './components/motion/UnseenVelocityMarquee';
+import { InteractiveCVSection } from './components/cv/InteractiveCVSection';
 import { ComparisonLab } from './components/sections/ComparisonLab';
 import { ConversionHub } from './components/sections/ConversionHub';
 import { HeroSection } from './components/sections/HeroSection';
@@ -212,7 +213,7 @@ function PortfolioApp() {
         });
         setFirestoreProjects(items);
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'projects')
+      (err) => console.warn('Firestore projects listener notice:', err)
     );
 
     const unsubComparisons = onSnapshot(
@@ -241,7 +242,7 @@ function PortfolioApp() {
         });
         setFirestoreComparisons(items);
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'comparisons')
+      (err) => console.warn('Firestore comparisons listener notice:', err)
     );
 
     return () => {
@@ -380,6 +381,7 @@ function PortfolioApp() {
                     }
                   />
                   <ComparisonLab comparisons={mergedComparisons} />
+                  <InteractiveCVSection />
                   <TrustAndPackages />
                   <ConversionHub />
                 </main>

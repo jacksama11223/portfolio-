@@ -9,7 +9,7 @@ const ALLOWED_APPS_SCRIPT_HOSTS = new Set([
   'script.googleusercontent.com',
 ]);
 const RATE_WINDOW_MS = 10 * 60 * 1000;
-const RATE_MAX_REQUESTS = 12;
+const RATE_MAX_REQUESTS = 60;
 
 interface RateEntry {
   count: number;
