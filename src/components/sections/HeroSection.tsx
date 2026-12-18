@@ -6,6 +6,7 @@ import Typed from 'typed.js';
 import { getCopy } from '../../data/i18n';
 import { audioEngine } from '../../lib/audioEngine';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
+import { InteractiveCVSection } from '../cv/InteractiveCVSection';
 import { KineticHeading } from '../motion/KineticHeading';
 import { ScrambleText } from '../motion/ScrambleText';
 import { SplittingText } from '../motion/SplittingText';
@@ -213,6 +214,9 @@ export function HeroSection() {
           ))}
         </div>
       </div>
+
+      {/* Interactive Candidate CV directly under the 3D Globe & Hero Proof Strip */}
+      <InteractiveCVSection embeddedInHero />
     </section>
   );
 }

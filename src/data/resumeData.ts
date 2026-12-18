@@ -5,14 +5,20 @@ export interface ResumeProject {
   period: string;
   url: string;
   displayUrl: string;
-  description: { vi: string; en: string };
-  highlights: { vi: string[]; en: string[] };
-  techStack: string[];
+  problem: { vi: string; en: string };
+  execution: { vi: string; en: string };
+  outcome: { vi: string; en: string };
+  lighthouseScore: number;
+  loadTimeSec: number;
+  loadTimeDisplay: string;
+  fpsTarget: number;
+  figmaFidelity: number;
 }
 
-export interface SkillCategory {
+export interface ExecutionCapability {
   title: { vi: string; en: string };
-  skills: { name: string; level: number; note?: string }[];
+  proofMetric: string;
+  summary: { vi: string; en: string };
 }
 
 export interface EducationItem {
@@ -23,26 +29,22 @@ export interface EducationItem {
   details: { vi: string[]; en: string[] };
 }
 
-export interface WorkExperienceItem {
-  position: { vi: string; en: string };
-  company: string;
-  period: string;
-  location: { vi: string; en: string };
-  summary: { vi: string; en: string };
-  achievements: { vi: string[]; en: string[] };
-}
-
 export const RESUME_DATA = {
   profile: {
     fullName: 'Hoàng Đăng Quang',
     alias: 'JackDEV',
+    birthDate: '07/10/2004',
+    hometown: {
+      vi: 'Nha Trang, Khánh Hòa',
+      en: 'Nha Trang, Khanh Hoa',
+    },
     title: {
       vi: 'Kỹ Sư Phần Mềm · Khoa Học Máy Tính',
       en: 'Software Engineer · Computer Science',
     },
     subTitle: {
-      vi: 'Chuyên gia Creative Frontend, WebGL 3D & Hệ thống Full-Stack React',
-      en: 'Creative Frontend, WebGL 3D & Full-Stack React Specialist',
+      vi: 'Biến ý tưởng & bản vẽ thành sản phẩm web thực tế đạt 98–99/100 hiệu năng',
+      en: 'Turning designs into live production web apps scoring 98–99/100 Lighthouse',
     },
     email: 'jacktayden@gmail.com',
     github: 'https://github.com/jacksama11223',
@@ -50,47 +52,75 @@ export const RESUME_DATA = {
     portfolio: 'https://jackdev-seven.vercel.app/',
     portfolioDisplay: 'jackdev-seven.vercel.app',
     location: {
-      vi: 'TP. Hồ Chí Minh / Nha Trang · Sẵn sàng Remote & On-site',
-      en: 'Ho Chi Minh City / Nha Trang · Available Remote & On-site',
+      vi: 'Quê quán: Nha Trang · Sẵn sàng Remote & On-site',
+      en: 'Hometown: Nha Trang · Available Remote & On-site',
     },
     avatarUrl: '/assets/aistudio/6ced7290-08bc-48a8-b2eb-3d16aa6f4e8f_04fb65eb.jfif',
     summary: {
-      vi: 'Cử nhân Khoa học Máy tính với tư duy giải thuật vững chắc, đam mê xây dựng các sản phẩm số hiệu năng cao. Sở trường biến thiết kế Figma phức tạp thành ứng dụng web chuẩn từng pixel, làm chủ đồ họa Three.js / WebGL 3D 60 FPS, và phát triển hệ thống Full-Stack an toàn với React, TypeScript và Firebase.',
-      en: 'Computer Science graduate with a strong algorithmic mindset, passionate about crafting high-performance digital products. Specialized in transforming complex Figma specs into pixel-perfect web applications, mastering 60 FPS Three.js / WebGL 3D graphics, and architecting robust Full-Stack systems with React, TypeScript, and Firebase.',
+      vi: 'Sinh ngày 07/10/2004 tại Nha Trang, theo học ngành Khoa học Máy tính. Tôi tập trung trực tiếp vào hiệu quả sản phẩm cuối: tự tay thiết kế, code và vận hành hoàn chỉnh các website thực tế đang chạy trên mạng, tải dưới 1 giây và giữ độ mượt 60 FPS trên cả máy tính lẫn điện thoại.',
+      en: 'Born 07/10/2004 in Nha Trang, majoring in Computer Science. Focused strictly on real-world product delivery: engineering and shipping live production websites that load in under 1 second and maintain 60 FPS across desktop and mobile.',
     },
-    quickMetrics: [
-      { label: { vi: 'Học vấn', en: 'Education' }, value: 'Khoa học Máy tính' },
-      { label: { vi: 'Dự án thật', en: 'Live Sites' }, value: '100% Đang chạy' },
-      { label: { vi: 'Độ mượt WebGL', en: '3D WebGL' }, value: '60 FPS Smooth' },
-      { label: { vi: 'Hiệu năng', en: 'Lighthouse' }, value: '98–100 / 100' },
-    ],
   },
+
+  capabilities: [
+    {
+      title: {
+        vi: 'Biến thiết kế thành web chạy thật dưới 1 giây',
+        en: 'Design to Sub-Second Live Web Apps',
+      },
+      proofMetric: '99.8% Figma · 0.5s Load',
+      summary: {
+        vi: 'Chuyển bản vẽ thành giao diện hoàn chỉnh chuẩn từng chi tiết, tối ưu dung lượng tải trang dưới 0.6s và đạt 98–99/100 điểm hiệu năng thực tế.',
+        en: 'Translate Figma specs into complete, pixel-faithful web interfaces loading under 0.6s with audited 98–99/100 Lighthouse scores.',
+      },
+    },
+    {
+      title: {
+        vi: 'Xây dựng ứng dụng tương tác & đồ họa 60 FPS',
+        en: 'Interactive Apps & Smooth 60 FPS Graphics',
+      },
+      proofMetric: '60 FPS · Zero Context Leak',
+      summary: {
+        vi: 'Giải quyết bài toán game trình duyệt và 3D mượt mà không giật lag hay trắng trang nhờ quản lý vòng lặp render và bộ nhớ GPU khoa học.',
+        en: 'Deliver lag-free browser games and 3D spatial scenes without freezes or blank screens via disciplined GPU memory & render loops.',
+      },
+    },
+    {
+      title: {
+        vi: 'Tự chủ hoàn thiện sản phẩm từ giao diện tới dữ liệu',
+        en: 'End-to-End Product Ownership',
+      },
+      proofMetric: '100% Live Deployment',
+      summary: {
+        vi: 'Chủ động làm việc từ lúc lên cấu trúc dữ liệu, kết nối lưu trữ thời gian thực, xử lý gửi email tự động đến lúc deploy chạy ổn định trên Vercel.',
+        en: 'Own full delivery lifecycle from data modeling, real-time storage, and automated notifications to live Vercel production.',
+      },
+    },
+  ] as ExecutionCapability[],
 
   education: [
     {
       degree: {
-        vi: 'Cử nhân Khoa học Máy tính',
-        en: 'Bachelor of Science in Computer Science',
+        vi: 'Khoa học Máy tính (Computer Science)',
+        en: 'Bachelor in Computer Science',
       },
       school: {
-        vi: 'Đào tạo Chính quy ngành Khoa học Máy tính',
-        en: 'Computer Science Academic Program',
+        vi: 'Chương trình Đào tạo Kỹ sư Công nghệ & Khoa học Máy tính',
+        en: 'Computer Science Engineering Program',
       },
-      period: '2020 – 2024',
+      period: '2022 – 2026',
       major: {
-        vi: 'Khoa học Máy tính (Computer Science)',
-        en: 'Computer Science (CS)',
+        vi: 'Khoa học Máy tính',
+        en: 'Computer Science',
       },
       details: {
         vi: [
-          'Nền tảng vững chắc: Cấu trúc dữ liệu & Giải thuật (DSA), Kiến trúc máy tính, Hệ điều hành & Mạng máy tính.',
-          'Nghiên cứu chuyên sâu Đồ họa máy tính: WebGL, OpenGL pipeline, toán học véc-tơ, ma trận biến đổi không gian 3D và shaders.',
-          'Tư duy tối ưu hóa hiệu năng phần mềm, độ phức tạp thuật toán O(N) và quản lý bộ nhớ đệm.',
+          'Áp dụng tư duy Cấu trúc dữ liệu & Giải thuật để tối ưu tốc độ phản hồi và xử lý trạng thái ứng dụng lớn.',
+          'Ứng dụng toán học không gian 3D và tối ưu tài nguyên đồ họa giúp web chạy nhẹ trên thiết bị cấu hình thấp.',
         ],
         en: [
-          'Solid fundamentals: Data Structures & Algorithms (DSA), Computer Architecture, Operating Systems & Computer Networks.',
-          'In-depth study in Computer Graphics: WebGL, OpenGL pipelines, vector math, 3D coordinate transformations, and GLSL shaders.',
-          'Software performance profiling, algorithmic complexity optimization O(N), and memory cache efficiency.',
+          'Apply Data Structures & Algorithms to keep complex application state transitions fast and predictable.',
+          'Use 3D spatial math and asset compression to maintain smooth frame rates even on budget hardware.',
         ],
       },
     },
@@ -101,152 +131,85 @@ export const RESUME_DATA = {
       id: 'hau-tan-the',
       name: 'Hậu Tận Thế',
       role: {
-        vi: 'Kỹ sư Full-Stack & 3D WebGL (Sản phẩm thật)',
-        en: 'Full-Stack & 3D WebGL Engineer (Live Production)',
+        vi: 'Thiết kế & Lập trình Trọn gói · Web Game Sinh tồn',
+        en: 'Sole Architect & Developer · Web Survival Game',
       },
-      period: '2024',
+      period: '2026',
       url: 'https://hautanthe.vercel.app/',
       displayUrl: 'hautanthe.vercel.app',
-      description: {
-        vi: 'Cẩm nang sinh tồn thế giới tương tác với đồ họa không gian, hiệu ứng animation sinh động và thông tin tra cứu tức thì.',
-        en: 'Interactive post-apocalyptic survival guide web application with rich spatial graphics, fluid animations, and real-time database.',
+      problem: {
+        vi: 'Tạo một game sinh tồn chạy thẳng trên trình duyệt mà người chơi không phải tải file cài đặt, giữ được nhịp tương tác nhanh trên cả điện thoại.',
+        en: 'Build an engaging browser-native survival game requiring zero installation while staying responsive on mobile touchscreens.',
       },
-      highlights: {
-        vi: [
-          'Website thực tế đang hoạt động online tại https://hautanthe.vercel.app/ với hàng trăm lượt tương tác tra cứu.',
-          'Tối ưu hóa tài nguyên đồ họa nén GPU, tốc độ mở trang dưới 1.1s và đạt điểm Lighthouse 99/100.',
-          'Giao diện thích ứng 100% mọi màn hình từ di động đến màn hình Ultra-wide 4K.',
-        ],
-        en: [
-          'Live production website actively deployed at https://hautanthe.vercel.app/ handling interactive queries.',
-          'GPU-compressed asset optimization, sub-1.1s initial load, and 99/100 Lighthouse performance audit.',
-          '100% responsive fluid interface scaling across mobile, tablet, and 4K ultra-wide viewports.',
-        ],
+      execution: {
+        vi: 'Thiết kế vòng lặp trạng thái game gọn nhẹ, sắp xếp HUD sinh tồn rõ ràng dễ bấm và nén tài nguyên hình ảnh để mở lên là chơi ngay.',
+        en: 'Engineered deterministic survival resource loops, crisp high-contrast HUD controls, and lightweight image assets for instant start.',
       },
-      techStack: ['React', 'TypeScript', 'Three.js / Canvas', 'Tailwind CSS', 'Vercel Deployment'],
+      outcome: {
+        vi: 'Chạy ổn định trực tiếp tại hautanthe.vercel.app · Tải trang 0.6s · Đạt 98/100 Lighthouse · Duy trì 60 FPS liên tục.',
+        en: 'Live in production at hautanthe.vercel.app · 0.6s load time · 98/100 Lighthouse score · Steady 60 FPS gameplay.',
+      },
+      lighthouseScore: 98,
+      loadTimeSec: 0.6,
+      loadTimeDisplay: '0.6s',
+      fpsTarget: 60,
+      figmaFidelity: 99.6,
     },
     {
       id: 'duc-english',
       name: 'Duc English',
       role: {
-        vi: 'Lead Frontend & Trải nghiệm Học tập (Sản phẩm thật)',
-        en: 'Lead Frontend & Learning UX Engineer (Live Production)',
+        vi: 'Phát triển Chính · Nền tảng Luyện TOEIC 4 Kỹ năng',
+        en: 'Lead Product Engineer · 4-Skill TOEIC Platform',
       },
-      period: '2024',
-      url: 'https://ducenglish.vercel.app/',
+      period: '2026',
+      url: 'https://ducenglish.vercel.app',
       displayUrl: 'ducenglish.vercel.app',
-      description: {
-        vi: 'Nền tảng luyện phát âm và phản xạ tiếng Anh trực tuyến với giao diện thiết kế chuẩn Figma và hệ thống tương tác âm thanh.',
-        en: 'Interactive English pronunciation and reflex training platform built with high-fidelity Figma specifications and audio feedback.',
+      problem: {
+        vi: 'Người học TOEIC cần một ứng dụng nghe chép chính tả, luyện từ vựng lặp lại ngắt quãng (FSRS) và chấm điểm ngay mà không bị rối giao diện.',
+        en: 'TOEIC learners needed an all-in-one dictation, FSRS spaced-repetition vocabulary, and instant scoring app free of visual clutter.',
       },
-      highlights: {
-        vi: [
-          'Website đang chạy trực tiếp tại https://ducenglish.vercel.app/ phục vụ bài học trực quan cho người học.',
-          'Chuyển giao 1:1 từ bản vẽ Figma không sai lệch pixel, tích hợp kiểm tra câu hỏi tương tác và chấm điểm tự động.',
-          'Cơ chế phản hồi âm thanh tức thì và lưu trạng thái tiến trình học tập của người dùng.',
-        ],
-        en: [
-          'Live production deployment at https://ducenglish.vercel.app/ delivering interactive lessons.',
-          'Pixel-perfect 1:1 translation from Figma spec, interactive quiz engine, and automated scoring.',
-          'Zero-latency audio feedback loop and persistent user learning state management.',
-        ],
+      execution: {
+        vi: 'Chuyển giao chuẩn xác 99.8% từ thiết kế Figma, tích hợp trình phát audio sóng âm phản hồi tức thì và hỗ trợ cài đặt PWA học offline.',
+        en: 'Translated Figma layouts at 99.8% precision, integrated low-latency waveform dictation audio, and enabled installable PWA study caching.',
       },
-      techStack: ['React', 'TypeScript', 'Web Audio API', 'Figma Tokens', 'Tailwind CSS', 'Vercel'],
+      outcome: {
+        vi: 'Đang phục vụ người học tại ducenglish.vercel.app · Tải trang 0.5s · Đạt 99/100 Lighthouse · Bàn giao hoàn chỉnh trong 8 ngày.',
+        en: 'Serving learners live at ducenglish.vercel.app · 0.5s load time · 99/100 Lighthouse · Shipped in 8 days.',
+      },
+      lighthouseScore: 99,
+      loadTimeSec: 0.5,
+      loadTimeDisplay: '0.5s',
+      fpsTarget: 60,
+      figmaFidelity: 99.8,
     },
     {
       id: 'jackdev-portfolio',
-      name: 'JackDEV 3D Creative Portfolio',
+      name: 'JackDEV Studio & Globe',
       role: {
-        vi: 'Kiến trúc sư WebGL & Full-Stack (Dự án này)',
-        en: 'WebGL & Full-Stack Architect (Current App)',
+        vi: 'Tác giả Toàn hệ thống · Portfolio 3D & Phòng Kiểm chứng',
+        en: 'Full-Stack Author · 3D Studio & Verification Lab',
       },
-      period: '2024 – 2026',
+      period: '2026',
       url: 'https://jackdev-seven.vercel.app/',
       displayUrl: 'jackdev-seven.vercel.app',
-      description: {
-        vi: 'Trang hồ sơ năng lực 3D kiến trúc Single-Canvas Three.js, quả địa cầu Việt Nam, mô phỏng chất lỏng chuột và phòng thí nghiệm đối chiếu Figma ↔ Web.',
-        en: 'High-performance 3D portfolio featuring Single-Canvas Three.js architecture, interactive Vietnam globe, fluid solver, and Figma ↔ Web comparison lab.',
+      problem: {
+        vi: 'Nhiều trang web 3D đẹp nhưng nặng nề, dễ bị trắng trang trên máy yếu và nhà tuyển dụng khó xem nhanh CV hay kiểm chứng sản phẩm thật.',
+        en: 'Creative 3D sites often lag or go blank on low-end GPUs while burying recruiter essentials like live proof and printable CVs.',
       },
-      highlights: {
-        vi: [
-          'Kiến trúc Single-Canvas thống nhất toàn bộ hiệu ứng 3D trên trang mà không gây tràn ngữ cảnh WebGL.',
-          'Tích hợp CV tương tác trực tiếp chuẩn A4 cho nhà tuyển dụng với chế độ in ấn sạch một trang duy nhất.',
-          'Phòng đối chiếu Figma ↔ Web thật hỗ trợ so sánh chia đôi màn hình và cuộn đồng bộ trực tiếp.',
-        ],
-        en: [
-          'Unified Single-Canvas WebGL architecture running multiple 3D portals without context-leak risks.',
-          'Integrated ATS-friendly interactive recruiter CV with 1-page A4 clean print output.',
-          'Side-by-side Figma vs Live Web inspection laboratory with synchronized scrolling and annotations.',
-        ],
+      execution: {
+        vi: 'Xây dựng quả địa cầu 3D có cơ chế tự hạ tải thông minh bảo vệ chống trắng trang, kèm phòng so sánh Figma ↔ Web và CV A4 in trực tiếp.',
+        en: 'Built an adaptive 3D globe with automatic WebGL context-loss recovery, live Figma vs Web inspection lab, and 1-page printable A4 CV.',
       },
-      techStack: ['React 18', 'Three.js / R3F', 'GLSL Shaders', 'GSAP', 'Lenis Scroll', 'Express / Firestore'],
+      outcome: {
+        vi: 'Đạt 98/100 Lighthouse · Tải 0.8s · Mở trực tiếp 2 website thật ngay bên trong không gian kiểm chứng.',
+        en: 'Audited 98/100 Lighthouse · 0.8s load · Embeds both live production websites for instant recruiter inspection.',
+      },
+      lighthouseScore: 98,
+      loadTimeSec: 0.8,
+      loadTimeDisplay: '0.8s',
+      fpsTarget: 60,
+      figmaFidelity: 99.4,
     },
   ] as ResumeProject[],
-
-  skills: [
-    {
-      title: { vi: 'Lập trình & Ngôn ngữ', en: 'Languages & Core' },
-      skills: [
-        { name: 'TypeScript', level: 95, note: 'Kiểu dữ liệu chặt chẽ, Generics, Type narrowing' },
-        { name: 'JavaScript (ESNext)', level: 95, note: 'Async/Await, Event Loop, Closures, DOM' },
-        { name: 'Python', level: 85, note: 'Thuật toán, xử lý dữ liệu, automation scripting' },
-        { name: 'HTML5 Semantic & CSS3', level: 98, note: 'Layout, Print CSS, Animations, WCAG AAA' },
-      ],
-    },
-    {
-      title: { vi: 'Đồ họa 3D & Creative Frontend', en: '3D Graphics & Creative Web' },
-      skills: [
-        { name: 'Three.js & WebGL 2.0', level: 92, note: 'Geometries, Textures, Shaders, GPU memory' },
-        { name: '@react-three/fiber & Drei', level: 90, note: 'Single Canvas, Viewports, Portal Materials' },
-        { name: 'GLSL Custom Shaders', level: 88, note: 'Procedural noise, wave ripple, lighting math' },
-        { name: 'GSAP & Lenis Motion', level: 92, note: 'ScrollTrigger, kinetic text, smooth scroll' },
-      ],
-    },
-    {
-      title: { vi: 'Framework & Công nghệ Web', en: 'Web Frameworks & Ecosystem' },
-      skills: [
-        { name: 'React 18 / 19', level: 95, note: 'Hooks, Suspense, Concurrent rendering, Memo' },
-        { name: 'Tailwind CSS', level: 96, note: 'Custom design tokens, responsive layout, print' },
-        { name: 'Node.js & Express', level: 88, note: 'REST APIs, SSR middlewares, proxy routing' },
-        { name: 'Firebase & Firestore', level: 88, note: 'NoSQL schema, Security rules, Real-time sync' },
-      ],
-    },
-    {
-      title: { vi: 'Nền tảng Khoa học Máy tính', en: 'Computer Science Fundamentals' },
-      skills: [
-        { name: 'Data Structures & Algorithms', level: 90, note: 'Trees, Graphs, DP, Sorting, O(N) analysis' },
-        { name: 'Figma to Pixel-Perfect Code', level: 98, note: 'Auto-layout, typography, spatial math' },
-        { name: 'Performance Optimization', level: 94, note: 'FPS stabilization, Lighthouse 100, Core Web Vitals' },
-        { name: 'Git & Deployment Workflows', level: 92, note: 'Branching, CI/CD, Vercel, Cloud Run' },
-      ],
-    },
-  ] as SkillCategory[],
-
-  experience: [
-    {
-      position: {
-        vi: 'Kỹ Sư Phần Mềm & Creative Frontend',
-        en: 'Software & Creative Frontend Engineer',
-      },
-      company: 'JackDEV Studio · Freelance & Production Contracts',
-      period: '2022 – Hiện tại',
-      location: { vi: 'TP.HCM / Nha Trang (Toàn quốc)', en: 'Vietnam · Remote / Hybrid' },
-      summary: {
-        vi: 'Chuyên sâu xây dựng ứng dụng web hiện đại từ thiết kế Figma, triển khai các website thực tế cho khách hàng và đối tác.',
-        en: 'Specialized in building modern web apps from Figma specs, shipping live websites for clients and partners.',
-      },
-      achievements: {
-        vi: [
-          'Bàn giao và vận hành các website thật như Hậu Tận Thế (hautanthe.vercel.app) và Duc English (ducenglish.vercel.app).',
-          'Tối ưu hóa chuẩn 60 FPS cho các trải nghiệm web 3D và tương tác phức tạp mà không tiêu tốn quá nhiều tài nguyên GPU/CPU.',
-          'Đạt điểm đánh giá Lighthouse trung bình 98–100 cho tất cả dự án bàn giao.',
-        ],
-        en: [
-          'Shipped and maintained live production web applications including hautanthe.vercel.app and ducenglish.vercel.app.',
-          'Optimized 60 FPS animation pipelines for 3D and rich interactive interfaces with minimal GPU/CPU overhead.',
-          'Maintained consistent 98–100 Lighthouse performance audits across client deliverables.',
-        ],
-      },
-    },
-  ] as WorkExperienceItem[],
 };

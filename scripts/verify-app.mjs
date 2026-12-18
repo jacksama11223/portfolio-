@@ -1227,21 +1227,73 @@ async function run() {
         await page.keyboard.press('Escape');
         await page.waitForSelector('[data-testid="comparison-fullscreen-modal"]', { state: 'detached' });
 
-        // Verify Interactive CV Section (#curriculum-vitae)
+        // Verify Interactive CV Section (#curriculum-vitae) embedded inside Hero below 3D Globe
         await page.evaluate(() => {
           document.querySelector('[data-testid="nav-cv-link"]')?.click();
         });
-        await page.waitForSelector('[data-testid="interactive-cv-section"]', { timeout: 6000 });
-        const cvSectionText = await page.locator('[data-testid="interactive-cv-section"]').innerText();
-        assert.ok(cvSectionText.includes('Hoàng Đăng Quang'), 'CV section must display candidate full name Hoang Dang Quang');
+        await page.waitForSelector('#hero [data-testid="interactive-cv-section"]', { timeout: 6000 });
+        await page.waitForTimeout(750);
+
+        const cvAudit = await page.evaluate(() => {
+          const cvSections = document.querySelectorAll('[data-testid="interactive-cv-section"]');
+          const cvInHero = document.querySelector('#hero [data-testid="interactive-cv-section"]');
+          const avatarFrame = document.querySelector('[data-testid="cv-avatar-frame"]');
+          const avatarImg = document.querySelector('[data-testid="cv-avatar-img"]');
+          const rechartsSvg = document.querySelector('[data-testid="cv-recharts-container"] svg');
+          const rechartsBox = rechartsSvg ? rechartsSvg.getBoundingClientRect() : null;
+          const staggerCards = Array.from(document.querySelectorAll('#curriculum-vitae .cv-stagger-card'));
+          const hiddenCards = staggerCards.filter((el) => parseFloat(getComputedStyle(el).opacity) < 0.99);
+          const hauLink = document.querySelector('[data-testid="cv-live-link-hau-tan-the"]');
+          const ducLink = document.querySelector('[data-testid="cv-live-link-duc-english"]');
+          const printSheet = document.querySelector('[data-testid="printable-cv-a4-sheet"]');
+          return {
+            sectionCount: cvSections.length,
+            insideHero: Boolean(cvInHero),
+            text: cvInHero ? cvInHero.innerText : '',
+            avatarLoaded: Boolean(avatarImg && avatarImg.complete && avatarImg.naturalWidth > 0),
+            avatarRoundedFull: Boolean(avatarFrame && avatarFrame.className.includes('rounded-full')),
+            avatarObjectPos: avatarImg ? getComputedStyle(avatarImg).objectPosition : '',
+            hasRechartsSvg: Boolean(rechartsBox && rechartsBox.width > 120 && rechartsBox.height > 100),
+            staggerCount: staggerCards.length,
+            hiddenCardCount: hiddenCards.length,
+            hauHref: hauLink?.getAttribute('href'),
+            hauTarget: hauLink?.getAttribute('target'),
+            ducHref: ducLink?.getAttribute('href'),
+            ducTarget: ducLink?.getAttribute('target'),
+            printHtml: printSheet ? printSheet.innerHTML : '',
+          };
+        });
+
+        assert.equal(cvAudit.sectionCount, 1, 'Must render exactly 1 Interactive CV section without duplicates');
+        assert.equal(cvAudit.insideHero, true, 'Interactive CV section must be embedded inside #hero below 3D Globe');
+        assert.ok(cvAudit.text.includes('Hoàng Đăng Quang'), 'CV must display Hoang Dang Quang');
+        assert.ok(cvAudit.text.includes('07/10/2004'), 'CV must display birth date 07/10/2004');
+        assert.ok(cvAudit.text.includes('Nha Trang'), 'CV must display hometown Nha Trang');
         assert.ok(
-          cvSectionText.includes('Khoa học Máy tính') || cvSectionText.includes('Computer Science'),
-          'CV section must highlight Computer Science degree'
+          cvAudit.text.includes('Khoa học Máy tính') || cvAudit.text.includes('Computer Science'),
+          'CV must highlight Computer Science major'
+        );
+        assert.ok(
+          cvAudit.text.includes('Bài toán') && cvAudit.text.includes('Cách tôi giải quyết'),
+          'CV must focus on Problem -> Execution -> Outcome instead of library clutter'
+        );
+        assert.equal(cvAudit.avatarLoaded, true, 'CV circular avatar image must load properly');
+        assert.equal(cvAudit.avatarRoundedFull, true, 'CV avatar frame must be circular (rounded-full)');
+        assert.ok(
+          cvAudit.avatarObjectPos !== '50% 0%' && cvAudit.avatarObjectPos !== 'top',
+          `CV avatar must center face instead of object-top, got ${cvAudit.avatarObjectPos}`
+        );
+        assert.equal(cvAudit.hasRechartsSvg, true, 'Recharts performance bar chart must render SVG inside CV');
+        assert.ok(cvAudit.staggerCount >= 4 && cvAudit.hiddenCardCount === 0, 'All GSAP scroll-reveal CV cards must reach opacity 1');
+        assert.equal(cvAudit.hauHref, 'https://hautanthe.vercel.app/', 'Hau Tan The live website link required');
+        assert.equal(cvAudit.hauTarget, '_blank', 'Live link must open safely in new tab');
+        assert.equal(cvAudit.ducHref, 'https://ducenglish.vercel.app', 'Duc English live website link required');
+        assert.equal(cvAudit.ducTarget, '_blank', 'Live link must open safely in new tab');
+        assert.ok(
+          cvAudit.printHtml.includes('07/10/2004') && cvAudit.printHtml.includes('Nha Trang'),
+          'Printable A4 sheet must include 07/10/2004 and Nha Trang'
         );
         assert.ok(await page.locator('[data-testid="print-cv-btn"]').isVisible(), 'Print CV A4 button must be visible');
-        assert.ok(await page.locator('[data-testid="cv-project-hau-tan-the"]').isVisible(), 'Hau Tan The live project card must be visible');
-        assert.ok(await page.locator('[data-testid="cv-project-duc-english"]').isVisible(), 'Duc English live project card must be visible');
-        assert.ok((await page.locator('[data-testid="printable-cv-a4-sheet"]').count()) > 0, 'Printable A4 sheet must be present in DOM');
 
         // Verify 3 consecutive clicks on Projects nav link opens Dedicated Admin Workspace (/admin)
         await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));

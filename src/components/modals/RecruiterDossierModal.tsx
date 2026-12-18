@@ -21,47 +21,35 @@ export function RecruiterDossierModal({ projects }: RecruiterDossierModalProps) 
   const plainTextCv =
     locale === 'vi'
       ? `HOÀNG ĐĂNG QUANG (JACKDEV) — KỸ SƯ PHẦN MỀM · KHOA HỌC MÁY TÍNH
-Email: jacktayden@gmail.com | Địa điểm: TP.HCM & Nha Trang (Remote / On-site / Hybrid)
-Học vấn: Cử nhân Khoa học Máy tính (Computer Science)
+Ngày sinh: 07/10/2004 | Quê quán: Nha Trang | Email: jacktayden@gmail.com | GitHub: github.com/jacksama11223
+Ngành học: Khoa học Máy tính (Computer Science)
 
-TÓM TẮT NĂNG LỰC
-- Cử nhân Khoa học Máy tính với tư duy thuật toán vững chắc và chuyên sâu phát triển ứng dụng React, TypeScript và WebGL 3D 60 FPS.
-- Chuyên chuyển đổi hệ thống thiết kế Figma thành mã nguồn sạch đạt chuẩn Lighthouse 99/100, tốc độ tải < 1.0s.
+NĂNG LỰC LÀM VIỆC THỰC TẾ
+- Chuyển hóa thiết kế Figma thành website chạy thật tải dưới 0.6s, đạt 98–99/100 điểm Lighthouse.
+- Xây dựng ứng dụng web tương tác & game chạy mượt 60 FPS trên cả máy tính lẫn điện thoại.
 
-KỸ NĂNG CHUYÊN MÔN
-- Core Frontend: React, TypeScript, Tailwind CSS, Zustand, TanStack Query.
-- 3D & Creative: Three.js, React Three Fiber, GLSL Shaders, GSAP ScrollTrigger, Lenis.
-- Computer Science: Cấu trúc dữ liệu & Giải thuật (DSA), Tối ưu bộ nhớ đệm và GPU, Kiến trúc hệ thống.
-- Backend & Cloud: Node.js, Express, Firebase Firestore, Vercel Serverless.
-
-SẢN PHẨM TIÊU BIỂU
-1. Hậu Tận Thế — Web Game & Cẩm Nang Tương Tác 3D (https://hautanthe.vercel.app/)
-   - Xây dựng trải nghiệm đồ họa tương tác 60 FPS, Lighthouse 99/100, thích ứng 100% mọi màn hình.
-2. Duc English — Nền Tảng Học Tiếng Anh Trực Tuyến (https://ducenglish.vercel.app)
-   - Chuyển đổi thiết kế Figma 1:1, hệ thống luyện phản xạ âm thanh, tải trang dưới 1 giây.
-3. JackDEV 3D Portfolio — Single-Canvas WebGL Studio (https://jackdev-seven.vercel.app/)
-   - Quả địa cầu tương tác 3D, mô phỏng chất lỏng chuột và phòng đối chiếu Figma ↔ Web.`
+SẢN PHẨM WEB THẬT ĐANG CHẠY
+1. Hậu Tận Thế — Web Game Sinh Tồn Tương Tác (https://hautanthe.vercel.app/)
+   - Tải trang 0.6s · 98/100 Lighthouse · 60 FPS liên tục.
+2. Duc English — Nền Tảng Luyện TOEIC 4 Kỹ Năng (https://ducenglish.vercel.app)
+   - Chuẩn Figma 99.8% · Tải trang 0.5s · 99/100 Lighthouse.
+3. JackDEV 3D Studio & Globe (https://jackdev-seven.vercel.app/)
+   - Quả địa cầu 3D tương tác, phòng đối chiếu Figma ↔ Web và CV A4 in trực tiếp.`
       : `HOANG DANG QUANG (JACKDEV) — SOFTWARE ENGINEER · COMPUTER SCIENCE
-Email: jacktayden@gmail.com | Location: Ho Chi Minh City & Nha Trang (Remote / On-site / Hybrid)
-Education: Bachelor of Science in Computer Science
+Date of Birth: 07/10/2004 | Hometown: Nha Trang | Email: jacktayden@gmail.com | GitHub: github.com/jacksama11223
+Major: Computer Science
 
-EXECUTIVE SUMMARY
-- Computer Science graduate with strong algorithmic foundation and expertise in production React, TypeScript, and 60 FPS WebGL 3D web apps.
-- Proven track record translating Figma design systems into 99/100 Lighthouse production applications with sub-second page loads.
+HOW I DELIVER REAL IMPACT
+- Translate Figma specs into live production websites loading under 0.6s with 98–99/100 Lighthouse scores.
+- Engineer 60 FPS interactive browser apps and survival games without GPU stalls across desktop and mobile.
 
-CORE TECHNICAL STACK
-- Frontend & State: React, TypeScript, Tailwind CSS, Zustand, TanStack Query.
-- 3D & Motion: Three.js, React Three Fiber, GLSL Shaders, GSAP ScrollTrigger, Lenis.
-- Computer Science: Data Structures & Algorithms, GPU/Memory Optimization, System Architecture.
-- Backend & Cloud: Node.js, Express, Firebase Firestore, Vercel Serverless.
-
-PRODUCTION HIGHLIGHTS
-1. Hậu Tận Thế — Interactive 3D Survival Guide Web App (https://hautanthe.vercel.app/)
-   - Shipped 60 FPS spatial graphics, 99/100 Lighthouse, and responsive mobile-to-4K viewports.
-2. Duc English — Interactive English Learning Platform (https://ducenglish.vercel.app)
-   - Pixel-perfect 1:1 Figma translation, Web Audio feedback loop, sub-second loads.
-3. JackDEV 3D Portfolio — Single-Canvas WebGL Studio (https://jackdev-seven.vercel.app/)
-   - Interactive 3D globe, fluid solver, and side-by-side Figma vs Live Web laboratory.`;
+LIVE PRODUCTION WEBSITES
+1. Hậu Tận Thế — Interactive Browser Survival Game (https://hautanthe.vercel.app/)
+   - 0.6s load · 98/100 Lighthouse · Steady 60 FPS.
+2. Duc English — 4-Skill TOEIC Learning Platform (https://ducenglish.vercel.app)
+   - 99.8% Figma fidelity · 0.5s load · 99/100 Lighthouse.
+3. JackDEV 3D Studio & Globe (https://jackdev-seven.vercel.app/)
+   - Interactive 3D globe, live Figma ↔ Web comparison lab, and printable A4 CV.`;
 
   const handlePrintCv = () => {
     audioEngine.playClick();
@@ -323,22 +311,22 @@ PRODUCTION HIGHLIGHTS
                     </h2>
                     <p className="mt-0.5 text-sm font-semibold text-[#0284C7]">
                       {locale === 'vi'
-                        ? 'Kỹ Sư Phần Mềm · Cử nhân Khoa học Máy tính'
-                        : 'Software Engineer · B.S. in Computer Science'}
+                        ? 'Kỹ Sư Phần Mềm · Khoa học Máy tính · Sinh 07/10/2004'
+                        : 'Software Engineer · Computer Science · Born 07/10/2004'}
                     </p>
                     <p className="mt-1 font-mono-tech text-xs text-[#335470]">
-                      jacktayden@gmail.com · TP.HCM & Nha Trang · github.com/jacksama11223
+                      Quê quán: Nha Trang · jacktayden@gmail.com · github.com/jacksama11223
                     </p>
                   </header>
 
                   <section className="mt-5">
                     <h3 className="font-mono-tech text-xs font-bold uppercase tracking-wider text-[#0A2540]">
-                      {locale === 'vi' ? 'Tóm tắt chuyên môn' : 'Summary'}
+                      {locale === 'vi' ? 'Năng lực thực thi' : 'Execution Summary'}
                     </h3>
                     <p className="mt-1.5 text-sm leading-relaxed text-[#335470]">
                       {locale === 'vi'
-                        ? 'Kỹ sư Frontend hơn 5 năm kinh nghiệm xây dựng hệ thống Dashboard B2B, cổng quản trị phân quyền RBAC, biểu mẫu nghiệp vụ phức tạp và giao diện chuyển đổi từ Figma với hiệu năng Lighthouse 99/100 và tốc độ tải dưới 1 giây.'
-                        : 'Frontend Engineer with 5+ years delivering B2B analytics dashboards, RBAC workflow portals, schema-validated multi-step forms, and pixel-accurate Figma-to-React systems consistently scoring 99/100 Lighthouse.'}
+                        ? 'Theo học ngành Khoa học Máy tính, tập trung vào kết quả sản phẩm thực tế: tự tay dựng và đưa lên mạng các website đạt 98–99/100 Lighthouse, tải dưới 0.6 giây và giữ ổn định 60 FPS.'
+                        : 'Computer Science engineer focused strictly on real product impact: building and shipping live websites scoring 98–99/100 Lighthouse, loading under 0.6s at a steady 60 FPS.'}
                     </p>
                   </section>
 

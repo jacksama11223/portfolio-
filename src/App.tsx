@@ -16,7 +16,6 @@ import { ProjectCaseStudyDrawer } from './components/modals/ProjectCaseStudyDraw
 import { RecruiterDossierModal } from './components/modals/RecruiterDossierModal';
 import { StudioPreloader } from './components/motion/StudioPreloader';
 import { UnseenVelocityMarquee } from './components/motion/UnseenVelocityMarquee';
-import { InteractiveCVSection } from './components/cv/InteractiveCVSection';
 import { ComparisonLab } from './components/sections/ComparisonLab';
 import { ConversionHub } from './components/sections/ConversionHub';
 import { HeroSection } from './components/sections/HeroSection';
@@ -381,7 +380,6 @@ function PortfolioApp() {
                     }
                   />
                   <ComparisonLab comparisons={mergedComparisons} />
-                  <InteractiveCVSection />
                   <TrustAndPackages />
                   <ConversionHub />
                 </main>
