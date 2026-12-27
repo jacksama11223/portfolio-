@@ -53,6 +53,8 @@ interface PortfolioState {
   showPins: boolean;
   prefilledQuote: PrefilledQuoteData | null;
   recruiterModalOpen: boolean;
+  recruiterDefaultTab: 'brief' | 'cv';
+  recruiterFullscreen: boolean;
   commandPaletteOpen: boolean;
   setLocale: (locale: Locale) => void;
   toggleLocale: () => void;
@@ -77,6 +79,7 @@ interface PortfolioState {
   setShowPins: (show: boolean) => void;
   setPrefilledQuote: (data: PrefilledQuoteData | null) => void;
   setRecruiterModalOpen: (open: boolean) => void;
+  openRecruiterDossier: (opts?: { tab?: 'brief' | 'cv'; fullscreen?: boolean }) => void;
   setCommandPaletteOpen: (open: boolean) => void;
 }
 
@@ -101,6 +104,8 @@ export const usePortfolioStore = create<PortfolioState>()(
       showPins: true,
       prefilledQuote: null,
       recruiterModalOpen: false,
+      recruiterDefaultTab: 'brief',
+      recruiterFullscreen: false,
       commandPaletteOpen: false,
       setLocale: (locale) => set({ locale }),
       toggleLocale: () =>
@@ -130,7 +135,19 @@ export const usePortfolioStore = create<PortfolioState>()(
       setSyncScrollEnabled: (syncScrollEnabled) => set({ syncScrollEnabled }),
       setShowPins: (showPins) => set({ showPins }),
       setPrefilledQuote: (prefilledQuote) => set({ prefilledQuote }),
-      setRecruiterModalOpen: (recruiterModalOpen) => set({ recruiterModalOpen }),
+      setRecruiterModalOpen: (recruiterModalOpen) =>
+        set(() => ({
+          recruiterModalOpen,
+          ...(recruiterModalOpen
+            ? {}
+            : { recruiterDefaultTab: 'brief', recruiterFullscreen: false }),
+        })),
+      openRecruiterDossier: (opts) =>
+        set({
+          recruiterModalOpen: true,
+          recruiterDefaultTab: opts?.tab ?? 'brief',
+          recruiterFullscreen: opts?.fullscreen ?? false,
+        }),
       setCommandPaletteOpen: (commandPaletteOpen) => set({ commandPaletteOpen }),
     }),
     {

@@ -20,6 +20,10 @@ import { ComparisonLab } from './components/sections/ComparisonLab';
 import { ConversionHub } from './components/sections/ConversionHub';
 import { HeroSection } from './components/sections/HeroSection';
 import { ProjectsSection } from './components/sections/ProjectsSection';
+import {
+  type SectorSelectionPayload,
+  StudioSectorsRail,
+} from './components/sections/StudioSectorsRail';
 import { TrustAndPackages } from './components/sections/TrustAndPackages';
 import { DomWebGLSync } from './components/webgl/DomWebGLSync';
 import { ShaderTransitionOverlay } from './components/webgl/ShaderTransitionOverlay';
@@ -78,7 +82,13 @@ function PortfolioApp() {
   const [user, setUser] = useState<User | null>(null);
   const [firestoreProjects, setFirestoreProjects] = useState<PortfolioProject[]>([]);
   const [firestoreComparisons, setFirestoreComparisons] = useState<ComparisonPair[]>([]);
-  const [transitionLabel, setTransitionLabel] = useState<string | null>(null);
+  const [transitionState, setTransitionState] = useState<{
+    label: string;
+    subtitle?: string;
+    imageUrl?: string;
+    accentLabel?: string;
+  } | null>(null);
+  const transitionTimersRef = useRef<number[]>([]);
   const lenisRef = useRef<LenisRef>(null);
 
   const locale = usePortfolioStore((s) => s.locale);
@@ -87,9 +97,17 @@ function PortfolioApp() {
   const active3DSceneHubId = usePortfolioStore((s) => s.active3DSceneHubId);
   const selectedProjectId = usePortfolioStore((s) => s.selectedProjectId);
   const recruiterModalOpen = usePortfolioStore((s) => s.recruiterModalOpen);
+  const openRecruiterDossier = usePortfolioStore((s) => s.openRecruiterDossier);
   const commandPaletteOpen = usePortfolioStore((s) => s.commandPaletteOpen);
   const setSelectedProjectId = usePortfolioStore((s) => s.setSelectedProjectId);
   const setSelectedComparisonId = usePortfolioStore((s) => s.setSelectedComparisonId);
+
+  const clearTransitionTimers = useCallback(() => {
+    transitionTimersRef.current.forEach((id) => window.clearTimeout(id));
+    transitionTimersRef.current = [];
+  }, []);
+
+  useEffect(() => clearTransitionTimers, [clearTransitionTimers]);
 
   const anyStoreOverlayOpen =
     adminOpen ||
@@ -282,15 +300,67 @@ function PortfolioApp() {
 
   const handleOpenProjectWithCurtain = (project: PortfolioProject) => {
     audioEngine.playClick();
+    clearTransitionTimers();
     const label = locale === 'vi' ? project.titleVi : project.titleEn;
-    setTransitionLabel(label);
-    window.setTimeout(() => {
+    setTransitionState({
+      label,
+      subtitle: project.clientName,
+      imageUrl: project.coverImage || undefined,
+      accentLabel: 'JACKDEV PROJECT',
+    });
+    const t1 = window.setTimeout(() => {
       setSelectedProjectId(project.id);
-    }, 240);
-    window.setTimeout(() => {
-      setTransitionLabel(null);
-    }, 520);
+    }, 320);
+    const t2 = window.setTimeout(() => {
+      setTransitionState(null);
+    }, 620);
+    transitionTimersRef.current.push(t1, t2);
   };
+
+  const handleSelectSector = useCallback(
+    (sector: SectorSelectionPayload) => {
+      clearTransitionTimers();
+      setTransitionState({
+        label: sector.label,
+        subtitle: sector.subtitle,
+        imageUrl: sector.imageUrl,
+        accentLabel:
+          sector.id === 'cv'
+            ? locale === 'vi'
+              ? 'HỒ SƠ ỨNG VIÊN ATS'
+              : 'CANDIDATE ATS DOSSIER'
+            : 'JACKDEV STUDIO',
+      });
+
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const openDelay = reduced ? 80 : 540;
+      const exitDelay = reduced ? 160 : 760;
+
+      const t1 = window.setTimeout(() => {
+        if (sector.id === 'cv') {
+          openRecruiterDossier({ tab: 'cv', fullscreen: true });
+          return;
+        }
+        const targetMap: Record<Exclude<SectorSelectionPayload['id'], 'cv'>, string> = {
+          projects: 'projects',
+          compare: 'comparison-lab',
+          contact: 'contact',
+        };
+        const targetEl = document.getElementById(targetMap[sector.id]);
+        if (targetEl) {
+          const top = targetEl.getBoundingClientRect().top + window.scrollY;
+          window.scrollTo({ top, behavior: 'instant' as ScrollBehavior });
+        }
+      }, openDelay);
+
+      const t2 = window.setTimeout(() => {
+        setTransitionState(null);
+      }, exitDelay);
+
+      transitionTimersRef.current.push(t1, t2);
+    },
+    [clearTransitionTimers, locale, openRecruiterDossier]
+  );
 
   const handleToggleSound = async () => {
     const next = !soundEnabled;
@@ -330,8 +400,11 @@ function PortfolioApp() {
                 <UnseenOceanBackdrop />
                 <StudioCursor />
                 <ShaderTransitionOverlay
-                  active={Boolean(transitionLabel)}
-                  label={transitionLabel || undefined}
+                  active={Boolean(transitionState)}
+                  label={transitionState?.label}
+                  subtitle={transitionState?.subtitle}
+                  imageUrl={transitionState?.imageUrl}
+                  accentLabel={transitionState?.accentLabel}
                 />
                 <TopNav onOpenAdmin={openAdminWorkspace} />
 
@@ -356,6 +429,7 @@ function PortfolioApp() {
                           ]
                     }
                   />
+                  <StudioSectorsRail onSelectSector={handleSelectSector} />
                   <ProjectsSection
                     projects={mergedProjects}
                     onOpenProject={handleOpenProjectWithCurtain}

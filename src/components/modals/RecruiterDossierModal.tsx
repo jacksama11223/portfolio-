@@ -1,5 +1,6 @@
 import { Briefcase, CalendarClock, Copy, ExternalLink, Printer, X } from 'lucide-react';
 import { Dialog, Tabs } from 'radix-ui';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { getCopy } from '../../data/i18n';
 import { RESUME_DATA } from '../../data/resumeData';
@@ -14,12 +15,21 @@ interface RecruiterDossierModalProps {
 export function RecruiterDossierModal({ projects }: RecruiterDossierModalProps) {
   const locale = usePortfolioStore((s) => s.locale);
   const open = usePortfolioStore((s) => s.recruiterModalOpen);
+  const defaultTab = usePortfolioStore((s) => s.recruiterDefaultTab);
+  const isFullscreen = usePortfolioStore((s) => s.recruiterFullscreen);
   const setOpen = usePortfolioStore((s) => s.setRecruiterModalOpen);
   const setSelectedProjectId = usePortfolioStore((s) => s.setSelectedProjectId);
   const setPrefilledQuote = usePortfolioStore((s) => s.setPrefilledQuote);
+  const [activeTab, setActiveTab] = useState<'brief' | 'cv'>(defaultTab);
   const copy = getCopy(locale).recruiter;
   const cvCopy = getCopy(locale).cvSection;
   const profile = RESUME_DATA.profile;
+
+  useEffect(() => {
+    if (open) {
+      setActiveTab(defaultTab);
+    }
+  }, [open, defaultTab]);
 
   const plainTextCv =
     locale === 'vi'
@@ -131,9 +141,14 @@ ${RESUME_DATA.projects
         <Dialog.Overlay className="no-print fixed inset-0 z-50 bg-[#0A2540]/60 backdrop-blur-xs" />
         <Dialog.Content
           data-testid="recruiter-dossier-modal"
-          className="fixed inset-3 z-50 mx-auto flex max-w-[1040px] flex-col overflow-hidden rounded-2xl border border-[#0A2540]/15 bg-white text-[#0A2540] shadow-2xl md:inset-8"
+          data-fullscreen={isFullscreen ? 'true' : 'false'}
+          className={
+            isFullscreen
+              ? 'fixed inset-0 z-50 flex flex-col overflow-hidden bg-white text-[#0A2540]'
+              : 'fixed inset-3 z-50 mx-auto flex max-w-[1040px] flex-col overflow-hidden rounded-2xl border border-[#0A2540]/15 bg-white text-[#0A2540] shadow-2xl md:inset-8'
+          }
         >
-          <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-[#0A2540]/12 px-5 py-4 sm:px-6">
+          <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-[#0A2540]/12 bg-white px-5 py-4 sm:px-8">
             <div>
               <div className="flex items-center gap-2">
                 <Briefcase className="h-5 w-5 text-[#0284C7]" />
@@ -166,6 +181,7 @@ ${RESUME_DATA.projects
               </button>
 
               <Dialog.Close
+                data-testid="recruiter-close-btn"
                 aria-label="Close dossier"
                 className="rounded-lg border border-[#0A2540]/15 bg-[#F4FAFF] p-2 text-[#335470] hover:text-[#0A2540]"
               >
@@ -174,8 +190,12 @@ ${RESUME_DATA.projects
             </div>
           </div>
 
-          <div className="studio-scroll flex-1 overflow-y-auto bg-[#F4FAFF] p-5 sm:p-6">
-            <Tabs.Root defaultValue="brief" className="space-y-5">
+          <div className="studio-scroll flex-1 overflow-y-auto bg-[#F4FAFF] p-5 sm:p-8">
+            <Tabs.Root
+              value={activeTab}
+              onValueChange={(v) => setActiveTab(v === 'cv' ? 'cv' : 'brief')}
+              className={isFullscreen ? 'mx-auto max-w-[980px] space-y-5' : 'space-y-5'}
+            >
               <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-[#0A2540]/12 pb-3">
                 <Tabs.List className="flex gap-1.5 rounded-lg bg-[#E0F2FE]/80 p-1">
                   <Tabs.Trigger

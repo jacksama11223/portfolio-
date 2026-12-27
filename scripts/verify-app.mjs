@@ -463,7 +463,22 @@ async function run() {
         'UnseenVelocityMarquee must respond to scroll velocity with GSAP Observer + ScrollTrigger'
       );
       assert.ok(studioCursor.includes('trailRef') && studioCursor.includes('data-cursor'), 'Fluid StudioCursor required');
-      assert.ok(preloaderSrc.includes('PRELOADER_SESSION_KEY') && levaSrc.includes('useControls'), 'Preloader & Leva debug modules required');
+      assert.ok(
+        preloaderSrc.includes('gsap.timeline') &&
+          preloaderSrc.includes('#7F9D79') &&
+          preloaderSrc.includes('JACK') &&
+          preloaderSrc.includes('DEV') &&
+          preloaderSrc.includes('preloader-vn-flag') &&
+          preloaderSrc.includes('preloader-pencil') &&
+          preloaderSrc.includes('preloader-vines') &&
+          preloaderSrc.includes('Made by Hoang Dang Quang') &&
+          preloaderSrc.includes('07/10/2004') &&
+          preloaderSrc.includes('#C93326') &&
+          preloaderSrc.includes('#F2C94C') &&
+          preloaderSrc.includes('prefers-reduced-motion') &&
+          levaSrc.includes('useControls'),
+        'Preloader (3.8s sage-green pencil-drawn JACK DEV + Vietnam flag + vines + signature) & Leva debug modules required'
+      );
       assert.ok(
         trustSrc.includes('KineticHeading') &&
           trustSrc.includes('highlightedTestimonialIndex') &&
@@ -912,13 +927,41 @@ async function run() {
         });
 
         await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 25000 });
+        await page.waitForSelector('[data-testid="studio-preloader"]', { timeout: 12000 });
+        const firstLoadPreloader = await page.evaluate(() => {
+          const overlay = document.querySelector('[data-testid="studio-preloader"]');
+          const flag = document.querySelector('[data-testid="preloader-vn-flag"]');
+          const pencil = document.querySelector('[data-testid="preloader-pencil"]');
+          const vines = document.querySelector('[data-testid="preloader-vines"]');
+          const brandText = document.querySelector('[data-testid="preloader-brand-text"]');
+          const signature = document.querySelector('[data-testid="preloader-signature"]');
+          return {
+            present: Boolean(overlay),
+            paperColor: overlay?.getAttribute('data-theme-paper') || '',
+            hasFlagSvg: Boolean(flag),
+            hasPencil: Boolean(pencil),
+            hasVines: Boolean(vines),
+            brandText: brandText?.textContent || '',
+            signatureText: signature?.textContent || '',
+          };
+        });
+        assert.equal(firstLoadPreloader.present, true, 'Intro preloader must appear on fresh page load');
+        assert.equal(firstLoadPreloader.paperColor, '#7F9D79', 'Preloader must use sage-green paper #7F9D79');
+        assert.equal(firstLoadPreloader.hasFlagSvg, true, 'Preloader must render inline SVG Vietnam flag');
+        assert.equal(firstLoadPreloader.hasPencil, true, 'Preloader must render animated wooden pencil');
+        assert.equal(firstLoadPreloader.hasVines, true, 'Preloader must render growing botanical vines');
+        assert.ok(
+          firstLoadPreloader.brandText.includes('JACK') && firstLoadPreloader.brandText.includes('DEV'),
+          `Preloader must render JACK DEV sketch text, got "${firstLoadPreloader.brandText}"`
+        );
+        assert.ok(
+          firstLoadPreloader.signatureText.includes('Made by Hoang Dang Quang') &&
+            firstLoadPreloader.signatureText.includes('07/10/2004'),
+          `Preloader signature must include name and birth date, got "${firstLoadPreloader.signatureText}"`
+        );
+        await page.waitForSelector('[data-testid="studio-preloader"]', { state: 'detached', timeout: 15000 });
         await page.waitForSelector('#hero canvas', { timeout: 15000 });
-        if ((await page.locator('[data-testid="studio-preloader"]').count()) > 0) {
-          await page
-            .waitForSelector('[data-testid="studio-preloader"]', { state: 'detached', timeout: 3000 })
-            .catch(() => {});
-        }
-        await page.waitForTimeout(1400);
+        await page.waitForTimeout(800);
 
         assert.equal(pageErrors.length, 0, `Desktop page errors: ${pageErrors.join('; ')}`);
         const appConsoleErrors = consoleErrors.filter(
@@ -971,15 +1014,15 @@ async function run() {
           `Desktop scroll frame pacing or jank ceiling out of bounds: ${JSON.stringify(scrollPacingDesktop)}`
         );
 
-        // Return to top, reload clean for deterministic pre-scroll -> post-scroll compositor reveal & CLS check
+        // Return to top, reload clean: confirm preloader replays every reload and click-to-skip detaches cleanly
         await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 25000 });
         await page.waitForSelector('#hero', { timeout: 15000 });
-        // Dismiss preloader cleanly if still animating in first 850ms
-        const preloaderCount = await page.locator('[data-testid="studio-preloader"]').count();
-        if (preloaderCount > 0) {
-          await page.waitForSelector('[data-testid="studio-preloader"]', { state: 'detached', timeout: 2500 });
-        }
-        await page.waitForTimeout(500);
+        await page.waitForSelector('[data-testid="studio-preloader"]', { timeout: 3000 });
+        await page.evaluate(() => {
+          document.querySelector('[data-testid="studio-preloader"]')?.click();
+        });
+        await page.waitForSelector('[data-testid="studio-preloader"]', { state: 'detached', timeout: 3000 });
+        await page.waitForTimeout(400);
 
         // 1. Confirm brand isolation, compositor-only BlurReveal, GSAP SplitText, FBO Hero, Film Grain, DualWave Nav, CLS <= 0.05 & zero Leva on root
         const initialDesktopProbe = await page.evaluate(async () => {
@@ -1325,6 +1368,67 @@ async function run() {
         );
         assert.ok(await page.locator('[data-testid="print-cv-btn"]').isVisible(), 'Print CV A4 button must be visible');
 
+        // Verify StudioSectorsRail (4 separated unfable panels, hover CV letter image, curtain transition -> fullscreen CV view)
+        await page.evaluate(() => {
+          document.getElementById('studio-sectors')?.scrollIntoView({ behavior: 'instant' });
+        });
+        await page.waitForSelector('[data-testid="studio-sectors-rail"]', { timeout: 6000 });
+        await page.waitForTimeout(350);
+
+        const sectorsOceanTheme = await page.evaluate(
+          () => document.querySelector('[data-testid="studio-sectors-rail"]')?.getAttribute('data-theme-ocean')
+        );
+        assert.equal(sectorsOceanTheme, 'true', 'StudioSectorsRail must use ocean navy theme');
+        const sectorsAudit = await page.evaluate(() => {
+          const ids = ['cv', 'projects', 'compare', 'contact'];
+          return ids.map((id) => {
+            const card = document.querySelector(`[data-testid="sector-card-${id}"]`);
+            const img = document.querySelector(`[data-testid="sector-img-${id}"]`);
+            return {
+              id,
+              exists: Boolean(card),
+              title: card?.innerText || '',
+              imgLoaded: Boolean(img && img.complete && img.naturalWidth > 0),
+            };
+          });
+        });
+        assert.equal(sectorsAudit.length, 4, 'StudioSectorsRail must render 4 separated panels');
+        for (const item of sectorsAudit) {
+          assert.equal(item.exists, true, `Sector card ${item.id} must exist`);
+          assert.equal(item.imgLoaded, true, `Sector hover artwork ${item.id} must load cleanly`);
+        }
+
+        // Hover CV card -> verify glossy black CV letter image reveal activates
+        await page.locator('[data-testid="sector-card-cv"]').hover();
+        await page.waitForTimeout(600);
+        const cvHoverOpacity = await page.evaluate(() => {
+          const wrap = document.querySelector('[data-testid="sector-img-wrap-cv"]');
+          return wrap ? parseFloat(getComputedStyle(wrap).opacity) : 0;
+        });
+        assert.ok(
+          cvHoverOpacity >= 0.9,
+          `Hovering CV sector must reveal glossy black CV letter artwork (opacity >= 0.9), got ${cvHoverOpacity}`
+        );
+
+        // Click CV card -> fires clip-path curtain transition overlay and opens fullscreen ATS CV directly on CV tab
+        await page.evaluate(() => {
+          document.querySelector('[data-testid="sector-card-cv"]')?.click();
+        });
+        await page.waitForSelector('[data-testid="page-transition-overlay"]', { timeout: 3000 });
+        await page.waitForSelector('[data-testid="recruiter-dossier-modal"][data-fullscreen="true"]', {
+          timeout: 5000,
+        });
+        await page.waitForSelector('[data-testid="ats-printable-cv"]', { timeout: 4000 });
+        const fullscreenCvText = await page.locator('[data-testid="ats-printable-cv"]').innerText();
+        assert.ok(
+          fullscreenCvText.includes('Đại học Thái Bình Dương') &&
+            fullscreenCvText.includes('FPT Software Sài Gòn') &&
+            fullscreenCvText.includes('Upwork'),
+          'Fullscreen CV opened from CV sector must render full ATS resume immediately'
+        );
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('[data-testid="recruiter-dossier-modal"]', { state: 'detached' });
+
         // Verify 3 consecutive clicks on Projects nav link opens Dedicated Admin Workspace (/admin)
         await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
         await page.waitForTimeout(200);
@@ -1371,9 +1475,11 @@ async function run() {
         await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 25000 });
         await page.waitForSelector('#hero h1', { timeout: 8000 });
         const reducedProbe = await page.evaluate(() => ({
+          preloaderCount: document.querySelectorAll('[data-testid="studio-preloader"]').length,
           fboCount: document.querySelectorAll('[data-testid="hero-fbo-canvas"]').length,
           h1Opacity: getComputedStyle(document.querySelector('#hero h1')).opacity,
         }));
+        assert.equal(reducedProbe.preloaderCount, 0, 'Preloader must bypass immediately under reduced motion');
         assert.equal(reducedProbe.fboCount, 0, 'FBO canvas must yield to HTML fallback under reduced motion');
         assert.equal(reducedProbe.h1Opacity, '1', 'Fallback HTML <h1> must be opacity 1 when WebGL FBO is disabled');
 
@@ -1392,7 +1498,10 @@ async function run() {
 
         await mPage.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 25000 });
         await mPage.waitForSelector('#hero', { timeout: 15000 });
-        await mPage.waitForTimeout(900);
+        if ((await mPage.locator('[data-testid="studio-preloader"]').count()) > 0) {
+          await mPage.waitForSelector('[data-testid="studio-preloader"]', { state: 'detached', timeout: 15000 });
+        }
+        await mPage.waitForTimeout(500);
 
         assert.equal(mErrors.length, 0, `Mobile page errors: ${mErrors.join('; ')}`);
 
