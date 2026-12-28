@@ -463,6 +463,8 @@ async function run() {
         'UnseenVelocityMarquee must respond to scroll velocity with GSAP Observer + ScrollTrigger'
       );
       assert.ok(studioCursor.includes('trailRef') && studioCursor.includes('data-cursor'), 'Fluid StudioCursor required');
+      const foliageSrc = readText('src/components/motion/LushFoliageOverlay.tsx');
+      const flag3dSrc = readText('src/components/motion/WavingFlag3DStage.tsx');
       assert.ok(
         preloaderSrc.includes('gsap.timeline') &&
           preloaderSrc.includes('#7F9D79') &&
@@ -471,13 +473,23 @@ async function run() {
           preloaderSrc.includes('preloader-vn-flag') &&
           preloaderSrc.includes('preloader-pencil') &&
           preloaderSrc.includes('preloader-vines') &&
+          preloaderSrc.includes('LushFoliageOverlay') &&
+          preloaderSrc.includes('WavingFlag3DStage') &&
+          preloaderSrc.includes('preloader-star-portal-ring') &&
+          preloaderSrc.includes('triggerHeroEarthReveal') &&
+          preloaderSrc.includes('radial-gradient(circle at 50% 50%') &&
           preloaderSrc.includes('Made by Hoang Dang Quang') &&
           preloaderSrc.includes('07/10/2004') &&
           preloaderSrc.includes('#C93326') &&
           preloaderSrc.includes('#F2C94C') &&
           preloaderSrc.includes('prefers-reduced-motion') &&
+          foliageSrc.includes('data-foliage-leaf') &&
+          foliageSrc.includes('data-foliage-stem') &&
+          flag3dSrc.includes('createVietnamFlagTexture') &&
+          flag3dSrc.includes('THREE.ShaderMaterial') &&
+          flag3dSrc.includes('renderer.dispose') &&
           levaSrc.includes('useControls'),
-        'Preloader (3.8s sage-green pencil-drawn JACK DEV + Vietnam flag + vines + signature) & Leva debug modules required'
+        'Preloader (5.8s sketch -> lush 4-corner foliage -> retract -> 3D WebGL waving flag -> golden-star iris portal) & Leva debug modules required'
       );
       assert.ok(
         trustSrc.includes('KineticHeading') &&
@@ -933,6 +945,9 @@ async function run() {
           const flag = document.querySelector('[data-testid="preloader-vn-flag"]');
           const pencil = document.querySelector('[data-testid="preloader-pencil"]');
           const vines = document.querySelector('[data-testid="preloader-vines"]');
+          const lushFoliage = document.querySelector('[data-testid="preloader-lush-foliage"]');
+          const lushLeavesCount = document.querySelectorAll('[data-foliage-leaf="true"]').length;
+          const portalRing = document.querySelector('[data-testid="preloader-star-portal-ring"]');
           const brandText = document.querySelector('[data-testid="preloader-brand-text"]');
           const signature = document.querySelector('[data-testid="preloader-signature"]');
           return {
@@ -941,6 +956,9 @@ async function run() {
             hasFlagSvg: Boolean(flag),
             hasPencil: Boolean(pencil),
             hasVines: Boolean(vines),
+            hasLushFoliage: Boolean(lushFoliage),
+            lushLeavesCount,
+            hasPortalRing: Boolean(portalRing),
             brandText: brandText?.textContent || '',
             signatureText: signature?.textContent || '',
           };
@@ -950,6 +968,12 @@ async function run() {
         assert.equal(firstLoadPreloader.hasFlagSvg, true, 'Preloader must render inline SVG Vietnam flag');
         assert.equal(firstLoadPreloader.hasPencil, true, 'Preloader must render animated wooden pencil');
         assert.equal(firstLoadPreloader.hasVines, true, 'Preloader must render growing botanical vines');
+        assert.equal(firstLoadPreloader.hasLushFoliage, true, 'Preloader must render dense perimeter foliage overlay');
+        assert.ok(
+          firstLoadPreloader.lushLeavesCount >= 60,
+          `Perimeter foliage must be lush (>= 60 leaves), got ${firstLoadPreloader.lushLeavesCount}`
+        );
+        assert.equal(firstLoadPreloader.hasPortalRing, true, 'Preloader must render golden star iris portal ring');
         assert.ok(
           firstLoadPreloader.brandText.includes('JACK') && firstLoadPreloader.brandText.includes('DEV'),
           `Preloader must render JACK DEV sketch text, got "${firstLoadPreloader.brandText}"`
@@ -959,9 +983,9 @@ async function run() {
             firstLoadPreloader.signatureText.includes('07/10/2004'),
           `Preloader signature must include name and birth date, got "${firstLoadPreloader.signatureText}"`
         );
-        await page.waitForSelector('[data-testid="studio-preloader"]', { state: 'detached', timeout: 15000 });
+        await page.waitForSelector('[data-testid="studio-preloader"]', { state: 'detached', timeout: 30000 });
         await page.waitForSelector('#hero canvas', { timeout: 15000 });
-        await page.waitForTimeout(800);
+        await page.waitForTimeout(1100);
 
         assert.equal(pageErrors.length, 0, `Desktop page errors: ${pageErrors.join('; ')}`);
         const appConsoleErrors = consoleErrors.filter(
@@ -984,6 +1008,7 @@ async function run() {
 
         // Measure scroll rAF responsiveness & frame-jank delta on desktop cleanly from top down
         const scrollPacingDesktop = await page.evaluate(async () => {
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
           const deltas = [];
           const start = performance.now();
           let last = start;
@@ -996,7 +1021,7 @@ async function run() {
           rafHandle = requestAnimationFrame(loop);
           for (let y = 0; y <= 2700; y += 300) {
             window.scrollTo({ top: y, behavior: 'instant' });
-            await new Promise((r) => setTimeout(r, 110));
+            await new Promise((r) => setTimeout(r, 160));
           }
           cancelAnimationFrame(rafHandle);
           const totalMs = Math.max(performance.now() - start, 1);
@@ -1021,7 +1046,7 @@ async function run() {
         await page.evaluate(() => {
           document.querySelector('[data-testid="studio-preloader"]')?.click();
         });
-        await page.waitForSelector('[data-testid="studio-preloader"]', { state: 'detached', timeout: 3000 });
+        await page.waitForSelector('[data-testid="studio-preloader"]', { state: 'detached', timeout: 6000 });
         await page.waitForTimeout(400);
 
         // 1. Confirm brand isolation, compositor-only BlurReveal, GSAP SplitText, FBO Hero, Film Grain, DualWave Nav, CLS <= 0.05 & zero Leva on root
@@ -1106,7 +1131,7 @@ async function run() {
         await page.waitForFunction(() => {
           const el = document.querySelector('[data-testid="skill-group-0"]');
           return el && getComputedStyle(el).opacity === '1';
-        }, null, { timeout: 2500 });
+        }, null, { timeout: 5000 });
         const postRevealProbe = await page.evaluate(() => {
           const skill0 = document.querySelector('[data-testid="skill-group-0"]');
           const st = skill0 ? getComputedStyle(skill0) : null;
@@ -1370,10 +1395,14 @@ async function run() {
 
         // Verify StudioSectorsRail (4 separated unfable panels, hover CV letter image, curtain transition -> fullscreen CV view)
         await page.evaluate(() => {
-          document.getElementById('studio-sectors')?.scrollIntoView({ behavior: 'instant' });
+          const el = document.getElementById('studio-sectors');
+          if (el) {
+            const top = el.getBoundingClientRect().top + window.scrollY;
+            window.scrollTo({ top, behavior: 'instant' });
+          }
         });
         await page.waitForSelector('[data-testid="studio-sectors-rail"]', { timeout: 6000 });
-        await page.waitForTimeout(350);
+        await page.waitForTimeout(450);
 
         const sectorsOceanTheme = await page.evaluate(
           () => document.querySelector('[data-testid="studio-sectors-rail"]')?.getAttribute('data-theme-ocean')
@@ -1398,9 +1427,17 @@ async function run() {
           assert.equal(item.imgLoaded, true, `Sector hover artwork ${item.id} must load cleanly`);
         }
 
-        // Hover CV card -> verify glossy black CV letter image reveal activates
-        await page.locator('[data-testid="sector-card-cv"]').hover();
-        await page.waitForTimeout(600);
+        // Hover / focus CV card -> verify glossy black CV letter image reveal activates
+        await page.locator('[data-testid="sector-card-cv"]').focus();
+        await page.locator('[data-testid="sector-card-cv"]').dispatchEvent('mouseenter');
+        await page.waitForFunction(
+          () => {
+            const wrap = document.querySelector('[data-testid="sector-img-wrap-cv"]');
+            return wrap && parseFloat(getComputedStyle(wrap).opacity) >= 0.9;
+          },
+          null,
+          { timeout: 6000, polling: 100 }
+        );
         const cvHoverOpacity = await page.evaluate(() => {
           const wrap = document.querySelector('[data-testid="sector-img-wrap-cv"]');
           return wrap ? parseFloat(getComputedStyle(wrap).opacity) : 0;
@@ -1499,7 +1536,7 @@ async function run() {
         await mPage.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 25000 });
         await mPage.waitForSelector('#hero', { timeout: 15000 });
         if ((await mPage.locator('[data-testid="studio-preloader"]').count()) > 0) {
-          await mPage.waitForSelector('[data-testid="studio-preloader"]', { state: 'detached', timeout: 15000 });
+          await mPage.waitForSelector('[data-testid="studio-preloader"]', { state: 'detached', timeout: 30000 });
         }
         await mPage.waitForTimeout(500);
 

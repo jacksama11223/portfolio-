@@ -40,6 +40,22 @@ export function subscribeGpuPauseChange(listener: () => void): () => void {
   };
 }
 
+const heroRevealListeners = new Set<() => void>();
+let heroRevealTriggered = false;
+
+export function triggerHeroEarthReveal(): void {
+  if (heroRevealTriggered) return;
+  heroRevealTriggered = true;
+  heroRevealListeners.forEach((listener) => listener());
+}
+
+export function subscribeHeroEarthReveal(listener: () => void): () => void {
+  heroRevealListeners.add(listener);
+  return () => {
+    heroRevealListeners.delete(listener);
+  };
+}
+
 export function markScrollActivity(velocity: number, progress: number): void {
   scrollBridge.velocity = velocity;
   scrollBridge.progress = progress;

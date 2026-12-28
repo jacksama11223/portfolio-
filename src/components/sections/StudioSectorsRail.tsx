@@ -190,7 +190,7 @@ export function StudioSectorsRail({ onSelectSector }: StudioSectorsRailProps) {
       ref={sectionRef}
       data-testid="studio-sectors-rail"
       data-theme-ocean="true"
-      className="relative z-20 w-full bg-gradient-to-br from-[#061A2E] via-[#052E52] to-[#024B7D] text-[#F8FAFC]"
+      className="relative z-20 w-full scroll-mt-0 bg-gradient-to-br from-[#061A2E] via-[#052E52] to-[#024B7D] text-[#F8FAFC]"
     >
       <div
         ref={pinWrapRef}
@@ -216,13 +216,13 @@ export function StudioSectorsRail({ onSelectSector }: StudioSectorsRailProps) {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 z-0"
+              className="pointer-events-none absolute inset-0 z-0 will-change-[opacity]"
             >
               <img
                 src={activeSector.imageUrl}
                 alt=""
                 referrerPolicy="no-referrer"
-                className="h-full w-full scale-110 object-cover blur-2xl"
+                className="h-full w-full scale-105 object-cover blur-md transform-gpu"
               />
             </motion.div>
           )}

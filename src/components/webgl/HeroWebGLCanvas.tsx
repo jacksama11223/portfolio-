@@ -1,4 +1,5 @@
 import { Canvas } from '@react-three/fiber';
+import gsap from 'gsap';
 import { Globe2, Layers, MapPin, Pause, Play } from 'lucide-react';
 import {
   Component,
@@ -13,7 +14,11 @@ import {
 import * as THREE from 'three';
 import { GLOBE_HUBS } from '../../data/globeHubs';
 import { audioEngine } from '../../lib/audioEngine';
-import { scrollBridge, subscribeGpuPauseChange } from '../../lib/scrollBridge';
+import {
+  scrollBridge,
+  subscribeGpuPauseChange,
+  subscribeHeroEarthReveal,
+} from '../../lib/scrollBridge';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
 import type { GlobeHub } from '../../types/portfolio';
 import { Interactive2DEarth } from './Interactive2DEarth';
@@ -71,6 +76,20 @@ export function HeroWebGLCanvas() {
     setModalPaused(scrollBridge.modalPaused);
     return subscribeGpuPauseChange(() => {
       setModalPaused(scrollBridge.modalPaused);
+    });
+  }, []);
+
+  // Gentle arrival settle as the golden-star iris portal reveals the 3D Earth
+  useEffect(() => {
+    return subscribeHeroEarthReveal(() => {
+      const el = containerRef.current;
+      if (!el) return;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      gsap.fromTo(
+        el,
+        { scale: 0.94 },
+        { scale: 1, duration: 0.65, ease: 'power3.out', force3D: true, clearProps: 'transform' }
+      );
     });
   }, []);
 
