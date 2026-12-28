@@ -475,10 +475,11 @@ async function run() {
           preloaderSrc.includes('preloader-vines') &&
           preloaderSrc.includes('LushFoliageOverlay') &&
           preloaderSrc.includes('WavingFlag3DStage') &&
-          preloaderSrc.includes('preloader-flag-cartoon-hero') &&
+          !preloaderSrc.includes('preloader-flag-cartoon-hero') &&
           preloaderSrc.includes('zoom-flag') &&
           preloaderSrc.includes('morph-3d') &&
           preloaderSrc.includes('dissolve') &&
+          preloaderSrc.includes('perspective') &&
           preloaderSrc.includes('#024B7D') &&
           preloaderSrc.includes('#061A2E') &&
           preloaderSrc.includes('preloader-star-portal-ring') &&
@@ -492,13 +493,14 @@ async function run() {
           foliageSrc.includes('data-foliage-leaf') &&
           foliageSrc.includes('data-foliage-stem') &&
           foliageSrc.includes('data-foliage-depth') &&
-          foliageSrc.includes('slice') &&
           flag3dSrc.includes('createVietnamFlagTexture') &&
+          flag3dSrc.includes('createSketchFlagTexture') &&
           flag3dSrc.includes('THREE.ShaderMaterial') &&
+          flag3dSrc.includes('uMorph') &&
           flag3dSrc.includes('uDissolve') &&
           flag3dSrc.includes('renderer.dispose') &&
           levaSrc.includes('useControls'),
-        'Preloader (6.2s sketch -> 2-layer portrait foliage -> retract -> zoom cartoon flag -> morph 3D waving flag -> ocean navy -> soft center-out dissolve) & Leva debug modules required'
+        'Preloader (6.2s sketch -> sparse 4-corner foliage -> true zoom onto real flag -> dual-texture hoist-to-fly 3D morph -> ocean navy -> soft dissolve) & Leva debug modules required'
       );
       assert.ok(
         trustSrc.includes('KineticHeading') &&
@@ -977,13 +979,13 @@ async function run() {
         assert.equal(firstLoadPreloader.present, true, 'Intro preloader must appear on fresh page load');
         assert.equal(firstLoadPreloader.paperColor, '#7F9D79', 'Preloader must use sage-green paper #7F9D79');
         assert.equal(firstLoadPreloader.hasFlagSvg, true, 'Preloader must render inline SVG Vietnam flag');
-        assert.equal(firstLoadPreloader.hasCartoonHeroFlag, true, 'Preloader must render centered zoomed cartoon hero flag layer');
+        assert.equal(firstLoadPreloader.hasCartoonHeroFlag, false, 'Must NOT render duplicate rectangular hero flag SVG');
         assert.equal(firstLoadPreloader.hasPencil, true, 'Preloader must render animated wooden pencil');
         assert.equal(firstLoadPreloader.hasVines, true, 'Preloader must render growing botanical vines');
-        assert.equal(firstLoadPreloader.hasLushFoliage, true, 'Preloader must render dense perimeter foliage overlay');
+        assert.equal(firstLoadPreloader.hasLushFoliage, true, 'Preloader must render sparse 4-corner foliage overlay');
         assert.ok(
-          firstLoadPreloader.lushLeavesCount >= 60,
-          `Perimeter foliage must be lush (>= 60 leaves), got ${firstLoadPreloader.lushLeavesCount}`
+          firstLoadPreloader.lushLeavesCount >= 20 && firstLoadPreloader.lushLeavesCount <= 36,
+          `Corner foliage must stay small & sparse (20..36 leaves), got ${firstLoadPreloader.lushLeavesCount}`
         );
         assert.equal(firstLoadPreloader.hasPortalRing, true, 'Preloader must render soft golden mist ring');
         assert.ok(
@@ -995,7 +997,7 @@ async function run() {
             firstLoadPreloader.signatureText.includes('07/10/2004'),
           `Preloader signature must include name and birth date, got "${firstLoadPreloader.signatureText}"`
         );
-        await page.waitForSelector('[data-testid="studio-preloader"]', { state: 'detached', timeout: 45000 });
+        await page.waitForSelector('[data-testid="studio-preloader"]', { state: 'detached', timeout: 60000 });
         await page.waitForSelector('#hero canvas', { timeout: 15000 });
         await page.waitForTimeout(1800);
 
@@ -1569,7 +1571,7 @@ async function run() {
         await mPage.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 25000 });
         await mPage.waitForSelector('#hero', { timeout: 15000 });
         if ((await mPage.locator('[data-testid="studio-preloader"]').count()) > 0) {
-          // Verify all 4 corner bouquets & 4 edge garlands span portrait mobile viewport cleanly without gaps
+          // Verify 4 compact corner leaf clusters stay neatly at corners on portrait mobile without crowding center
           const mobileFoliageLayout = await mPage.evaluate(() => {
             const box = (id) => {
               const el = document.querySelector(`[data-foliage-cluster="${id}"]`);
@@ -1577,32 +1579,22 @@ async function run() {
               return { w: el.offsetWidth, h: el.offsetHeight };
             };
             return {
+              count: document.querySelectorAll('[data-foliage-cluster]').length,
               tl: box('tl'),
               tr: box('tr'),
               bl: box('bl'),
               br: box('br'),
-              top: box('top'),
-              bot: box('bot'),
-              left: box('left'),
-              right: box('right'),
             };
           });
+          assert.equal(mobileFoliageLayout.count, 4, 'Mobile must render strictly 4 delicate corner leaf clusters');
           for (const corner of ['tl', 'tr', 'bl', 'br']) {
             assert.ok(
               mobileFoliageLayout[corner] &&
-                mobileFoliageLayout[corner].w >= 220 &&
-                mobileFoliageLayout[corner].h >= 240,
-              `Mobile portrait corner ${corner} must generously cover corner, got ${JSON.stringify(mobileFoliageLayout[corner])}`
+                mobileFoliageLayout[corner].w <= 180 &&
+                mobileFoliageLayout[corner].h <= 200,
+              `Mobile corner ${corner} must stay small & compact without crowding center, got ${JSON.stringify(mobileFoliageLayout[corner])}`
             );
           }
-          assert.ok(
-            mobileFoliageLayout.top?.w >= 380 && mobileFoliageLayout.bot?.w >= 380,
-            `Mobile portrait top/bot garlands must bridge full width, got ${JSON.stringify({ top: mobileFoliageLayout.top, bot: mobileFoliageLayout.bot })}`
-          );
-          assert.ok(
-            mobileFoliageLayout.left?.h >= 500 && mobileFoliageLayout.right?.h >= 500,
-            `Mobile portrait left/right garlands must bridge full vertical sides, got ${JSON.stringify({ left: mobileFoliageLayout.left, right: mobileFoliageLayout.right })}`
-          );
           await mPage.waitForSelector('[data-testid="studio-preloader"]', { state: 'detached', timeout: 45000 });
         }
         await mPage.waitForTimeout(500);
