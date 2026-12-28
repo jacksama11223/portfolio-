@@ -479,8 +479,13 @@ async function run() {
           preloaderSrc.includes('zoom-flag') &&
           preloaderSrc.includes('spin-straight') &&
           preloaderSrc.includes('rotationY: 360') &&
+          preloaderSrc.includes('duration: 1.6') &&
           preloaderSrc.includes('skewX: -14') &&
           preloaderSrc.includes('morph-3d') &&
+          preloaderSrc.includes('flutter-burst') &&
+          preloaderSrc.includes('data-burst-count') &&
+          preloaderSrc.includes('data-spin-duration="1.6"') &&
+          preloaderSrc.includes('FLAG_CORNER_RADIUS_RATIO') &&
           preloaderSrc.includes('dissolve') &&
           preloaderSrc.includes('perspective') &&
           preloaderSrc.includes('#024B7D') &&
@@ -498,13 +503,17 @@ async function run() {
           foliageSrc.includes('data-foliage-depth') &&
           flag3dSrc.includes('createVietnamFlagTexture') &&
           flag3dSrc.includes('createSketchFlagTexture') &&
+          flag3dSrc.includes('traceRoundedRectPath') &&
+          flag3dSrc.includes('sdRoundedBox') &&
+          flag3dSrc.includes('uCornerRadius') &&
+          flag3dSrc.includes('uFlutter') &&
           flag3dSrc.includes('THREE.ShaderMaterial') &&
           flag3dSrc.includes('uMorph') &&
           flag3dSrc.includes('uDissolve') &&
           !flag3dSrc.includes('handoffTiltY') &&
           flag3dSrc.includes('renderer.dispose') &&
           levaSrc.includes('useControls'),
-        'Preloader (6.8s sketch -> sparse 4-corner foliage -> true zoom onto real flag -> 360° Y-axis spin-straight -> dual-texture hoist-to-fly 3D morph -> ocean navy -> soft dissolve) & Leva debug modules required'
+        'Preloader (~7.95s 10% rounded corners -> sparse 4-corner foliage -> calm 1.6s 360° spin-straight -> dual-texture 3D morph -> flutter-burst gold/blue particles -> ocean navy -> soft dissolve) & Leva debug modules required'
       );
       assert.ok(
         trustSrc.includes('KineticHeading') &&
@@ -1001,7 +1010,7 @@ async function run() {
             firstLoadPreloader.signatureText.includes('07/10/2004'),
           `Preloader signature must include name and birth date, got "${firstLoadPreloader.signatureText}"`
         );
-        await page.waitForSelector('[data-testid="studio-preloader"]', { state: 'detached', timeout: 60000 });
+        await page.waitForSelector('[data-testid="studio-preloader"]', { state: 'detached', timeout: 75000 });
         await page.waitForSelector('#hero canvas', { timeout: 15000 });
         await page.waitForTimeout(1800);
 

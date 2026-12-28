@@ -7,6 +7,8 @@ export interface FlagShaderState {
   morph: number;
   /** 0 = nearly flat matching sketched flag geometry, 1 = billowing hero breeze */
   breeze: number;
+  /** 0..1 energetic final wind-gust whip impulse that pushes particles outward before dissolving */
+  flutter: number;
   /** 0..1 soft warm golden glow igniting the center star before dissolving */
   starGlow: number;
   /** 0..1 overall handoff opacity from live zoomed SVG flag into the matching dual-texture 3D mesh */
@@ -14,6 +16,9 @@ export interface FlagShaderState {
   /** 0..1 soft radial center-out dissolve revealing the 3D Earth & full website */
   dissolve: number;
 }
+
+/** Shared corner radius ratio (10% of flag height) matched identically across SVG, 2D canvas, and 3D GLSL SDF */
+export const FLAG_CORNER_RADIUS_RATIO = 0.1;
 
 interface WavingFlag3DStageProps {
   active: boolean;
@@ -51,12 +56,42 @@ function buildStarPoints(cx: number, cy: number, outerR: number): Array<[number,
  * beside JACK DEV (#C93326 red fill, diagonal #8C1D15 red pencil hatching, #F2C94C star,
  * charcoal #1F2421 hand-drawn outline) so the hoist-to-fly wind-wave morph starts pixel-true.
  */
+function traceRoundedRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  const cr = Math.min(r, w * 0.5, h * 0.5);
+  ctx.beginPath();
+  ctx.moveTo(x + cr, y);
+  ctx.lineTo(x + w - cr, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + cr);
+  ctx.lineTo(x + w, y + h - cr);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - cr, y + h);
+  ctx.lineTo(x + cr, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - cr);
+  ctx.lineTo(x, y + cr);
+  ctx.quadraticCurveTo(x, y, x + cr, y);
+  ctx.closePath();
+}
+
 function createSketchFlagTexture(maxAniso: number): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 768;
   canvas.height = 512;
   const ctx = canvas.getContext('2d');
   if (ctx) {
+    const cornerR = canvas.height * FLAG_CORNER_RADIUS_RATIO;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Clip entire 2D sketch flag identically to the 10% rounded corner silhouette
+    ctx.save();
+    traceRoundedRectPath(ctx, 2, 2, canvas.width - 4, canvas.height - 4, cornerR);
+    ctx.clip();
+
     // 1. Hand-drawn red watercolor/pencil base fill matching SVG flag
     ctx.fillStyle = '#C93326';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -108,11 +143,14 @@ function createSketchFlagTexture(maxAniso: number): THREE.CanvasTexture {
     ctx.strokeStyle = '#4B3B0A';
     ctx.stroke();
 
-    // 4. Charcoal pencil outer frame matching SVG flag contour (#1F2421)
+    ctx.restore();
+
+    // 4. Rounded charcoal pencil outer contour matching SVG flag contour (#1F2421)
     ctx.lineWidth = 12;
     ctx.lineJoin = 'round';
     ctx.strokeStyle = '#1F2421';
-    ctx.strokeRect(6, 6, canvas.width - 12, canvas.height - 12);
+    traceRoundedRectPath(ctx, 6, 6, canvas.width - 12, canvas.height - 12, cornerR - 2);
+    ctx.stroke();
   }
 
   const texture = new THREE.CanvasTexture(canvas);
@@ -126,13 +164,14 @@ const FLAG_VERTEX_SHADER = `
   uniform float uTime;
   uniform float uMorph;
   uniform float uBreeze;
+  uniform float uFlutter;
   varying vec2 vUv;
   varying vec3 vNormalView;
   varying vec3 vViewPos;
   varying float vCrease;
   varying float vWaveFront;
 
-  float flagWaveHeight(vec2 uv, float t, float morph, float breeze) {
+  float flagWaveHeight(vec2 uv, float t, float morph, float breeze, float flutter) {
     // Hoist-to-fly morph front bends smoothly like a breeze gust blowing across the page
     float waveFront = morph * 1.32 - 0.16 + sin(uv.y * 5.0 - t * 2.8) * 0.065;
     float transformedMask = 1.0 - smoothstep(waveFront - 0.18, waveFront + 0.14, uv.x);
@@ -148,7 +187,13 @@ const FLAG_VERTEX_SHADER = `
     float silkFlutter = sin(uv.y * 9.0 + t * 3.9 + uv.x * 3.6) * 0.036;
     float silkWave = (silkPrimary + silkSecondary + silkFlutter) * edgeWeight * breeze * transformedMask;
 
-    return surge + silkWave;
+    // Energetic final wind-gust snap propagating hoist -> fly before particles burst outward
+    float snapWave = sin(uv.x * 16.0 - t * 21.0 + uv.y * 2.6) * 0.22;
+    float snapRipple = sin(uv.x * 26.0 - t * 28.0 - uv.y * 5.0) * 0.075;
+    float snapMask = 0.28 + 0.72 * uv.x;
+    float flutterImpulse = (snapWave + snapRipple) * snapMask * flutter;
+
+    return surge + silkWave + flutterImpulse;
   }
 
   void main() {
@@ -156,16 +201,18 @@ const FLAG_VERTEX_SHADER = `
     float waveFront = uMorph * 1.32 - 0.16 + sin(uv.y * 5.0 - uTime * 2.8) * 0.065;
     vWaveFront = waveFront;
 
-    float h = flagWaveHeight(uv, uTime, uMorph, uBreeze);
+    float h = flagWaveHeight(uv, uTime, uMorph, uBreeze, uFlutter);
 
     // Finite-difference surface tangent & bitangent for smooth realistic satin shading
     float eps = 0.015;
-    float hx = flagWaveHeight(uv + vec2(eps, 0.0), uTime, uMorph, uBreeze);
-    float hy = flagWaveHeight(uv + vec2(0.0, eps), uTime, uMorph, uBreeze);
+    float hx = flagWaveHeight(uv + vec2(eps, 0.0), uTime, uMorph, uBreeze, uFlutter);
+    float hy = flagWaveHeight(uv + vec2(0.0, eps), uTime, uMorph, uBreeze, uFlutter);
 
     vec3 pos = position;
     pos.z += h;
-    pos.x -= abs(h) * 0.065 * uv.x * uBreeze;
+    pos.x -= abs(h) * 0.065 * uv.x * clamp(uBreeze + uFlutter * 0.5, 0.0, 1.0);
+    // Subtle vertical cloth flutter lift during the gust snap
+    pos.y += sin(uv.x * 9.0 - uTime * 19.0) * 0.045 * uFlutter * uv.x;
 
     vec3 dx = vec3(eps * 3.6, 0.0, hx - h);
     vec3 dy = vec3(0.0, eps * 2.4, hy - h);
@@ -189,6 +236,8 @@ const FLAG_FRAGMENT_SHADER = `
   uniform float uStarGlow;
   uniform float uDissolve;
   uniform float uBreeze;
+  uniform float uFlutter;
+  uniform float uCornerRadius;
   uniform float uTime;
   varying vec2 vUv;
   varying vec3 vNormalView;
@@ -196,7 +245,20 @@ const FLAG_FRAGMENT_SHADER = `
   varying float vCrease;
   varying float vWaveFront;
 
+  // Exact aspect-corrected signed distance function for a rounded flag silhouette (aspect 3:2)
+  float sdRoundedBox(vec2 p, vec2 b, float r) {
+    vec2 q = abs(p) - b + vec2(r);
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+  }
+
   void main() {
+    // Aspect-corrected UVs so rounded corners remain truly circular (not squashed horizontally)
+    vec2 aspect = vec2(1.5, 1.0);
+    vec2 centered = (vUv - vec2(0.5)) * aspect;
+    vec2 halfSize = vec2(0.5) * aspect;
+    float cornerDist = sdRoundedBox(centered, halfSize, uCornerRadius);
+    float cornerMask = 1.0 - smoothstep(-0.008, 0.005, cornerDist);
+
     vec4 sketchTex = texture2D(uSketchMap, vUv);
     vec4 silkTex = texture2D(uSilkMap, vUv);
 
@@ -209,14 +271,14 @@ const FLAG_FRAGMENT_SHADER = `
     vec3 H = normalize(L + V);
 
     float diff = max(dot(N, L), 0.0);
-    float spec = pow(max(dot(N, H), 0.0), 26.0) * 0.36;
-    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.3;
+    float spec = pow(max(dot(N, H), 0.0), 26.0) * (0.36 + 0.22 * uFlutter);
+    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.32;
 
     // Flat paper lighting for sketch side; rich dynamic satin fold lighting for silk side
-    float foldShade = clamp(0.86 + vCrease * 0.62, 0.66, 1.2);
+    float foldShade = clamp(0.86 + vCrease * 0.62, 0.64, 1.24);
     vec3 litSilk = silkTex.rgb * (0.72 + diff * 0.42) * foldShade;
-    litSilk += vec3(1.0, 0.93, 0.78) * spec * mix(0.4, 1.0, uBreeze);
-    litSilk += vec3(1.0, 0.82, 0.42) * fresnel;
+    litSilk += vec3(1.0, 0.93, 0.78) * spec * mix(0.4, 1.0, clamp(uBreeze + uFlutter * 0.5, 0.0, 1.0));
+    litSilk += mix(vec3(1.0, 0.82, 0.42), vec3(0.42, 0.82, 1.0), uFlutter * 0.42) * fresnel;
 
     vec3 litSketch = sketchTex.rgb * 0.97;
     vec3 col = mix(litSketch, litSilk, isSilk);
@@ -225,6 +287,10 @@ const FLAG_FRAGMENT_SHADER = `
     float frontierDist = (vUv.x - vWaveFront) * 10.5;
     float frontierGlow = exp(-frontierDist * frontierDist) * sin(uMorph * 3.14159) * 0.44;
     col += vec3(1.0, 0.91, 0.56) * frontierGlow;
+
+    // Brief ocean-blue & gold rim flash across rounded contour right as the flag snaps during flutter-burst
+    float edgeHighlight = exp(-abs(cornerDist + 0.012) * 32.0) * uFlutter * 0.48;
+    col += mix(vec3(1.0, 0.86, 0.38), vec3(0.28, 0.78, 1.0), vUv.x) * edgeHighlight;
 
     // Soft golden warmth centered over the 5-pointed star before dissolving
     float distStar = length((vUv - vec2(0.5, 0.5)) * vec2(1.42, 1.0));
@@ -238,10 +304,10 @@ const FLAG_FRAGMENT_SHADER = `
     float dissolveMask = smoothstep(radius - feather, radius + feather, distStar + edgeRipple);
 
     float edgeDelta = (distStar - radius) * 4.6;
-    float edgeGlow = exp(-edgeDelta * edgeDelta) * sin(uDissolve * 3.14159) * 0.38;
-    col += vec3(1.0, 0.9, 0.56) * edgeGlow;
+    float edgeGlow = exp(-edgeDelta * edgeDelta) * sin(uDissolve * 3.14159) * 0.42;
+    col += mix(vec3(1.0, 0.9, 0.56), vec3(0.32, 0.76, 1.0), 0.35) * edgeGlow;
 
-    float alpha = mix(sketchTex.a, silkTex.a, isSilk) * uOpacity * dissolveMask;
+    float alpha = mix(sketchTex.a, silkTex.a, isSilk) * uOpacity * dissolveMask * cornerMask;
     gl_FragColor = vec4(clamp(col, 0.0, 1.0), alpha);
   }
 `;
@@ -306,6 +372,8 @@ export function WavingFlag3DStage({ active, shaderStateRef }: WavingFlag3DStageP
           uTime: { value: 0 },
           uMorph: { value: 0 },
           uBreeze: { value: 0 },
+          uFlutter: { value: 0 },
+          uCornerRadius: { value: FLAG_CORNER_RADIUS_RATIO },
           uStarGlow: { value: 0 },
           uOpacity: { value: 0 },
           uDissolve: { value: 0 },
@@ -375,14 +443,17 @@ export function WavingFlag3DStage({ active, shaderStateRef }: WavingFlag3DStageP
         material.uniforms.uTime.value = elapsed;
         material.uniforms.uMorph.value = st.morph;
         material.uniforms.uBreeze.value = st.breeze;
+        material.uniforms.uFlutter.value = st.flutter;
         material.uniforms.uStarGlow.value = st.starGlow;
         material.uniforms.uOpacity.value = st.opacity;
         material.uniforms.uDissolve.value = st.dissolve;
 
-        // Dead-level (0, 0, 0) handoff matching landed 360° spin; subtle breeze tilt awakens strictly with st.breeze
-        flagMesh.rotation.y = Math.sin(elapsed * 1.4) * 0.085 * st.breeze;
-        flagMesh.rotation.x = Math.cos(elapsed * 1.05) * 0.03 * st.breeze;
-        flagMesh.rotation.z = 0;
+        // Dead-level (0, 0, 0) handoff matching landed 360° spin; gust flutter adds one crisp energetic whip
+        flagMesh.rotation.y =
+          Math.sin(elapsed * 1.4) * 0.085 * st.breeze + Math.sin(elapsed * 22.0) * 0.095 * st.flutter;
+        flagMesh.rotation.x =
+          Math.cos(elapsed * 1.05) * 0.03 * st.breeze + Math.cos(elapsed * 18.0) * 0.048 * st.flutter;
+        flagMesh.rotation.z = Math.sin(elapsed * 16.0) * 0.032 * st.flutter;
 
         renderer.render(scene, camera);
 
@@ -428,6 +499,7 @@ export function WavingFlag3DStage({ active, shaderStateRef }: WavingFlag3DStageP
     return (
       <div
         data-testid="preloader-flag-3d-fallback"
+        data-corner-radius={FLAG_CORNER_RADIUS_RATIO.toFixed(2)}
         className="flex h-full w-full items-center justify-center"
       >
         <svg viewBox="0 0 300 200" className="h-[78%] w-[78%]">
@@ -437,12 +509,17 @@ export function WavingFlag3DStage({ active, shaderStateRef }: WavingFlag3DStageP
               <stop offset="50%" stopColor="#DA251D" />
               <stop offset="100%" stopColor="#B91C1C" />
             </linearGradient>
+            <clipPath id="vn-flag-rounded-fb">
+              <rect x="6" y="6" width="288" height="188" rx="20" ry="20" />
+            </clipPath>
           </defs>
-          <path d="M 6 12 Q 82 2 150 14 T 294 12 L 294 188 Q 218 198 150 186 T 6 188 Z" fill="url(#vn-silk-fb)" />
-          <polygon
-            points="150,52 161.2,86.5 197.5,86.5 168.1,107.9 179.3,142.4 150,121 120.7,142.4 131.9,107.9 102.5,86.5 138.8,86.5"
-            fill="#FFCD00"
-          />
+          <g clipPath="url(#vn-flag-rounded-fb)">
+            <rect x="6" y="6" width="288" height="188" fill="url(#vn-silk-fb)" />
+            <polygon
+              points="150,52 161.2,86.5 197.5,86.5 168.1,107.9 179.3,142.4 150,121 120.7,142.4 131.9,107.9 102.5,86.5 138.8,86.5"
+              fill="#FFCD00"
+            />
+          </g>
         </svg>
       </div>
     );
@@ -453,6 +530,7 @@ export function WavingFlag3DStage({ active, shaderStateRef }: WavingFlag3DStageP
       ref={mountRef}
       data-testid="preloader-flag-3d"
       data-flag-engine="webgl-glsl-dual-morph"
+      data-corner-radius={FLAG_CORNER_RADIUS_RATIO.toFixed(2)}
       className="h-full w-full"
     />
   );

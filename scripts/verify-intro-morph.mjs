@@ -5,11 +5,14 @@ import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
 /**
- * Dedicated E2E verification script for the 6.8s single-flag zoom, 360° spin-straight & morph intro:
+ * Dedicated E2E verification script for the ~7.95s single-flag zoom, 10% rounded corners,
+ * calm 1.6s 360° spin-straight, 3D hoist-to-fly morph & final flutter-burst intro:
  * - Zero fake rectangular duplicate flag SVG
  * - Sparse, delicate 4-corner foliage on both desktop (1440x900) and portrait mobile (390x844)
- * - Full phase progression: sketch -> foliage -> retract -> zoom-flag -> spin-straight -> morph-3d -> dissolve -> detach
- * - Real hand-drawn flag zoom alignment & 360° Y-axis spin-straight unwinding to dead-level horizontal
+ * - Matching 10% rounded corners (data-corner-radius="0.10") across hand-drawn SVG & 3D WebGL stage
+ * - Calm 1.6s 360° Y-axis spin-straight (data-spin-duration="1.6")
+ * - Full phase progression: sketch -> foliage -> retract -> zoom-flag -> spin-straight -> morph-3d -> flutter-burst -> dissolve -> detach
+ * - Gold star dust & ocean-blue outward particle burst emitted during flutter-burst (data-burst-count >= 40)
  * - Dual-texture hoist-to-fly wind-wave morph WebGL shader compiles with zero console/GLSL errors
  */
 async function runViewportCheck(browser, baseUrl, label, viewport, isMobile = false) {
@@ -40,8 +43,9 @@ async function runViewportCheck(browser, baseUrl, label, viewport, isMobile = fa
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 25000 });
   await page.waitForSelector('[data-testid="studio-preloader"]', { timeout: 12000 });
 
-  // 1. Assert NO fake rectangular duplicate flag exists, and foliage is strictly 4 sparse small corner clusters
+  // 1. Assert NO fake rectangular duplicate flag, 10% rounded flag SVG, 1.6s spin attribute & sparse 4-corner foliage
   const structure = await page.evaluate(() => {
+    const overlay = document.querySelector('[data-testid="studio-preloader"]');
     const duplicate = document.querySelector('[data-testid="preloader-flag-cartoon-hero"]');
     const clusters = Array.from(document.querySelectorAll('[data-foliage-cluster]'));
     const leaves = Array.from(document.querySelectorAll('[data-foliage-leaf="true"]'));
@@ -54,6 +58,8 @@ async function runViewportCheck(browser, baseUrl, label, viewport, isMobile = fa
     const fRect = flag?.getBoundingClientRect();
     return {
       hasDuplicateFlag: Boolean(duplicate),
+      spinDuration: overlay?.getAttribute('data-spin-duration') || '',
+      svgCornerRadius: flag?.getAttribute('data-corner-radius') || '',
       clusterCount: clusters.length,
       leafCount: leaves.length,
       cornerRects,
@@ -62,6 +68,8 @@ async function runViewportCheck(browser, baseUrl, label, viewport, isMobile = fa
   });
 
   assert.equal(structure.hasDuplicateFlag, false, `[${label}] Fake rectangular hero flag SVG must NOT exist`);
+  assert.equal(structure.spinDuration, '1.6', `[${label}] Spin duration must be calmed to 1.6s`);
+  assert.equal(structure.svgCornerRadius, '0.10', `[${label}] Hand-drawn SVG flag must declare 10% corner radius (0.10)`);
   assert.equal(structure.clusterCount, 4, `[${label}] Must render strictly 4 sparse corner clusters (no crowded edge strips)`);
   assert.ok(
     structure.leafCount >= 20 && structure.leafCount <= 36,
@@ -81,31 +89,35 @@ async function runViewportCheck(browser, baseUrl, label, viewport, isMobile = fa
     }
   }
 
-  // 2. Track real phase sequence, capture zoomed real flag geometry & dual-morph 3D mount
+  // 2. Track real phase sequence, capture rounded 3D flag parity, calm spin & outward burst particle count
   const seenPhases = new Set();
   const phaseOrder = [];
   const timelineLog = [];
   let zoomSnapshot = null;
   let spinSnapshot = null;
+  let flutterSeen = false;
+  let maxBurstCount = 0;
   let flag3dEngine = null;
+  let flag3dCornerRadius = '';
 
-  while (Date.now() - startedAt < 65000) {
+  while (Date.now() - startedAt < 75000) {
     const snap = await page.evaluate(() => {
       const overlay = document.querySelector('[data-testid="studio-preloader"]');
       if (!overlay) return { detached: true };
       const phase = overlay.dataset.phase || '';
       const flag = document.querySelector('[data-testid="preloader-vn-flag"]');
       const flag3d = document.querySelector('[data-testid="preloader-flag-3d"]');
+      const particleCanvas = document.querySelector('[data-testid="preloader-particles-canvas"]');
       const fRect = flag?.getBoundingClientRect();
       return {
         detached: false,
         phase,
         engine: flag3d?.getAttribute('data-flag-engine') || null,
-        hasFallback: Boolean(document.querySelector('[data-testid="preloader-flag-3d-fallback"]')),
+        flag3dCornerRadius: flag3d?.getAttribute('data-corner-radius') || '',
+        burstCount: Number(particleCanvas?.getAttribute('data-burst-count') || '0') || 0,
         flagRect: fRect
           ? { cx: fRect.left + fRect.width / 2, cy: fRect.top + fRect.height / 2, w: fRect.width, h: fRect.height }
           : null,
-        svgTransform: overlay.querySelector('svg[aria-label="JACK DEV"]')?.getAttribute('style') || '',
       };
     });
 
@@ -120,33 +132,51 @@ async function runViewportCheck(browser, baseUrl, label, viewport, isMobile = fa
       timelineLog.push(`${snap.phase}@${Date.now() - startedAt}ms`);
     }
 
-    if (snap.phase === 'zoom-flag' && snap.flagRect) {
-      zoomSnapshot = snap;
-    }
-    if (snap.phase === 'spin-straight') {
-      spinSnapshot = snap;
-    }
+    if (snap.phase === 'zoom-flag' && snap.flagRect) zoomSnapshot = snap;
+    if (snap.phase === 'spin-straight') spinSnapshot = snap;
+    if (snap.phase === 'flutter-burst') flutterSeen = true;
+    if (snap.burstCount > maxBurstCount) maxBurstCount = snap.burstCount;
     if (snap.engine) flag3dEngine = snap.engine;
+    if (snap.flag3dCornerRadius) flag3dCornerRadius = snap.flag3dCornerRadius;
 
-    await page.waitForTimeout(180);
+    await page.waitForTimeout(160);
   }
 
   console.log(`PASS [${label}] phases: ${timelineLog.join(' -> ')}`);
-  console.log(`INFO [${label}] corners: ${JSON.stringify(structure.cornerRects)}, leaves=${structure.leafCount}, engine=${flag3dEngine}`);
+  console.log(
+    `INFO [${label}] corners: ${JSON.stringify(structure.cornerRects)}, leaves=${structure.leafCount}, radius=${structure.svgCornerRadius}/${flag3dCornerRadius}, spin=${structure.spinDuration}s, burstParticles=${maxBurstCount}, engine=${flag3dEngine}`
+  );
 
-  const requiredPhases = ['sketch', 'foliage', 'retract', 'zoom-flag', 'spin-straight', 'morph-3d', 'dissolve'];
+  const requiredPhases = [
+    'sketch',
+    'foliage',
+    'retract',
+    'zoom-flag',
+    'spin-straight',
+    'morph-3d',
+    'flutter-burst',
+    'dissolve',
+  ];
   for (const required of requiredPhases) {
     assert.ok(seenPhases.has(required), `[${label}] Missing expected phase "${required}". Seen: ${[...seenPhases].join(', ')}`);
   }
   const zoomIdx = phaseOrder.indexOf('zoom-flag');
   const spinIdx = phaseOrder.indexOf('spin-straight');
   const morphIdx = phaseOrder.indexOf('morph-3d');
+  const flutterIdx = phaseOrder.indexOf('flutter-burst');
+  const dissolveIdx = phaseOrder.indexOf('dissolve');
   assert.ok(
-    zoomIdx >= 0 && spinIdx > zoomIdx && morphIdx > spinIdx,
-    `[${label}] spin-straight must occur strictly between zoom-flag and morph-3d. Order: ${phaseOrder.join(' -> ')}`
+    zoomIdx >= 0 && spinIdx > zoomIdx && morphIdx > spinIdx && flutterIdx > morphIdx && dissolveIdx > flutterIdx,
+    `[${label}] Phase order mismatch. Expected zoom-flag < spin-straight < morph-3d < flutter-burst < dissolve. Got: ${phaseOrder.join(' -> ')}`
   );
   assert.ok(zoomSnapshot, `[${label}] Must capture real zoomed flag geometry during zoom-flag`);
-  assert.ok(spinSnapshot, `[${label}] Must observe real flag during spin-straight phase`);
+  assert.ok(spinSnapshot, `[${label}] Must observe real flag during calm 1.6s spin-straight phase`);
+  assert.ok(flutterSeen, `[${label}] Must enter flutter-burst phase before dissolving`);
+  assert.equal(flag3dCornerRadius, '0.10', `[${label}] 3D WebGL flag must match 10% rounded corners (0.10)`);
+  assert.ok(
+    maxBurstCount >= 40,
+    `[${label}] Flutter burst must emit gold & ocean-blue outward particles (>= 40), got ${maxBurstCount}`
+  );
   assert.equal(
     flag3dEngine,
     'webgl-glsl-dual-morph',

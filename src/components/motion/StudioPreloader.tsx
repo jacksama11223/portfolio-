@@ -4,7 +4,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { setBackgroundGpuPaused, triggerHeroEarthReveal } from '../../lib/scrollBridge';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
 import { LushFoliageOverlay } from './LushFoliageOverlay';
-import { type FlagShaderState, WavingFlag3DStage } from './WavingFlag3DStage';
+import {
+  FLAG_CORNER_RADIUS_RATIO,
+  type FlagShaderState,
+  WavingFlag3DStage,
+} from './WavingFlag3DStage';
 
 gsap.registerPlugin(useGSAP);
 
@@ -18,6 +22,21 @@ interface GraphiteParticle {
   life: number;
   maxLife: number;
   shade: string;
+}
+
+interface BurstParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  alpha: number;
+  life: number;
+  maxLife: number;
+  color: string;
+  glow: string;
+  drag: number;
+  kind: 'gold' | 'blue';
 }
 
 function buildFlagStarPath(cx: number, cy: number, outerR: number): string {
@@ -53,10 +72,10 @@ const DEV_STROKES: Array<{ id: string; d: string }> = [
   { id: 'dev-v', d: 'M 358 176 L 386 234 L 408 170' },
 ];
 
-// Waving Vietnam flag positioned right beside JACK DEV
+// Waving Vietnam flag positioned right beside JACK DEV with 10% rounded corners matching 2D & 3D stages
 const FLAG_POLE_D = 'M 402 90 L 424 184';
 const FLAG_WAVE_D =
-  'M 404 92 C 446 72, 478 108, 520 84 L 538 156 C 496 178, 464 144, 422 164 Z';
+  'M 412 88 C 448 73, 478 106, 513 88 Q 521 84 523 93 L 535 147 Q 537 156 529 160 C 493 176, 464 146, 429 161 Q 421 164 419 155 L 407 100 Q 405 91 412 88 Z';
 const FLAG_STAR_D = buildFlagStarPath(471, 125, 22);
 
 // Inner botanical vines wrapping directly around JACK DEV & flagpole
@@ -100,6 +119,7 @@ type IntroPhase =
   | 'zoom-flag'
   | 'spin-straight'
   | 'morph-3d'
+  | 'flutter-burst'
   | 'dissolve'
   | 'skip';
 
@@ -139,6 +159,8 @@ export function StudioPreloader() {
   const isExitingRef = useRef(false);
   const prevOverflowRef = useRef<{ html: string; body: string } | null>(null);
   const particlesRef = useRef<GraphiteParticle[]>([]);
+  const burstParticlesRef = useRef<BurstParticle[]>([]);
+  const emitBurstRef = useRef<() => void>(() => {});
   const pencilTipRef = useRef<{ x: number; y: number; active: boolean }>({
     x: 152,
     y: 106,
@@ -147,6 +169,7 @@ export function StudioPreloader() {
   const flagShaderStateRef = useRef<FlagShaderState>({
     morph: 0,
     breeze: 0,
+    flutter: 0,
     starGlow: 0,
     opacity: 0,
     dissolve: 0,
@@ -221,11 +244,62 @@ export function StudioPreloader() {
     resize();
     window.addEventListener('resize', resize);
 
+    emitBurstRef.current = () => {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const cx = vw * 0.5;
+      const cy = vh * 0.5;
+      const flagBoxW = Math.min(vw * 0.86, 680) * 0.78;
+      const flagBoxH = flagBoxW / 1.5;
+      const isCompact = vw < 640;
+      const count = isCompact ? 56 : 88;
+      const goldColors = ['#FFD644', '#F2C94C', '#FFF3B0'];
+      const blueColors = ['#38BDF8', '#7DD3FC', '#0EA5E9'];
+
+      const emitted: BurstParticle[] = [];
+      for (let i = 0; i < count; i++) {
+        // Spread spawn points across the flag surface & rounded perimeter, biased slightly toward the whipping fly edge
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.28;
+        const ringT = 0.22 + Math.random() * 0.78;
+        const sx = cx + Math.cos(angle) * flagBoxW * 0.48 * ringT + (Math.random() - 0.35) * flagBoxW * 0.14;
+        const sy = cy + Math.sin(angle) * flagBoxH * 0.48 * ringT;
+        const outX = Math.cos(angle);
+        const outY = Math.sin(angle);
+        const speed = (isCompact ? 3.2 : 4.4) + Math.random() * (isCompact ? 6.4 : 9.2);
+        const isGold = i % 5 < 3; // 60% golden star dust, 40% ocean-blue sparks
+        const color = isGold
+          ? goldColors[i % goldColors.length]
+          : blueColors[i % blueColors.length];
+        emitted.push({
+          x: sx,
+          y: sy,
+          vx: outX * speed + (0.6 + Math.random() * 1.4), // subtle breeze drift rightward matching wave snap
+          vy: outY * speed - Math.random() * 0.6,
+          size: isGold ? 1.8 + Math.random() * 3.1 : 1.5 + Math.random() * 2.8,
+          alpha: 0.8 + Math.random() * 0.2,
+          life: 0,
+          maxLife: 48 + Math.random() * 38,
+          color,
+          glow: isGold ? 'rgba(255, 214, 68, 0.55)' : 'rgba(56, 189, 248, 0.52)',
+          drag: 0.962 + Math.random() * 0.016,
+          kind: isGold ? 'gold' : 'blue',
+        });
+      }
+      burstParticlesRef.current = burstParticlesRef.current.concat(emitted);
+      canvas.dataset.burstCount = String(
+        (Number(canvas.dataset.burstCount || '0') || 0) + emitted.length
+      );
+    };
+
     let clearedIdle = false;
     const tick = () => {
       if (disposed) return;
 
-      if (!pencilTipRef.current.active && particlesRef.current.length === 0) {
+      if (
+        !pencilTipRef.current.active &&
+        particlesRef.current.length === 0 &&
+        burstParticlesRef.current.length === 0
+      ) {
         if (!clearedIdle) {
           ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
           clearedIdle = true;
@@ -271,15 +345,49 @@ export function StudioPreloader() {
         ctx.fill();
         next.push(p);
       }
-      ctx.globalAlpha = 1;
       particlesRef.current = next;
 
+      // Render luminous golden star dust & ocean-blue burst sparks expanding outward
+      if (burstParticlesRef.current.length > 0) {
+        const nextBurst: BurstParticle[] = [];
+        for (const bp of burstParticlesRef.current) {
+          bp.life += 1;
+          if (bp.life >= bp.maxLife) continue;
+          bp.vx *= bp.drag;
+          bp.vy *= bp.drag;
+          bp.x += bp.vx;
+          bp.y += bp.vy;
+          const progress = bp.life / bp.maxLife;
+          const fade = (1 - progress) * (1 - progress * 0.35);
+          const radius = bp.size * (1 + progress * 0.55);
+
+          // Soft radial aura ring (lightweight double-circle avoids expensive shadowBlur)
+          ctx.globalAlpha = bp.alpha * fade * 0.36;
+          ctx.fillStyle = bp.glow;
+          ctx.beginPath();
+          ctx.arc(bp.x, bp.y, radius * 2.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Crisp luminous core
+          ctx.globalAlpha = bp.alpha * fade;
+          ctx.fillStyle = bp.color;
+          ctx.beginPath();
+          ctx.arc(bp.x, bp.y, radius, 0, Math.PI * 2);
+          ctx.fill();
+
+          nextBurst.push(bp);
+        }
+        burstParticlesRef.current = nextBurst;
+      }
+
+      ctx.globalAlpha = 1;
       rafId = window.requestAnimationFrame(tick);
     };
 
     rafId = window.requestAnimationFrame(tick);
     return () => {
       disposed = true;
+      emitBurstRef.current = () => {};
       if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
     };
@@ -306,7 +414,7 @@ export function StudioPreloader() {
 
     document.fonts?.ready?.catch(() => {});
 
-    // Deadman safety switch only (normal playback finishes via timeline onComplete at ~6.8s)
+    // Deadman safety switch only (normal playback finishes via timeline onComplete at ~7.95s)
     let failSafeId = 0;
     let raf1 = 0;
     let raf2 = 0;
@@ -322,7 +430,7 @@ export function StudioPreloader() {
             exitTweenRef.current?.kill();
             finishIntro();
           }
-        }, 22000);
+        }, 26000);
       });
     });
 
@@ -384,7 +492,18 @@ export function StudioPreloader() {
       }
 
       isExitingRef.current = false;
-      flagShaderStateRef.current = { morph: 0, breeze: 0, starGlow: 0, opacity: 0, dissolve: 0 };
+      burstParticlesRef.current = [];
+      if (dustCanvasRef.current) {
+        dustCanvasRef.current.dataset.burstCount = '0';
+      }
+      flagShaderStateRef.current = {
+        morph: 0,
+        breeze: 0,
+        flutter: 0,
+        starGlow: 0,
+        opacity: 0,
+        dissolve: 0,
+      };
 
       const jackPaths = Array.from(svg.querySelectorAll<SVGPathElement>('[data-draw-group="jack"]'));
       const devPaths = Array.from(svg.querySelectorAll<SVGPathElement>('[data-draw-group="dev"]'));
@@ -556,8 +675,8 @@ export function StudioPreloader() {
         1.58
       );
 
-      // Mount dual-texture 3D flag silently right before spin ends so transition is instantaneous
-      tl.call(() => setFlagMounted(true), undefined, 3.6);
+      // Mount dual-texture 3D flag silently ahead of the 1.6s spin landing so handoff is instantaneous
+      tl.call(() => setFlagMounted(true), undefined, 4.6);
 
       // --- PHASE 4 (2.66s - 3.22s): Corner leaves gently retract; letters, pencil & signature fade out ---
       tl.call(() => setPhaseAttr('retract'), undefined, 2.66);
@@ -621,16 +740,16 @@ export function StudioPreloader() {
         tl.to(flagPin, { opacity: 0, duration: 0.28, ease: 'power2.in' }, 3.52);
       }
 
-      // --- PHASE 6 (3.92s - 4.78s): 360° 3D Y-axis spin unwinding hand-drawn tilt/skew straight to dead-level (0,0,0) ---
+      // --- PHASE 6 (3.92s - 5.52s): Calm 1.6s 360° 3D Y-axis spin unwinding hand-drawn tilt/skew to dead-level (0,0,0) ---
       tl.call(() => setPhaseAttr('spin-straight'), undefined, 3.92);
 
-      // Full 1-turn 3D spin around vertical Y axis
+      // Slow, deliberate 1-turn 3D spin around vertical Y axis
       tl.to(
         svg,
         {
           rotationY: 360,
-          duration: 0.86,
-          ease: 'power2.inOut',
+          duration: 1.6,
+          ease: 'power1.inOut',
           force3D: true,
         },
         3.92
@@ -641,52 +760,73 @@ export function StudioPreloader() {
         {
           skewX: -14,
           rotation: 3.9,
-          duration: 0.44,
+          duration: 0.8,
           ease: 'power1.inOut',
           force3D: true,
         },
-        4.14
+        4.32
       );
 
-      // --- PHASE 7 (4.74s - 5.76s): Seamless flow straight from dead-level 360° landing into hoist-to-fly 3D wind wave ---
-      tl.call(() => setPhaseAttr('morph-3d'), undefined, 4.74);
+      // --- PHASE 7 (5.48s - 6.46s): Seamless flow straight from dead-level 360° landing into hoist-to-fly 3D wind wave ---
+      tl.call(() => setPhaseAttr('morph-3d'), undefined, 5.48);
 
       // Smooth backdrop crossfade: sage-green #7F9D79 -> deep ocean navy #061A2E -> #024B7D
-      tl.to(navySky, { opacity: 1, duration: 1.18, ease: 'power2.inOut' }, 4.58);
+      tl.to(navySky, { opacity: 1, duration: 1.18, ease: 'power2.inOut' }, 5.26);
       if (skipHint) {
-        tl.to(skipHint, { color: 'rgba(232, 243, 252, 0.85)', duration: 0.5, ease: 'power2.out' }, 4.66);
+        tl.to(skipHint, { color: 'rgba(232, 243, 252, 0.85)', duration: 0.5, ease: 'power2.out' }, 5.36);
       }
 
-      // Exact (0°, 0°, 0°) handoff into dual-texture 3D shader starting at morph=0, breeze=0
-      tl.set(flag3dWrap, { opacity: 1 }, 4.74);
+      // Exact (0°, 0°, 0°) handoff into rounded-corner dual-texture 3D shader starting at morph=0, breeze=0
+      tl.set(flag3dWrap, { opacity: 1 }, 5.48);
       tl.to(
         flagShaderStateRef.current,
         { opacity: 1, duration: 0.2, ease: 'power2.out' },
-        4.74
+        5.48
       );
-      tl.to(flagSketchGroup, { opacity: 0, duration: 0.22, ease: 'power2.in' }, 4.76);
+      tl.to(flagSketchGroup, { opacity: 0, duration: 0.22, ease: 'power2.in' }, 5.5);
 
-      // Hoist -> fly wind-wave sweep converts sketch texture to billowing satin 3D silk
+      // Hoist -> fly wind-wave sweep converts rounded sketch texture to billowing satin 3D silk
       tl.to(
         flagShaderStateRef.current,
-        { morph: 1, duration: 0.94, ease: 'power2.inOut' },
-        4.8
+        { morph: 1, duration: 0.9, ease: 'power2.inOut' },
+        5.54
       );
       tl.to(
         flagShaderStateRef.current,
-        { breeze: 1, duration: 0.92, ease: 'power2.out' },
-        4.88
+        { breeze: 1, duration: 0.86, ease: 'power2.out' },
+        5.62
       );
 
-      // Soft warm star glow before dissolving gently into 3D Earth
+      // Soft warm star glow before the final wind-gust snap
       tl.to(
         flagShaderStateRef.current,
-        { starGlow: 0.85, duration: 0.42, ease: 'power2.out' },
-        5.42
+        { starGlow: 0.9, duration: 0.42, ease: 'power2.out' },
+        6.22
       );
       if (portalHalo) {
-        tl.to(portalHalo, { opacity: 0.7, scale: 1.0, duration: 0.42, ease: 'power2.out' }, 5.44);
+        tl.to(portalHalo, { opacity: 0.72, scale: 1.0, duration: 0.36, ease: 'power2.out' }, 6.26);
       }
+
+      // --- PHASE 8 (6.38s - 6.96s): One energetic final gust flutter pushing gold star dust & ocean-blue sparks outward ---
+      tl.call(() => setPhaseAttr('flutter-burst'), undefined, 6.38);
+
+      tl.to(
+        flagShaderStateRef.current,
+        { flutter: 1, duration: 0.22, ease: 'power2.out' },
+        6.38
+      );
+      tl.call(
+        () => {
+          emitBurstRef.current();
+        },
+        undefined,
+        6.48
+      );
+      tl.to(
+        flagShaderStateRef.current,
+        { flutter: 0, duration: 0.38, ease: 'power2.inOut' },
+        6.6
+      );
 
       // Wake Hero 3D Earth inside the final dissolve sweep for zero contention during spin & morph
       tl.call(
@@ -695,25 +835,25 @@ export function StudioPreloader() {
           triggerHeroEarthReveal();
         },
         undefined,
-        6.22
+        7.18
       );
 
-      // --- PHASE 8 (5.72s - 6.80s): 3D flag & ocean navy backdrop softly dissolve from center outward ---
-      tl.call(() => setPhaseAttr('dissolve'), undefined, 5.72);
+      // --- PHASE 9 (6.78s - 7.95s): 3D flag & ocean navy backdrop softly dissolve from center outward ---
+      tl.call(() => setPhaseAttr('dissolve'), undefined, 6.78);
 
       if (skipHint) {
-        tl.to(skipHint, { opacity: 0, duration: 0.28, ease: 'power2.in' }, 5.64);
+        tl.to(skipHint, { opacity: 0, duration: 0.28, ease: 'power2.in' }, 6.68);
       }
 
       tl.to(
         flagShaderStateRef.current,
-        { dissolve: 1, duration: 1.0, ease: 'power2.inOut' },
-        5.72
+        { dissolve: 1, duration: 1.06, ease: 'power2.inOut' },
+        6.78
       );
       tl.to(
         flag3dWrap,
-        { scale: 1.08, opacity: 0, duration: 1.06, ease: 'power2.inOut', force3D: true },
-        5.76
+        { scale: 1.1, opacity: 0, duration: 1.08, ease: 'power2.inOut', force3D: true },
+        6.8
       );
 
       // Wide 2-stop soft feathered radial dissolve on the ocean navy overlay (zero hard edge)
@@ -725,7 +865,7 @@ export function StudioPreloader() {
         dissolveProxy,
         {
           r: maxRadius + featherSpan,
-          duration: 1.08,
+          duration: 1.16,
           ease: 'power2.inOut',
           onUpdate: () => {
             const inner = Math.max(0, dissolveProxy.r - featherSpan * 0.72);
@@ -735,20 +875,20 @@ export function StudioPreloader() {
             overlay.style.maskImage = maskVal;
           },
         },
-        5.72
+        6.78
       );
 
       if (portalRing) {
         const ringScaleEnd = Math.max(14, maxRadius / 48);
-        tl.set(portalRing, { opacity: 0.56, scale: 0.16 }, 5.7);
+        tl.set(portalRing, { opacity: 0.6, scale: 0.16 }, 6.52);
         tl.to(
           portalRing,
-          { scale: ringScaleEnd, opacity: 0, duration: 1.04, ease: 'power2.out', force3D: true },
-          5.72
+          { scale: ringScaleEnd, opacity: 0, duration: 1.12, ease: 'power2.out', force3D: true },
+          6.54
         );
       }
       if (portalHalo) {
-        tl.to(portalHalo, { scale: 2.5, opacity: 0, duration: 0.82, ease: 'power2.inOut' }, 5.72);
+        tl.to(portalHalo, { scale: 2.6, opacity: 0, duration: 0.88, ease: 'power2.inOut' }, 6.72);
       }
 
       return () => {
@@ -769,6 +909,7 @@ export function StudioPreloader() {
       ref={overlayRef}
       data-testid="studio-preloader"
       data-theme-paper="#7F9D79"
+      data-spin-duration="1.6"
       data-phase="sketch"
       role="dialog"
       aria-modal="true"
@@ -814,11 +955,13 @@ export function StudioPreloader() {
         }}
       />
 
-      {/* Lightweight Canvas 2D Graphite Dust Layer */}
+      {/* Lightweight Canvas 2D Graphite Dust & Gold/Ocean-Blue Burst Particle Layer */}
       <canvas
         ref={dustCanvasRef}
+        data-testid="preloader-particles-canvas"
+        data-burst-count="0"
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-10 h-full w-full"
+        className="pointer-events-none absolute inset-0 z-[36] h-full w-full"
       />
 
       {/* Dense multi-layered perimeter & 4-corner botanical overgrowth */}
@@ -963,8 +1106,12 @@ export function StudioPreloader() {
             ))}
           </g>
 
-          {/* 4. Waving Vietnam Flag Right Beside JACK DEV (sketched) */}
-          <g ref={flagSketchGroupRef} data-testid="preloader-vn-flag">
+          {/* 4. Waving Vietnam Flag Right Beside JACK DEV (10% rounded corners synced with 2D & 3D) */}
+          <g
+            ref={flagSketchGroupRef}
+            data-testid="preloader-vn-flag"
+            data-corner-radius={FLAG_CORNER_RADIUS_RATIO.toFixed(2)}
+          >
             <path ref={flagRedFillRef} d={FLAG_WAVE_D} fill="#C93326" />
             <path ref={flagHatchRef} d={FLAG_WAVE_D} fill="url(#red-pencil-hatch)" />
             <path ref={flagStarFillRef} d={FLAG_STAR_D} fill="#F2C94C" stroke="#8C6A10" strokeWidth="0.9" />
