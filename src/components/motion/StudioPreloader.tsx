@@ -93,7 +93,7 @@ const BOTANICAL_LEAVES: Array<{ x: number; y: number; rot: number; scale: number
   { x: 188, y: 262, rot: -135, scale: 0.8, fill: '#699249' },
 ];
 
-type IntroPhase = 'sketch' | 'foliage' | 'retract' | 'flag' | 'portal' | 'skip';
+type IntroPhase = 'sketch' | 'foliage' | 'retract' | 'zoom-flag' | 'morph-3d' | 'dissolve' | 'skip';
 
 export function StudioPreloader() {
   const locale = usePortfolioStore((s) => s.locale);
@@ -109,6 +109,7 @@ export function StudioPreloader() {
   const svgRef = useRef<SVGSVGElement>(null);
   const foliageRef = useRef<HTMLDivElement>(null);
   const dustCanvasRef = useRef<HTMLCanvasElement>(null);
+  const cartoonFlagHeroRef = useRef<HTMLDivElement>(null);
   const flag3dWrapRef = useRef<HTMLDivElement>(null);
   const portalRingRef = useRef<HTMLDivElement>(null);
   const portalHaloRef = useRef<HTMLDivElement>(null);
@@ -138,6 +139,7 @@ export function StudioPreloader() {
     breeze: 0,
     starGlow: 0,
     opacity: 0,
+    dissolve: 0,
   });
 
   const unlockEnvironment = useCallback(() => {
@@ -294,7 +296,7 @@ export function StudioPreloader() {
 
     document.fonts?.ready?.catch(() => {});
 
-    // Deadman safety switch only (normal playback finishes via timeline onComplete at ~5.8s)
+    // Deadman safety switch only (normal playback finishes via timeline onComplete at ~6.2s)
     let failSafeId = 0;
     let raf1 = 0;
     let raf2 = 0;
@@ -337,6 +339,7 @@ export function StudioPreloader() {
       const stage = stageRef.current;
       const svg = svgRef.current;
       const foliageDiv = foliageRef.current;
+      const cartoonFlagHero = cartoonFlagHeroRef.current;
       const flag3dWrap = flag3dWrapRef.current;
       const portalRing = portalRingRef.current;
       const portalHalo = portalHaloRef.current;
@@ -363,6 +366,7 @@ export function StudioPreloader() {
         !lettersGroup ||
         !lettersFill ||
         !signature ||
+        !cartoonFlagHero ||
         !flag3dWrap
       ) {
         finishIntro();
@@ -370,7 +374,7 @@ export function StudioPreloader() {
       }
 
       isExitingRef.current = false;
-      flagShaderStateRef.current = { breeze: 0, starGlow: 0, opacity: 0 };
+      flagShaderStateRef.current = { breeze: 0, starGlow: 0, opacity: 0, dissolve: 0 };
 
       const jackPaths = Array.from(svg.querySelectorAll<SVGPathElement>('[data-draw-group="jack"]'));
       const devPaths = Array.from(svg.querySelectorAll<SVGPathElement>('[data-draw-group="dev"]'));
@@ -398,9 +402,10 @@ export function StudioPreloader() {
       gsap.set(innerLeafEls, { scale: 0, opacity: 0, transformOrigin: '0% 50%' });
       gsap.set(signature, { opacity: 0, y: 12 });
       gsap.set(navySky, { opacity: 0 });
-      gsap.set(flag3dWrap, { opacity: 0, scale: 0.42, xPercent: 14, yPercent: -10 });
-      if (portalRing) gsap.set(portalRing, { opacity: 0, scale: 0.08 });
-      if (portalHalo) gsap.set(portalHalo, { opacity: 0, scale: 0.35 });
+      gsap.set(cartoonFlagHero, { opacity: 0, x: 0, y: 0, scale: 0.25, force3D: true });
+      gsap.set(flag3dWrap, { opacity: 0, scale: 1, force3D: true });
+      if (portalRing) gsap.set(portalRing, { opacity: 0, scale: 0.12 });
+      if (portalHalo) gsap.set(portalHalo, { opacity: 0, scale: 0.45 });
       if (skipHint) gsap.set(skipHint, { opacity: 0, y: 6 });
 
       overlay.style.maskImage = 'none';
@@ -507,182 +512,220 @@ export function StudioPreloader() {
         if (overlayRef.current) overlayRef.current.dataset.phase = p;
       };
 
-      // --- PHASE 3 (1.58s - 2.95s): Lush foliage erupts densely across all 4 corners & edges (GPU-composited!) ---
-      tl.call(() => setPhaseAttr('foliage'), undefined, 1.6);
+      // --- PHASE 3 (1.56s - 2.74s): Lightweight 2-layer foliage covers all 4 corners & edges (portrait mobile included!) ---
+      tl.call(() => setPhaseAttr('foliage'), undefined, 1.56);
 
       innerVinePaths.forEach((path, idx) => {
-        tl.to(path, { strokeDashoffset: 0, duration: 0.45, ease: 'power2.out' }, 1.6 + idx * 0.045);
+        tl.to(path, { strokeDashoffset: 0, duration: 0.42, ease: 'power2.out' }, 1.56 + idx * 0.04);
       });
       tl.to(
         innerLeafEls,
-        { scale: 1, opacity: 1, duration: 0.34, stagger: 0.018, ease: 'back.out(1.6)' },
-        1.78
+        { scale: 1, opacity: 1, duration: 0.3, stagger: 0.015, ease: 'back.out(1.5)' },
+        1.72
       );
 
       tl.to(
         cornerClusters,
         {
-          scale: 1.06,
+          scale: 1.05,
           opacity: 1,
-          duration: 0.72,
-          stagger: 0.08,
-          ease: 'back.out(1.35)',
-          force3D: true,
-        },
-        1.68
-      );
-      tl.to(
-        edgeClusters,
-        {
-          scale: 1.04,
-          opacity: 1,
-          duration: 0.65,
-          stagger: 0.07,
+          duration: 0.62,
+          stagger: 0.06,
           ease: 'back.out(1.25)',
           force3D: true,
         },
-        1.9
+        1.64
+      );
+      tl.to(
+        edgeClusters,
+        {
+          scale: 1.03,
+          opacity: 1,
+          duration: 0.56,
+          stagger: 0.055,
+          ease: 'back.out(1.2)',
+          force3D: true,
+        },
+        1.82
       );
 
-      // Mount lightweight 3D waving flag silently just before morph (zero contention with foliage growth)
-      tl.call(() => setFlagMounted(true), undefined, 2.88);
+      // Mount lightweight 3D waving flag silently after retract finishes so retract stays silky fast
+      tl.call(() => setFlagMounted(true), undefined, 3.55);
 
-      // --- PHASE 4 (2.96s - 3.72s): Dense foliage retracts outward; letters, pencil & signature fade ---
-      tl.call(() => setPhaseAttr('retract'), undefined, 2.96);
+      // --- PHASE 4 (2.74s - 3.38s): Foliage retracts; letters, pencil & signature fade out ---
+      tl.call(() => setPhaseAttr('retract'), undefined, 2.74);
 
       tl.to(
         edgeClusters,
         {
           scale: 0,
           opacity: 0,
-          duration: 0.46,
-          stagger: 0.04,
+          duration: 0.42,
+          stagger: 0.035,
           ease: 'power2.in',
           force3D: true,
         },
-        2.96
+        2.74
       );
       tl.to(
         cornerClusters,
         {
           scale: 0,
           opacity: 0,
-          duration: 0.56,
-          stagger: 0.045,
+          duration: 0.48,
+          stagger: 0.04,
           ease: 'power3.in',
           force3D: true,
         },
-        3.02
+        2.8
       );
-
       tl.to(
         innerLeafEls,
-        { scale: 0, opacity: 0, duration: 0.28, stagger: { amount: 0.14, from: 'end' }, ease: 'power2.in' },
-        3.0
+        { scale: 0, opacity: 0, duration: 0.26, stagger: { amount: 0.12, from: 'end' }, ease: 'power2.in' },
+        2.76
       );
       if (innerVines) {
-        tl.to(innerVines, { opacity: 0, duration: 0.32, ease: 'power2.in' }, 3.1);
+        tl.to(innerVines, { opacity: 0, duration: 0.28, ease: 'power2.in' }, 2.86);
       }
-
       tl.to(
         [lettersGroup, lettersFill, pencil, signature],
-        { opacity: 0, y: -14, duration: 0.42, ease: 'power2.in' },
-        3.16
+        { opacity: 0, y: -12, duration: 0.36, ease: 'power2.in' },
+        2.88
       );
 
-      // --- PHASE 5 (3.42s - 4.60s): Morph sketched flag -> real 3D WebGL waving Vietnam flag ---
-      tl.call(() => setPhaseAttr('flag'), undefined, 3.42);
+      // --- PHASE 5 (3.15s - 4.18s): Focus & zoom directly onto the CARTOON Vietnam flag in center ---
+      tl.call(
+        () => {
+          setPhaseAttr('zoom-flag');
+          const fromRect = flagSketchGroup.getBoundingClientRect();
+          const toRect = cartoonFlagHero.getBoundingClientRect();
+          const dx = fromRect.left + fromRect.width / 2 - (toRect.left + toRect.width / 2);
+          const dy = fromRect.top + fromRect.height / 2 - (toRect.top + toRect.height / 2);
+          const targetFlagW = Math.max(toRect.width * 0.78, 1);
+          const startScale = Math.max(0.18, Math.min(1, fromRect.width / targetFlagW));
+
+          gsap.set(cartoonFlagHero, { x: dx, y: dy, scale: startScale, opacity: 1, force3D: true });
+          gsap.set(flagSketchGroup, { opacity: 0 });
+          gsap.to(cartoonFlagHero, {
+            x: 0,
+            y: 0,
+            scale: 1,
+            duration: 0.82,
+            ease: 'power3.inOut',
+            force3D: true,
+          });
+        },
+        undefined,
+        3.15
+      );
+
+      // Brief proud breathing hold on the large cartoon flag so viewer clearly reads the zoom
+      tl.to(
+        cartoonFlagHero,
+        { scale: 1.03, duration: 0.28, ease: 'power1.inOut', force3D: true },
+        3.97
+      );
+
+      // --- PHASE 6 (3.95s - 5.15s): Cartoon flag gradually morphs into real 3D flag; sage-green shifts to deep ocean navy ---
+      tl.call(() => setPhaseAttr('morph-3d'), undefined, 4.05);
+
+      // Smooth backdrop transition: sage-green #7F9D79 -> deep ocean navy #061A2E -> #024B7D
+      tl.to(navySky, { opacity: 1, duration: 1.15, ease: 'power2.inOut' }, 3.92);
       if (skipHint) {
-        tl.to(skipHint, { color: 'rgba(232, 243, 252, 0.85)', duration: 0.45, ease: 'power2.out' }, 3.48);
+        tl.to(skipHint, { color: 'rgba(232, 243, 252, 0.85)', duration: 0.5, ease: 'power2.out' }, 4.02);
       }
 
-      // Backdrop shifts harmoniously from sage-green paper into deep ocean navy
-      tl.to(navySky, { opacity: 1, duration: 0.62, ease: 'power2.inOut' }, 3.42);
-      tl.to(flagSketchGroup, { opacity: 0, duration: 0.36, ease: 'power2.in' }, 3.54);
-
-      // 3D waving flag emerges from sketched flag spot, centers & expands proudly
+      // Cross-dissolve right on the exact same centered 3:2 geometry
+      tl.set(flag3dWrap, { opacity: 1 }, 4.05);
       tl.to(
-        flag3dWrap,
-        {
-          opacity: 1,
-          scale: 1,
-          xPercent: 0,
-          yPercent: 0,
-          duration: 0.86,
-          ease: 'power3.out',
-          force3D: true,
-        },
-        3.48
+        flagShaderStateRef.current,
+        { opacity: 1, duration: 0.65, ease: 'power2.inOut' },
+        4.08
       );
       tl.to(
         flagShaderStateRef.current,
-        { breeze: 1, opacity: 1, duration: 0.7, ease: 'power2.out' },
-        3.44
+        { breeze: 1, duration: 0.92, ease: 'power2.out' },
+        4.18
       );
-
-      // Subtle warm glow on the golden star + wake up Hero 3D Earth right before portal opens
       tl.to(
-        flagShaderStateRef.current,
-        { starGlow: 1, duration: 0.42, ease: 'power2.out' },
+        cartoonFlagHero,
+        { opacity: 0, scale: 1, duration: 0.62, ease: 'power2.inOut', force3D: true },
         4.26
       );
+
+      // Soft warm star glow before melting away
+      tl.to(
+        flagShaderStateRef.current,
+        { starGlow: 0.85, duration: 0.44, ease: 'power2.out' },
+        4.76
+      );
       if (portalHalo) {
-        tl.to(portalHalo, { opacity: 0.95, scale: 1.0, duration: 0.38, ease: 'power2.out' }, 4.28);
+        tl.to(portalHalo, { opacity: 0.72, scale: 1.0, duration: 0.42, ease: 'power2.out' }, 4.78);
       }
 
+      // Wake Hero 3D Earth during the final feathered dissolve so the spinning globe greets the user without competing with morph-3d
       tl.call(
         () => {
           setBackgroundGpuPaused('studio-preloader', false);
           triggerHeroEarthReveal();
         },
         undefined,
-        4.44
+        5.65
       );
 
-      // --- PHASE 6 (4.62s - 5.80s): Golden star opens into circular iris portal revealing 3D Earth & website ---
-      tl.call(() => setPhaseAttr('portal'), undefined, 4.62);
+      // --- PHASE 7 (5.05s - 6.20s): 3D flag & ocean backdrop softly dissolve from center outward ---
+      tl.call(() => setPhaseAttr('dissolve'), undefined, 5.05);
 
       if (skipHint) {
-        tl.to(skipHint, { opacity: 0, duration: 0.22, ease: 'power2.in' }, 4.55);
+        tl.to(skipHint, { opacity: 0, duration: 0.28, ease: 'power2.in' }, 5.0);
       }
 
-      const maxRadius = Math.ceil(Math.hypot(window.innerWidth, window.innerHeight) * 0.68);
-      const portalProxy = { r: 0 };
+      // GLSL radial center-out feathered dissolve directly on the waving 3D cloth
+      tl.to(
+        flagShaderStateRef.current,
+        { dissolve: 1, duration: 1.02, ease: 'power2.inOut' },
+        5.05
+      );
+      // Graceful subtle zoom-out drift as the 3D flag melts softly into space
+      tl.to(
+        flag3dWrap,
+        { scale: 1.08, opacity: 0, duration: 1.08, ease: 'power2.inOut', force3D: true },
+        5.12
+      );
+
+      // Wide feathered soft radial dissolve on the ocean navy overlay (zero harsh edge!)
+      const maxRadius = Math.ceil(Math.hypot(window.innerWidth, window.innerHeight) * 0.74);
+      const featherSpan = Math.max(150, Math.round(maxRadius * 0.26));
+      const dissolveProxy = { r: -featherSpan };
 
       tl.to(
-        portalProxy,
+        dissolveProxy,
         {
-          r: maxRadius,
+          r: maxRadius + featherSpan,
           duration: 1.12,
-          ease: 'expo.inOut',
+          ease: 'power2.inOut',
           onUpdate: () => {
-            const rad = `${portalProxy.r.toFixed(1)}px`;
-            const maskVal = `radial-gradient(circle at 50% 50%, transparent ${rad}, #000 calc(${rad} + 3px))`;
+            const inner = Math.max(0, dissolveProxy.r - featherSpan * 0.72);
+            const outer = Math.max(1, dissolveProxy.r + featherSpan);
+            const maskVal = `radial-gradient(circle at 50% 50%, transparent ${inner.toFixed(1)}px, #000 ${outer.toFixed(1)}px)`;
             overlay.style.webkitMaskImage = maskVal;
             overlay.style.maskImage = maskVal;
           },
         },
-        4.66
+        5.08
       );
 
-      // Luminous golden ring frames the expanding aperture right around the star edge
       if (portalRing) {
-        const ringScaleEnd = Math.max(18, maxRadius / 36);
-        tl.set(portalRing, { opacity: 1, scale: 0.05 }, 4.64);
+        const ringScaleEnd = Math.max(14, maxRadius / 48);
+        tl.set(portalRing, { opacity: 0.6, scale: 0.16 }, 5.05);
         tl.to(
           portalRing,
-          { scale: ringScaleEnd, opacity: 0, duration: 1.12, ease: 'expo.inOut', force3D: true },
-          4.66
+          { scale: ringScaleEnd, opacity: 0, duration: 1.08, ease: 'power2.out', force3D: true },
+          5.08
         );
       }
-
-      tl.to(
-        flag3dWrap,
-        { scale: 1.42, opacity: 0, duration: 0.72, ease: 'power2.in', force3D: true },
-        4.76
-      );
       if (portalHalo) {
-        tl.to(portalHalo, { scale: 2.2, opacity: 0, duration: 0.55, ease: 'power2.in' }, 4.74);
+        tl.to(portalHalo, { scale: 2.6, opacity: 0, duration: 0.85, ease: 'power2.inOut' }, 5.08);
       }
 
       return () => {
@@ -737,14 +780,14 @@ export function StudioPreloader() {
         }}
       />
 
-      {/* Deep ocean navy sky crossfading smoothly behind the waving 3D Vietnam flag */}
+      {/* Deep ocean navy sky (#061A2E -> #024B7D) crossfading smoothly behind the morphing Vietnam flag */}
       <div
         ref={navySkyRef}
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 z-[5] opacity-0"
         style={{
           backgroundImage:
-            'radial-gradient(ellipse 72% 62% at 50% 48%, #044678 0%, #052544 48%, #061A2E 100%)',
+            'radial-gradient(ellipse 74% 64% at 50% 48%, #024B7D 0%, #052544 52%, #061A2E 100%)',
         }}
       />
 
@@ -956,37 +999,73 @@ export function StudioPreloader() {
         </div>
       </div>
 
-      {/* Real 3D WebGL Waving Vietnam Flag Stage (morphs seamlessly from sketch) */}
+      {/* Centered Zoomed Cartoon/Illustrated Vietnam Flag (exact 3:2 match with 3D flag plane) */}
+      <div
+        ref={cartoonFlagHeroRef}
+        data-testid="preloader-flag-cartoon-hero"
+        aria-hidden="true"
+        className="pointer-events-none fixed left-1/2 top-1/2 z-[29] flex aspect-[3/2] w-[86vw] max-w-[680px] -translate-x-1/2 -translate-y-1/2 items-center justify-center opacity-0 will-change-transform"
+      >
+        <svg viewBox="0 0 300 200" className="h-[78%] w-[78%] overflow-visible">
+          <defs>
+            <pattern
+              id="hero-red-pencil-hatch"
+              width="7"
+              height="7"
+              patternUnits="userSpaceOnUse"
+              patternTransform="rotate(-24)"
+            >
+              <line x1="0" y1="0" x2="0" y2="7" stroke="#8C1D15" strokeWidth="1.2" strokeOpacity="0.28" />
+            </pattern>
+          </defs>
+          <path
+            d="M 4 6 C 72 2, 228 10, 296 4 L 296 196 C 228 190, 72 198, 4 194 Z"
+            fill="#C93326"
+            stroke="#1F2421"
+            strokeWidth="3.5"
+            strokeLinejoin="round"
+          />
+          <path d="M 4 6 C 72 2, 228 10, 296 4 L 296 196 C 228 190, 72 198, 4 194 Z" fill="url(#hero-red-pencil-hatch)" />
+          <path
+            d={buildFlagStarPath(150, 100, 56)}
+            fill="#F2C94C"
+            stroke="#8C6A10"
+            strokeWidth="2.2"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </div>
+
+      {/* Real 3D WebGL Waving Vietnam Flag Stage (exact centered 3:2 match for silky cartoon -> 3D morph) */}
       <div
         ref={flag3dWrapRef}
-        className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center opacity-0"
+        className="pointer-events-none fixed left-1/2 top-1/2 z-30 aspect-[3/2] w-[86vw] max-w-[680px] -translate-x-1/2 -translate-y-1/2 opacity-0 will-change-transform"
       >
-        <div className="h-[58vh] w-[92vw] max-w-[780px] sm:h-[68vh]">
-          {flagMounted && (
-            <WavingFlag3DStage active={flagMounted} shaderStateRef={flagShaderStateRef} />
-          )}
-        </div>
+        {flagMounted && (
+          <WavingFlag3DStage active={flagMounted} shaderStateRef={flagShaderStateRef} />
+        )}
       </div>
 
       {/* Soft golden radiance centered directly over the star */}
       <div
         ref={portalHaloRef}
         aria-hidden="true"
-        className="pointer-events-none fixed left-1/2 top-1/2 z-[34] h-48 w-48 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-0"
+        className="pointer-events-none fixed left-1/2 top-1/2 z-[34] h-56 w-56 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-0"
         style={{
           background:
-            'radial-gradient(circle, rgba(255, 214, 68, 0.72) 0%, rgba(255, 196, 20, 0.25) 45%, transparent 74%)',
+            'radial-gradient(circle, rgba(255, 214, 68, 0.62) 0%, rgba(255, 196, 20, 0.2) 45%, transparent 74%)',
         }}
       />
 
-      {/* Luminous expanding ring framing the golden-star iris portal */}
+      {/* Soft expanding golden mist ring framing the center-out dissolve */}
       <div
         ref={portalRingRef}
         data-testid="preloader-star-portal-ring"
         aria-hidden="true"
-        className="pointer-events-none fixed left-1/2 top-1/2 z-[35] h-[72px] w-[72px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#FFCD00] opacity-0"
+        className="pointer-events-none fixed left-1/2 top-1/2 z-[35] h-[96px] w-[96px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-0"
         style={{
-          boxShadow: '0 0 28px rgba(255, 205, 0, 0.8), inset 0 0 18px rgba(255, 219, 88, 0.55)',
+          background:
+            'radial-gradient(circle, transparent 42%, rgba(255, 214, 96, 0.36) 56%, rgba(255, 205, 0, 0.14) 68%, transparent 80%)',
         }}
       />
 

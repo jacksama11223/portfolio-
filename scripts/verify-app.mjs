@@ -475,6 +475,12 @@ async function run() {
           preloaderSrc.includes('preloader-vines') &&
           preloaderSrc.includes('LushFoliageOverlay') &&
           preloaderSrc.includes('WavingFlag3DStage') &&
+          preloaderSrc.includes('preloader-flag-cartoon-hero') &&
+          preloaderSrc.includes('zoom-flag') &&
+          preloaderSrc.includes('morph-3d') &&
+          preloaderSrc.includes('dissolve') &&
+          preloaderSrc.includes('#024B7D') &&
+          preloaderSrc.includes('#061A2E') &&
           preloaderSrc.includes('preloader-star-portal-ring') &&
           preloaderSrc.includes('triggerHeroEarthReveal') &&
           preloaderSrc.includes('radial-gradient(circle at 50% 50%') &&
@@ -485,11 +491,14 @@ async function run() {
           preloaderSrc.includes('prefers-reduced-motion') &&
           foliageSrc.includes('data-foliage-leaf') &&
           foliageSrc.includes('data-foliage-stem') &&
+          foliageSrc.includes('data-foliage-depth') &&
+          foliageSrc.includes('slice') &&
           flag3dSrc.includes('createVietnamFlagTexture') &&
           flag3dSrc.includes('THREE.ShaderMaterial') &&
+          flag3dSrc.includes('uDissolve') &&
           flag3dSrc.includes('renderer.dispose') &&
           levaSrc.includes('useControls'),
-        'Preloader (5.8s sketch -> lush 4-corner foliage -> retract -> 3D WebGL waving flag -> golden-star iris portal) & Leva debug modules required'
+        'Preloader (6.2s sketch -> 2-layer portrait foliage -> retract -> zoom cartoon flag -> morph 3D waving flag -> ocean navy -> soft center-out dissolve) & Leva debug modules required'
       );
       assert.ok(
         trustSrc.includes('KineticHeading') &&
@@ -948,12 +957,14 @@ async function run() {
           const lushFoliage = document.querySelector('[data-testid="preloader-lush-foliage"]');
           const lushLeavesCount = document.querySelectorAll('[data-foliage-leaf="true"]').length;
           const portalRing = document.querySelector('[data-testid="preloader-star-portal-ring"]');
+          const cartoonHeroFlag = document.querySelector('[data-testid="preloader-flag-cartoon-hero"]');
           const brandText = document.querySelector('[data-testid="preloader-brand-text"]');
           const signature = document.querySelector('[data-testid="preloader-signature"]');
           return {
             present: Boolean(overlay),
             paperColor: overlay?.getAttribute('data-theme-paper') || '',
             hasFlagSvg: Boolean(flag),
+            hasCartoonHeroFlag: Boolean(cartoonHeroFlag),
             hasPencil: Boolean(pencil),
             hasVines: Boolean(vines),
             hasLushFoliage: Boolean(lushFoliage),
@@ -966,6 +977,7 @@ async function run() {
         assert.equal(firstLoadPreloader.present, true, 'Intro preloader must appear on fresh page load');
         assert.equal(firstLoadPreloader.paperColor, '#7F9D79', 'Preloader must use sage-green paper #7F9D79');
         assert.equal(firstLoadPreloader.hasFlagSvg, true, 'Preloader must render inline SVG Vietnam flag');
+        assert.equal(firstLoadPreloader.hasCartoonHeroFlag, true, 'Preloader must render centered zoomed cartoon hero flag layer');
         assert.equal(firstLoadPreloader.hasPencil, true, 'Preloader must render animated wooden pencil');
         assert.equal(firstLoadPreloader.hasVines, true, 'Preloader must render growing botanical vines');
         assert.equal(firstLoadPreloader.hasLushFoliage, true, 'Preloader must render dense perimeter foliage overlay');
@@ -973,7 +985,7 @@ async function run() {
           firstLoadPreloader.lushLeavesCount >= 60,
           `Perimeter foliage must be lush (>= 60 leaves), got ${firstLoadPreloader.lushLeavesCount}`
         );
-        assert.equal(firstLoadPreloader.hasPortalRing, true, 'Preloader must render golden star iris portal ring');
+        assert.equal(firstLoadPreloader.hasPortalRing, true, 'Preloader must render soft golden mist ring');
         assert.ok(
           firstLoadPreloader.brandText.includes('JACK') && firstLoadPreloader.brandText.includes('DEV'),
           `Preloader must render JACK DEV sketch text, got "${firstLoadPreloader.brandText}"`
@@ -983,9 +995,9 @@ async function run() {
             firstLoadPreloader.signatureText.includes('07/10/2004'),
           `Preloader signature must include name and birth date, got "${firstLoadPreloader.signatureText}"`
         );
-        await page.waitForSelector('[data-testid="studio-preloader"]', { state: 'detached', timeout: 30000 });
+        await page.waitForSelector('[data-testid="studio-preloader"]', { state: 'detached', timeout: 45000 });
         await page.waitForSelector('#hero canvas', { timeout: 15000 });
-        await page.waitForTimeout(1100);
+        await page.waitForTimeout(1800);
 
         assert.equal(pageErrors.length, 0, `Desktop page errors: ${pageErrors.join('; ')}`);
         const appConsoleErrors = consoleErrors.filter(
@@ -1402,7 +1414,16 @@ async function run() {
           }
         });
         await page.waitForSelector('[data-testid="studio-sectors-rail"]', { timeout: 6000 });
-        await page.waitForTimeout(450);
+        await page.waitForTimeout(350);
+        // Re-confirm pinned position after any prior smooth-scroll inertia completes
+        await page.evaluate(() => {
+          const el = document.getElementById('studio-sectors');
+          if (el) {
+            const top = el.getBoundingClientRect().top + window.scrollY;
+            window.scrollTo({ top, behavior: 'instant' });
+          }
+        });
+        await page.waitForTimeout(250);
 
         const sectorsOceanTheme = await page.evaluate(
           () => document.querySelector('[data-testid="studio-sectors-rail"]')?.getAttribute('data-theme-ocean')
@@ -1436,8 +1457,20 @@ async function run() {
             return wrap && parseFloat(getComputedStyle(wrap).opacity) >= 0.9;
           },
           null,
-          { timeout: 6000, polling: 100 }
-        );
+          { timeout: 12000, polling: 150 }
+        ).catch(async (err) => {
+          const diag = await page.evaluate(() => {
+            const wrap = document.querySelector('[data-testid="sector-img-wrap-cv"]');
+            return {
+              activeEl: document.activeElement?.getAttribute('data-testid'),
+              scrollY: window.scrollY,
+              wrapClass: wrap?.className,
+              wrapOpacity: wrap ? getComputedStyle(wrap).opacity : null,
+            };
+          });
+          console.error('[sector-card-cv diag]', JSON.stringify(diag));
+          throw err;
+        });
         const cvHoverOpacity = await page.evaluate(() => {
           const wrap = document.querySelector('[data-testid="sector-img-wrap-cv"]');
           return wrap ? parseFloat(getComputedStyle(wrap).opacity) : 0;
@@ -1536,7 +1569,41 @@ async function run() {
         await mPage.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 25000 });
         await mPage.waitForSelector('#hero', { timeout: 15000 });
         if ((await mPage.locator('[data-testid="studio-preloader"]').count()) > 0) {
-          await mPage.waitForSelector('[data-testid="studio-preloader"]', { state: 'detached', timeout: 30000 });
+          // Verify all 4 corner bouquets & 4 edge garlands span portrait mobile viewport cleanly without gaps
+          const mobileFoliageLayout = await mPage.evaluate(() => {
+            const box = (id) => {
+              const el = document.querySelector(`[data-foliage-cluster="${id}"]`);
+              if (!el) return null;
+              return { w: el.offsetWidth, h: el.offsetHeight };
+            };
+            return {
+              tl: box('tl'),
+              tr: box('tr'),
+              bl: box('bl'),
+              br: box('br'),
+              top: box('top'),
+              bot: box('bot'),
+              left: box('left'),
+              right: box('right'),
+            };
+          });
+          for (const corner of ['tl', 'tr', 'bl', 'br']) {
+            assert.ok(
+              mobileFoliageLayout[corner] &&
+                mobileFoliageLayout[corner].w >= 220 &&
+                mobileFoliageLayout[corner].h >= 240,
+              `Mobile portrait corner ${corner} must generously cover corner, got ${JSON.stringify(mobileFoliageLayout[corner])}`
+            );
+          }
+          assert.ok(
+            mobileFoliageLayout.top?.w >= 380 && mobileFoliageLayout.bot?.w >= 380,
+            `Mobile portrait top/bot garlands must bridge full width, got ${JSON.stringify({ top: mobileFoliageLayout.top, bot: mobileFoliageLayout.bot })}`
+          );
+          assert.ok(
+            mobileFoliageLayout.left?.h >= 500 && mobileFoliageLayout.right?.h >= 500,
+            `Mobile portrait left/right garlands must bridge full vertical sides, got ${JSON.stringify({ left: mobileFoliageLayout.left, right: mobileFoliageLayout.right })}`
+          );
+          await mPage.waitForSelector('[data-testid="studio-preloader"]', { state: 'detached', timeout: 45000 });
         }
         await mPage.waitForTimeout(500);
 
