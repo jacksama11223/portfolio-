@@ -141,17 +141,14 @@ const FLAG_VERTEX_SHADER = `
     float crestDelta = (uv.x - waveFront) * 6.5;
     float surge = exp(-crestDelta * crestDelta) * sin(morph * 3.14159) * 0.19;
 
-    // Gentle hand-drawn organic curl even before full breeze awakens (matches SVG waving silhouette!)
-    float sketchCurl = sin(uv.x * 6.28318) * 0.075 * (1.0 - transformedMask);
-
-    // Rich multi-harmonic cloth waves awaken behind the moving sweep frontier
+    // Starts flat dead-level at handoff (0,0,0) matching the straightened 360° spin, then awakens waves smoothly
     float edgeWeight = 0.24 + 0.76 * uv.x;
     float silkPrimary = sin(uv.x * 7.2 - t * 3.3 + uv.y * 1.15) * 0.22;
     float silkSecondary = sin(uv.x * 13.0 - t * 5.0 - uv.y * 2.3) * 0.08;
     float silkFlutter = sin(uv.y * 9.0 + t * 3.9 + uv.x * 3.6) * 0.036;
-    float silkWave = (silkPrimary + silkSecondary + silkFlutter) * edgeWeight * mix(0.28, 1.0, breeze) * transformedMask;
+    float silkWave = (silkPrimary + silkSecondary + silkFlutter) * edgeWeight * breeze * transformedMask;
 
-    return sketchCurl + surge + silkWave;
+    return surge + silkWave;
   }
 
   void main() {
@@ -168,9 +165,6 @@ const FLAG_VERTEX_SHADER = `
 
     vec3 pos = position;
     pos.z += h;
-    // Slight organic Y arch on sketch matching the SVG bezier wave, relaxing into free billowing cloth
-    float archStrength = mix(1.0, 0.0, clamp(uMorph * 1.1, 0.0, 1.0));
-    pos.y += sin(uv.x * 6.28318) * 0.13 * archStrength;
     pos.x -= abs(h) * 0.065 * uv.x * uBreeze;
 
     vec3 dx = vec3(eps * 3.6, 0.0, hx - h);
@@ -385,11 +379,10 @@ export function WavingFlag3DStage({ active, shaderStateRef }: WavingFlag3DStageP
         material.uniforms.uOpacity.value = st.opacity;
         material.uniforms.uDissolve.value = st.dissolve;
 
-        // Subtle 3D perspective tilt matching zoom-flag handoff, then breathing with breeze
-        const handoffTiltY = (1 - st.morph) * -0.14;
-        const handoffTiltX = (1 - st.morph) * 0.08;
-        flagMesh.rotation.y = handoffTiltY + Math.sin(elapsed * 1.4) * 0.085 * st.breeze;
-        flagMesh.rotation.x = handoffTiltX + Math.cos(elapsed * 1.05) * 0.03 * st.breeze;
+        // Dead-level (0, 0, 0) handoff matching landed 360° spin; subtle breeze tilt awakens strictly with st.breeze
+        flagMesh.rotation.y = Math.sin(elapsed * 1.4) * 0.085 * st.breeze;
+        flagMesh.rotation.x = Math.cos(elapsed * 1.05) * 0.03 * st.breeze;
+        flagMesh.rotation.z = 0;
 
         renderer.render(scene, camera);
 

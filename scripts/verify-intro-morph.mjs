@@ -5,11 +5,11 @@ import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
 /**
- * Dedicated E2E verification script for the 6.2s single-flag zoom & morph intro:
+ * Dedicated E2E verification script for the 6.8s single-flag zoom, 360° spin-straight & morph intro:
  * - Zero fake rectangular duplicate flag SVG
  * - Sparse, delicate 4-corner foliage on both desktop (1440x900) and portrait mobile (390x844)
- * - Full phase progression: sketch -> foliage -> retract -> zoom-flag -> morph-3d -> dissolve -> detach
- * - Real hand-drawn flag zoom alignment & 3D perspective tilt
+ * - Full phase progression: sketch -> foliage -> retract -> zoom-flag -> spin-straight -> morph-3d -> dissolve -> detach
+ * - Real hand-drawn flag zoom alignment & 360° Y-axis spin-straight unwinding to dead-level horizontal
  * - Dual-texture hoist-to-fly wind-wave morph WebGL shader compiles with zero console/GLSL errors
  */
 async function runViewportCheck(browser, baseUrl, label, viewport, isMobile = false) {
@@ -83,11 +83,13 @@ async function runViewportCheck(browser, baseUrl, label, viewport, isMobile = fa
 
   // 2. Track real phase sequence, capture zoomed real flag geometry & dual-morph 3D mount
   const seenPhases = new Set();
+  const phaseOrder = [];
   const timelineLog = [];
   let zoomSnapshot = null;
+  let spinSnapshot = null;
   let flag3dEngine = null;
 
-  while (Date.now() - startedAt < 50000) {
+  while (Date.now() - startedAt < 65000) {
     const snap = await page.evaluate(() => {
       const overlay = document.querySelector('[data-testid="studio-preloader"]');
       if (!overlay) return { detached: true };
@@ -114,11 +116,15 @@ async function runViewportCheck(browser, baseUrl, label, viewport, isMobile = fa
 
     if (!seenPhases.has(snap.phase)) {
       seenPhases.add(snap.phase);
+      phaseOrder.push(snap.phase);
       timelineLog.push(`${snap.phase}@${Date.now() - startedAt}ms`);
     }
 
     if (snap.phase === 'zoom-flag' && snap.flagRect) {
       zoomSnapshot = snap;
+    }
+    if (snap.phase === 'spin-straight') {
+      spinSnapshot = snap;
     }
     if (snap.engine) flag3dEngine = snap.engine;
 
@@ -128,10 +134,19 @@ async function runViewportCheck(browser, baseUrl, label, viewport, isMobile = fa
   console.log(`PASS [${label}] phases: ${timelineLog.join(' -> ')}`);
   console.log(`INFO [${label}] corners: ${JSON.stringify(structure.cornerRects)}, leaves=${structure.leafCount}, engine=${flag3dEngine}`);
 
-  for (const required of ['sketch', 'foliage', 'retract', 'zoom-flag', 'morph-3d', 'dissolve']) {
+  const requiredPhases = ['sketch', 'foliage', 'retract', 'zoom-flag', 'spin-straight', 'morph-3d', 'dissolve'];
+  for (const required of requiredPhases) {
     assert.ok(seenPhases.has(required), `[${label}] Missing expected phase "${required}". Seen: ${[...seenPhases].join(', ')}`);
   }
+  const zoomIdx = phaseOrder.indexOf('zoom-flag');
+  const spinIdx = phaseOrder.indexOf('spin-straight');
+  const morphIdx = phaseOrder.indexOf('morph-3d');
+  assert.ok(
+    zoomIdx >= 0 && spinIdx > zoomIdx && morphIdx > spinIdx,
+    `[${label}] spin-straight must occur strictly between zoom-flag and morph-3d. Order: ${phaseOrder.join(' -> ')}`
+  );
   assert.ok(zoomSnapshot, `[${label}] Must capture real zoomed flag geometry during zoom-flag`);
+  assert.ok(spinSnapshot, `[${label}] Must observe real flag during spin-straight phase`);
   assert.equal(
     flag3dEngine,
     'webgl-glsl-dual-morph',

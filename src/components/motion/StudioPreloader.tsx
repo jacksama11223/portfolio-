@@ -93,7 +93,15 @@ const BOTANICAL_LEAVES: Array<{ x: number; y: number; rot: number; scale: number
   { x: 188, y: 262, rot: -135, scale: 0.8, fill: '#699249' },
 ];
 
-type IntroPhase = 'sketch' | 'foliage' | 'retract' | 'zoom-flag' | 'morph-3d' | 'dissolve' | 'skip';
+type IntroPhase =
+  | 'sketch'
+  | 'foliage'
+  | 'retract'
+  | 'zoom-flag'
+  | 'spin-straight'
+  | 'morph-3d'
+  | 'dissolve'
+  | 'skip';
 
 export function StudioPreloader() {
   const locale = usePortfolioStore((s) => s.locale);
@@ -298,7 +306,7 @@ export function StudioPreloader() {
 
     document.fonts?.ready?.catch(() => {});
 
-    // Deadman safety switch only (normal playback finishes via timeline onComplete at ~6.2s)
+    // Deadman safety switch only (normal playback finishes via timeline onComplete at ~6.8s)
     let failSafeId = 0;
     let raf1 = 0;
     let raf2 = 0;
@@ -407,9 +415,11 @@ export function StudioPreloader() {
         y: 0,
         scale: 1,
         rotation: 0,
+        skewX: 0,
         rotationY: 0,
         rotationX: 0,
         transformOrigin: '73.6% 41.7%',
+        backfaceVisibility: 'visible',
         force3D: true,
       });
       gsap.set(flag3dWrap, { opacity: 0, scale: 1, force3D: true });
@@ -546,11 +556,11 @@ export function StudioPreloader() {
         1.58
       );
 
-      // Mount dual-texture 3D flag silently after retract starts so retract stays silky fast
-      tl.call(() => setFlagMounted(true), undefined, 3.38);
+      // Mount dual-texture 3D flag silently right before spin ends so transition is instantaneous
+      tl.call(() => setFlagMounted(true), undefined, 3.6);
 
-      // --- PHASE 4 (2.68s - 3.24s): Corner leaves gently retract; letters, pencil & signature fade out ---
-      tl.call(() => setPhaseAttr('retract'), undefined, 2.68);
+      // --- PHASE 4 (2.66s - 3.22s): Corner leaves gently retract; letters, pencil & signature fade out ---
+      tl.call(() => setPhaseAttr('retract'), undefined, 2.66);
 
       tl.to(
         cornerClusters,
@@ -562,23 +572,23 @@ export function StudioPreloader() {
           ease: 'power2.in',
           force3D: true,
         },
-        2.68
+        2.66
       );
       tl.to(
         innerLeafEls,
         { scale: 0, opacity: 0, duration: 0.26, stagger: { amount: 0.12, from: 'end' }, ease: 'power2.in' },
-        2.7
+        2.68
       );
       if (innerVines) {
-        tl.to(innerVines, { opacity: 0, duration: 0.28, ease: 'power2.in' }, 2.78);
+        tl.to(innerVines, { opacity: 0, duration: 0.28, ease: 'power2.in' }, 2.76);
       }
       tl.to(
         [lettersGroup, lettersFill, pencil, signature],
-        { opacity: 0, y: -12, duration: 0.38, ease: 'power2.in' },
-        2.76
+        { opacity: 0, y: -12, duration: 0.36, ease: 'power2.in' },
+        2.74
       );
 
-      // --- PHASE 5 (3.16s - 4.18s): TRUE camera zoom & slight 3D tilt directly onto the REAL hand-drawn flag beside JACK DEV ---
+      // --- PHASE 5 (3.14s - 3.96s): Zoom smoothly directly onto the REAL hand-drawn flag (preserving its natural tilt) ---
       tl.call(
         () => {
           setPhaseAttr('zoom-flag');
@@ -594,92 +604,116 @@ export function StudioPreloader() {
             x: dx,
             y: dy,
             scale: targetScale,
-            rotation: -12,
-            rotationY: -8,
-            rotationX: 4.5,
-            duration: 0.92,
+            duration: 0.82,
             ease: 'power3.inOut',
             force3D: true,
           });
         },
         undefined,
-        3.16
+        3.14
       );
 
-      // Gently dissolve the wooden flagpole & pin near the end of the zoom so the cloth fills the camera cleanly
+      // Gently fade wooden flagpole & pin near end of zoom so cloth spins freely
       if (flagPole) {
-        tl.to(flagPole, { opacity: 0, duration: 0.42, ease: 'power2.in' }, 3.68);
+        tl.to(flagPole, { opacity: 0, duration: 0.38, ease: 'power2.in' }, 3.52);
       }
       if (flagPin) {
-        tl.to(flagPin, { opacity: 0, duration: 0.32, ease: 'power2.in' }, 3.68);
+        tl.to(flagPin, { opacity: 0, duration: 0.28, ease: 'power2.in' }, 3.52);
       }
 
-      // --- PHASE 6 (4.08s - 5.18s): Wind wave sweeps hoist -> fly converting the zoomed sketch flag into billowing 3D silk ---
-      tl.call(() => setPhaseAttr('morph-3d'), undefined, 4.08);
+      // --- PHASE 6 (3.92s - 4.78s): 360° 3D Y-axis spin unwinding hand-drawn tilt/skew straight to dead-level (0,0,0) ---
+      tl.call(() => setPhaseAttr('spin-straight'), undefined, 3.92);
 
-      // Smooth backdrop transition: sage-green #7F9D79 -> deep ocean navy #061A2E -> #024B7D
-      tl.to(navySky, { opacity: 1, duration: 1.15, ease: 'power2.inOut' }, 3.95);
+      // Full 1-turn 3D spin around vertical Y axis
+      tl.to(
+        svg,
+        {
+          rotationY: 360,
+          duration: 0.86,
+          ease: 'power2.inOut',
+          force3D: true,
+        },
+        3.92
+      );
+      // Unwind the hand-drawn flag's natural parallelogram skew (+14°) & edge tilt (-3.9°) right across edge-on 90°..270°
+      tl.to(
+        svg,
+        {
+          skewX: -14,
+          rotation: 3.9,
+          duration: 0.44,
+          ease: 'power1.inOut',
+          force3D: true,
+        },
+        4.14
+      );
+
+      // --- PHASE 7 (4.74s - 5.76s): Seamless flow straight from dead-level 360° landing into hoist-to-fly 3D wind wave ---
+      tl.call(() => setPhaseAttr('morph-3d'), undefined, 4.74);
+
+      // Smooth backdrop crossfade: sage-green #7F9D79 -> deep ocean navy #061A2E -> #024B7D
+      tl.to(navySky, { opacity: 1, duration: 1.18, ease: 'power2.inOut' }, 4.58);
       if (skipHint) {
-        tl.to(skipHint, { color: 'rgba(232, 243, 252, 0.85)', duration: 0.5, ease: 'power2.out' }, 4.04);
+        tl.to(skipHint, { color: 'rgba(232, 243, 252, 0.85)', duration: 0.5, ease: 'power2.out' }, 4.66);
       }
 
-      // Seamless handoff to dual-texture 3D shader starting at morph=0 (exact pencil-hatched sketch!)
-      tl.set(flag3dWrap, { opacity: 1 }, 4.08);
+      // Exact (0°, 0°, 0°) handoff into dual-texture 3D shader starting at morph=0, breeze=0
+      tl.set(flag3dWrap, { opacity: 1 }, 4.74);
       tl.to(
         flagShaderStateRef.current,
-        { opacity: 1, duration: 0.24, ease: 'power2.out' },
-        4.08
+        { opacity: 1, duration: 0.2, ease: 'power2.out' },
+        4.74
       );
-      tl.to(flagSketchGroup, { opacity: 0, duration: 0.26, ease: 'power2.in' }, 4.12);
+      tl.to(flagSketchGroup, { opacity: 0, duration: 0.22, ease: 'power2.in' }, 4.76);
 
-      // Hoist -> fly wind-wave sweep converts sketch texture to satin 3D silk across the entire cloth
+      // Hoist -> fly wind-wave sweep converts sketch texture to billowing satin 3D silk
       tl.to(
         flagShaderStateRef.current,
-        { morph: 1, duration: 0.96, ease: 'power2.inOut' },
-        4.18
+        { morph: 1, duration: 0.94, ease: 'power2.inOut' },
+        4.8
       );
       tl.to(
         flagShaderStateRef.current,
-        { breeze: 1, duration: 0.94, ease: 'power2.out' },
-        4.28
+        { breeze: 1, duration: 0.92, ease: 'power2.out' },
+        4.88
       );
 
-      // Soft warm star radiance before melting softly into Earth
+      // Soft warm star glow before dissolving gently into 3D Earth
       tl.to(
         flagShaderStateRef.current,
         { starGlow: 0.85, duration: 0.42, ease: 'power2.out' },
-        4.84
+        5.42
       );
       if (portalHalo) {
-        tl.to(portalHalo, { opacity: 0.7, scale: 1.0, duration: 0.42, ease: 'power2.out' }, 4.86);
+        tl.to(portalHalo, { opacity: 0.7, scale: 1.0, duration: 0.42, ease: 'power2.out' }, 5.44);
       }
 
-      // Wake Hero 3D Earth during the final feathered dissolve so zero contention hits morph-3d
+      // Wake Hero 3D Earth inside the final dissolve sweep for zero contention during spin & morph
       tl.call(
         () => {
           setBackgroundGpuPaused('studio-preloader', false);
           triggerHeroEarthReveal();
         },
         undefined,
-        5.65
+        6.22
       );
 
-      // --- PHASE 7 (5.12s - 6.20s): 3D flag & ocean navy backdrop softly dissolve from center outward ---
-      tl.call(() => setPhaseAttr('dissolve'), undefined, 5.12);
+      // --- PHASE 8 (5.72s - 6.80s): 3D flag & ocean navy backdrop softly dissolve from center outward ---
+      tl.call(() => setPhaseAttr('dissolve'), undefined, 5.72);
 
       if (skipHint) {
-        tl.to(skipHint, { opacity: 0, duration: 0.28, ease: 'power2.in' }, 5.05);
+        tl.to(skipHint, { opacity: 0, duration: 0.28, ease: 'power2.in' }, 5.64);
       }
 
       tl.to(
         flagShaderStateRef.current,
         { dissolve: 1, duration: 1.0, ease: 'power2.inOut' },
-        5.12
+        5.72
       );
       tl.to(
         flag3dWrap,
         { scale: 1.08, opacity: 0, duration: 1.06, ease: 'power2.inOut', force3D: true },
-        5.16
+        5.76
       );
 
       // Wide 2-stop soft feathered radial dissolve on the ocean navy overlay (zero hard edge)
@@ -701,20 +735,20 @@ export function StudioPreloader() {
             overlay.style.maskImage = maskVal;
           },
         },
-        5.12
+        5.72
       );
 
       if (portalRing) {
         const ringScaleEnd = Math.max(14, maxRadius / 48);
-        tl.set(portalRing, { opacity: 0.56, scale: 0.16 }, 5.1);
+        tl.set(portalRing, { opacity: 0.56, scale: 0.16 }, 5.7);
         tl.to(
           portalRing,
           { scale: ringScaleEnd, opacity: 0, duration: 1.04, ease: 'power2.out', force3D: true },
-          5.12
+          5.72
         );
       }
       if (portalHalo) {
-        tl.to(portalHalo, { scale: 2.5, opacity: 0, duration: 0.82, ease: 'power2.inOut' }, 5.12);
+        tl.to(portalHalo, { scale: 2.5, opacity: 0, duration: 0.82, ease: 'power2.inOut' }, 5.72);
       }
 
       return () => {

@@ -477,6 +477,9 @@ async function run() {
           preloaderSrc.includes('WavingFlag3DStage') &&
           !preloaderSrc.includes('preloader-flag-cartoon-hero') &&
           preloaderSrc.includes('zoom-flag') &&
+          preloaderSrc.includes('spin-straight') &&
+          preloaderSrc.includes('rotationY: 360') &&
+          preloaderSrc.includes('skewX: -14') &&
           preloaderSrc.includes('morph-3d') &&
           preloaderSrc.includes('dissolve') &&
           preloaderSrc.includes('perspective') &&
@@ -498,9 +501,10 @@ async function run() {
           flag3dSrc.includes('THREE.ShaderMaterial') &&
           flag3dSrc.includes('uMorph') &&
           flag3dSrc.includes('uDissolve') &&
+          !flag3dSrc.includes('handoffTiltY') &&
           flag3dSrc.includes('renderer.dispose') &&
           levaSrc.includes('useControls'),
-        'Preloader (6.2s sketch -> sparse 4-corner foliage -> true zoom onto real flag -> dual-texture hoist-to-fly 3D morph -> ocean navy -> soft dissolve) & Leva debug modules required'
+        'Preloader (6.8s sketch -> sparse 4-corner foliage -> true zoom onto real flag -> 360° Y-axis spin-straight -> dual-texture hoist-to-fly 3D morph -> ocean navy -> soft dissolve) & Leva debug modules required'
       );
       assert.ok(
         trustSrc.includes('KineticHeading') &&
@@ -1468,6 +1472,13 @@ async function run() {
               scrollY: window.scrollY,
               wrapClass: wrap?.className,
               wrapOpacity: wrap ? getComputedStyle(wrap).opacity : null,
+              anims: wrap
+                ? wrap.getAnimations().map((a) => ({
+                    playState: a.playState,
+                    currentTime: a.currentTime,
+                    effect: a.effect?.getTiming?.(),
+                  }))
+                : [],
             };
           });
           console.error('[sector-card-cv diag]', JSON.stringify(diag));
