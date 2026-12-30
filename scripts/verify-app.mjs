@@ -464,7 +464,11 @@ async function run() {
       );
       assert.ok(studioCursor.includes('trailRef') && studioCursor.includes('data-cursor'), 'Fluid StudioCursor required');
       const foliageSrc = readText('src/components/motion/LushFoliageOverlay.tsx');
-      const flag3dSrc = readText('src/components/motion/WavingFlag3DStage.tsx');
+      assert.equal(
+        fs.existsSync(path.join(ROOT, 'src/components/motion/WavingFlag3DStage.tsx')),
+        false,
+        'Unused WavingFlag3DStage.tsx must be deleted'
+      );
       assert.ok(
         preloaderSrc.includes('gsap.timeline') &&
           preloaderSrc.includes('#7F9D79') &&
@@ -474,25 +478,19 @@ async function run() {
           preloaderSrc.includes('preloader-pencil') &&
           preloaderSrc.includes('preloader-vines') &&
           preloaderSrc.includes('LushFoliageOverlay') &&
-          preloaderSrc.includes('WavingFlag3DStage') &&
+          !preloaderSrc.includes('WavingFlag3DStage') &&
           !preloaderSrc.includes('preloader-flag-cartoon-hero') &&
-          preloaderSrc.includes('zoom-flag') &&
-          preloaderSrc.includes('spin-straight') &&
-          preloaderSrc.includes('rotationY: 360') &&
-          preloaderSrc.includes('duration: 1.6') &&
-          preloaderSrc.includes('skewX: -14') &&
-          preloaderSrc.includes('morph-3d') &&
-          preloaderSrc.includes('flutter-burst') &&
-          preloaderSrc.includes('data-burst-count') &&
-          preloaderSrc.includes('data-spin-duration="1.6"') &&
+          !preloaderSrc.includes('spin-straight') &&
+          !preloaderSrc.includes('morph-3d') &&
+          !preloaderSrc.includes('flutter-burst') &&
+          !preloaderSrc.includes('zoom-enter') &&
+          preloaderSrc.includes('ink-dissolve-filter') &&
+          preloaderSrc.includes('feTurbulence') &&
+          preloaderSrc.includes('feDisplacementMap') &&
+          preloaderSrc.includes('gsap-svg-turbulence') &&
+          preloaderSrc.includes('data-smoke-count') &&
           preloaderSrc.includes('FLAG_CORNER_RADIUS_RATIO') &&
-          preloaderSrc.includes('dissolve') &&
-          preloaderSrc.includes('perspective') &&
-          preloaderSrc.includes('#024B7D') &&
-          preloaderSrc.includes('#061A2E') &&
-          preloaderSrc.includes('preloader-star-portal-ring') &&
           preloaderSrc.includes('triggerHeroEarthReveal') &&
-          preloaderSrc.includes('radial-gradient(circle at 50% 50%') &&
           preloaderSrc.includes('Made by Hoang Dang Quang') &&
           preloaderSrc.includes('07/10/2004') &&
           preloaderSrc.includes('#C93326') &&
@@ -501,19 +499,8 @@ async function run() {
           foliageSrc.includes('data-foliage-leaf') &&
           foliageSrc.includes('data-foliage-stem') &&
           foliageSrc.includes('data-foliage-depth') &&
-          flag3dSrc.includes('createVietnamFlagTexture') &&
-          flag3dSrc.includes('createSketchFlagTexture') &&
-          flag3dSrc.includes('traceRoundedRectPath') &&
-          flag3dSrc.includes('sdRoundedBox') &&
-          flag3dSrc.includes('uCornerRadius') &&
-          flag3dSrc.includes('uFlutter') &&
-          flag3dSrc.includes('THREE.ShaderMaterial') &&
-          flag3dSrc.includes('uMorph') &&
-          flag3dSrc.includes('uDissolve') &&
-          !flag3dSrc.includes('handoffTiltY') &&
-          flag3dSrc.includes('renderer.dispose') &&
           levaSrc.includes('useControls'),
-        'Preloader (~7.95s 10% rounded corners -> sparse 4-corner foliage -> calm 1.6s 360° spin-straight -> dual-texture 3D morph -> flutter-burst gold/blue particles -> ocean navy -> soft dissolve) & Leva debug modules required'
+        'Preloader (~4.2s sketch -> sparse 4-corner foliage -> organic ink/smoke SVG turbulence dissolve to main screen) & Leva debug modules required'
       );
       assert.ok(
         trustSrc.includes('KineticHeading') &&
@@ -971,28 +958,33 @@ async function run() {
           const vines = document.querySelector('[data-testid="preloader-vines"]');
           const lushFoliage = document.querySelector('[data-testid="preloader-lush-foliage"]');
           const lushLeavesCount = document.querySelectorAll('[data-foliage-leaf="true"]').length;
-          const portalRing = document.querySelector('[data-testid="preloader-star-portal-ring"]');
+          const inkFilter = document.querySelector('#ink-dissolve-filter');
+          const flag3d = document.querySelector('[data-testid="preloader-flag-3d"]');
           const cartoonHeroFlag = document.querySelector('[data-testid="preloader-flag-cartoon-hero"]');
           const brandText = document.querySelector('[data-testid="preloader-brand-text"]');
           const signature = document.querySelector('[data-testid="preloader-signature"]');
           return {
             present: Boolean(overlay),
             paperColor: overlay?.getAttribute('data-theme-paper') || '',
+            dissolveEngine: overlay?.getAttribute('data-dissolve-engine') || '',
             hasFlagSvg: Boolean(flag),
             hasCartoonHeroFlag: Boolean(cartoonHeroFlag),
+            hasFlag3dStage: Boolean(flag3d),
             hasPencil: Boolean(pencil),
             hasVines: Boolean(vines),
             hasLushFoliage: Boolean(lushFoliage),
             lushLeavesCount,
-            hasPortalRing: Boolean(portalRing),
+            hasInkFilter: Boolean(inkFilter),
             brandText: brandText?.textContent || '',
             signatureText: signature?.textContent || '',
           };
         });
         assert.equal(firstLoadPreloader.present, true, 'Intro preloader must appear on fresh page load');
         assert.equal(firstLoadPreloader.paperColor, '#7F9D79', 'Preloader must use sage-green paper #7F9D79');
+        assert.equal(firstLoadPreloader.dissolveEngine, 'gsap-svg-turbulence', 'Preloader must use GSAP + SVG turbulence dissolve');
         assert.equal(firstLoadPreloader.hasFlagSvg, true, 'Preloader must render inline SVG Vietnam flag');
         assert.equal(firstLoadPreloader.hasCartoonHeroFlag, false, 'Must NOT render duplicate rectangular hero flag SVG');
+        assert.equal(firstLoadPreloader.hasFlag3dStage, false, 'Must NOT mount secondary 3D WebGL flag stage');
         assert.equal(firstLoadPreloader.hasPencil, true, 'Preloader must render animated wooden pencil');
         assert.equal(firstLoadPreloader.hasVines, true, 'Preloader must render growing botanical vines');
         assert.equal(firstLoadPreloader.hasLushFoliage, true, 'Preloader must render sparse 4-corner foliage overlay');
@@ -1000,7 +992,7 @@ async function run() {
           firstLoadPreloader.lushLeavesCount >= 20 && firstLoadPreloader.lushLeavesCount <= 36,
           `Corner foliage must stay small & sparse (20..36 leaves), got ${firstLoadPreloader.lushLeavesCount}`
         );
-        assert.equal(firstLoadPreloader.hasPortalRing, true, 'Preloader must render soft golden mist ring');
+        assert.equal(firstLoadPreloader.hasInkFilter, true, 'Preloader must mount SVG #ink-dissolve-filter');
         assert.ok(
           firstLoadPreloader.brandText.includes('JACK') && firstLoadPreloader.brandText.includes('DEV'),
           `Preloader must render JACK DEV sketch text, got "${firstLoadPreloader.brandText}"`
@@ -1010,7 +1002,7 @@ async function run() {
             firstLoadPreloader.signatureText.includes('07/10/2004'),
           `Preloader signature must include name and birth date, got "${firstLoadPreloader.signatureText}"`
         );
-        await page.waitForSelector('[data-testid="studio-preloader"]', { state: 'detached', timeout: 75000 });
+        await page.waitForSelector('[data-testid="studio-preloader"]', { state: 'detached', timeout: 35000 });
         await page.waitForSelector('#hero canvas', { timeout: 15000 });
         await page.waitForTimeout(1800);
 
@@ -1048,7 +1040,7 @@ async function run() {
           rafHandle = requestAnimationFrame(loop);
           for (let y = 0; y <= 2700; y += 300) {
             window.scrollTo({ top: y, behavior: 'instant' });
-            await new Promise((r) => setTimeout(r, 160));
+            await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 60)));
           }
           cancelAnimationFrame(rafHandle);
           const totalMs = Math.max(performance.now() - start, 1);
@@ -1718,6 +1710,7 @@ async function run() {
 
         // Combined Mobile FPS benchmark: Lenis + ScrollTrigger + Compositor Reveals + Char Reveals + 3D Earth
         const scrollPacingMobile = await mPage.evaluate(async () => {
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
           const deltas = [];
           const start = performance.now();
           let last = start;
@@ -1730,7 +1723,7 @@ async function run() {
           rafHandle = requestAnimationFrame(loop);
           for (let y = 0; y <= 3000; y += 300) {
             window.scrollTo({ top: y, behavior: 'instant' });
-            await new Promise((r) => setTimeout(r, 110));
+            await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 60)));
           }
           cancelAnimationFrame(rafHandle);
           const totalMs = Math.max(performance.now() - start, 1);

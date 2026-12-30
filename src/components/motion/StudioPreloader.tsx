@@ -4,11 +4,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { setBackgroundGpuPaused, triggerHeroEarthReveal } from '../../lib/scrollBridge';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
 import { LushFoliageOverlay } from './LushFoliageOverlay';
-import {
-  FLAG_CORNER_RADIUS_RATIO,
-  type FlagShaderState,
-  WavingFlag3DStage,
-} from './WavingFlag3DStage';
 
 gsap.registerPlugin(useGSAP);
 
@@ -24,20 +19,20 @@ interface GraphiteParticle {
   shade: string;
 }
 
-interface BurstParticle {
+interface SmokeWisp {
   x: number;
   y: number;
   vx: number;
   vy: number;
   size: number;
+  grow: number;
   alpha: number;
   life: number;
   maxLife: number;
   color: string;
-  glow: string;
-  drag: number;
-  kind: 'gold' | 'blue';
 }
+
+const FLAG_CORNER_RADIUS_RATIO = 0.1;
 
 function buildFlagStarPath(cx: number, cy: number, outerR: number): string {
   const innerR = outerR * (Math.sin((18 * Math.PI) / 180) / Math.sin((54 * Math.PI) / 180));
@@ -72,13 +67,13 @@ const DEV_STROKES: Array<{ id: string; d: string }> = [
   { id: 'dev-v', d: 'M 358 176 L 386 234 L 408 170' },
 ];
 
-// Waving Vietnam flag positioned right beside JACK DEV with 10% rounded corners matching 2D & 3D stages
+// Waving Vietnam flag right beside JACK DEV with soft 10% rounded corners
 const FLAG_POLE_D = 'M 402 90 L 424 184';
 const FLAG_WAVE_D =
   'M 412 88 C 448 73, 478 106, 513 88 Q 521 84 523 93 L 535 147 Q 537 156 529 160 C 493 176, 464 146, 429 161 Q 421 164 419 155 L 407 100 Q 405 91 412 88 Z';
 const FLAG_STAR_D = buildFlagStarPath(471, 125, 22);
 
-// Inner botanical vines wrapping directly around JACK DEV & flagpole
+// Inner botanical vines wrapping gently around JACK DEV & flagpole
 const VINE_STEMS = [
   'M 136 126 Q 92 108 58 66 Q 46 52 38 40',
   'M 150 176 Q 108 196 74 176 Q 52 162 46 144',
@@ -112,16 +107,7 @@ const BOTANICAL_LEAVES: Array<{ x: number; y: number; rot: number; scale: number
   { x: 188, y: 262, rot: -135, scale: 0.8, fill: '#699249' },
 ];
 
-type IntroPhase =
-  | 'sketch'
-  | 'foliage'
-  | 'retract'
-  | 'zoom-flag'
-  | 'spin-straight'
-  | 'morph-3d'
-  | 'flutter-burst'
-  | 'dissolve'
-  | 'skip';
+type IntroPhase = 'sketch' | 'foliage' | 'dissolve' | 'skip';
 
 export function StudioPreloader() {
   const locale = usePortfolioStore((s) => s.locale);
@@ -129,27 +115,20 @@ export function StudioPreloader() {
     if (typeof window === 'undefined') return false;
     return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   });
-  const [flagMounted, setFlagMounted] = useState(false);
 
   const overlayRef = useRef<HTMLDivElement>(null);
-  const navySkyRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const foliageRef = useRef<HTMLDivElement>(null);
   const dustCanvasRef = useRef<HTMLCanvasElement>(null);
-  const flag3dWrapRef = useRef<HTMLDivElement>(null);
-  const portalRingRef = useRef<HTMLDivElement>(null);
-  const portalHaloRef = useRef<HTMLDivElement>(null);
+  const displaceMapRef = useRef<SVGFEDisplacementMapElement>(null);
+  const blurFilterRef = useRef<SVGFEGaussianBlurElement>(null);
+  const turbulenceRef = useRef<SVGFETurbulenceElement>(null);
   const pencilRef = useRef<SVGGElement>(null);
-  const flagSketchGroupRef = useRef<SVGGElement>(null);
-  const flagPoleRef = useRef<SVGPathElement>(null);
-  const flagPinRef = useRef<SVGCircleElement>(null);
   const flagRedFillRef = useRef<SVGPathElement>(null);
   const flagStarFillRef = useRef<SVGPathElement>(null);
   const flagHatchRef = useRef<SVGPathElement>(null);
-  const lettersGroupRef = useRef<SVGGElement>(null);
   const lettersFillGroupRef = useRef<SVGGElement>(null);
-  const innerVinesRef = useRef<SVGGElement>(null);
   const signatureRef = useRef<HTMLDivElement>(null);
   const skipHintRef = useRef<HTMLParagraphElement>(null);
 
@@ -159,20 +138,12 @@ export function StudioPreloader() {
   const isExitingRef = useRef(false);
   const prevOverflowRef = useRef<{ html: string; body: string } | null>(null);
   const particlesRef = useRef<GraphiteParticle[]>([]);
-  const burstParticlesRef = useRef<BurstParticle[]>([]);
-  const emitBurstRef = useRef<() => void>(() => {});
+  const smokeWispsRef = useRef<SmokeWisp[]>([]);
+  const emitSmokeRef = useRef<() => void>(() => {});
   const pencilTipRef = useRef<{ x: number; y: number; active: boolean }>({
     x: 152,
     y: 106,
     active: false,
-  });
-  const flagShaderStateRef = useRef<FlagShaderState>({
-    morph: 0,
-    breeze: 0,
-    flutter: 0,
-    starGlow: 0,
-    opacity: 0,
-    dissolve: 0,
   });
 
   const unlockEnvironment = useCallback(() => {
@@ -191,7 +162,6 @@ export function StudioPreloader() {
       skipTimerRef.current = 0;
     }
     unlockEnvironment();
-    setFlagMounted(false);
     setVisible(false);
   }, [unlockEnvironment]);
 
@@ -210,8 +180,7 @@ export function StudioPreloader() {
 
     exitTweenRef.current = gsap.to(overlay, {
       opacity: 0,
-      scale: 1.03,
-      duration: 0.34,
+      duration: 0.28,
       ease: 'power2.in',
       force3D: true,
       onComplete: finishIntro,
@@ -220,10 +189,10 @@ export function StudioPreloader() {
       if (isExitingRef.current) {
         finishIntro();
       }
-    }, 650);
+    }, 580);
   }, [visible, finishIntro]);
 
-  // Lightweight Canvas 2D graphite dust trailing the wooden pencil tip
+  // Lightweight Canvas 2D layer: graphite dust while sketching + drifting ink/smoke wisps while dissolving
   useEffect(() => {
     if (!visible) return;
     const canvas = dustCanvasRef.current;
@@ -244,50 +213,42 @@ export function StudioPreloader() {
     resize();
     window.addEventListener('resize', resize);
 
-    emitBurstRef.current = () => {
+    emitSmokeRef.current = () => {
+      const rect = svg.getBoundingClientRect();
       const vw = window.innerWidth;
       const vh = window.innerHeight;
-      const cx = vw * 0.5;
-      const cy = vh * 0.5;
-      const flagBoxW = Math.min(vw * 0.86, 680) * 0.78;
-      const flagBoxH = flagBoxW / 1.5;
       const isCompact = vw < 640;
-      const count = isCompact ? 56 : 88;
-      const goldColors = ['#FFD644', '#F2C94C', '#FFF3B0'];
-      const blueColors = ['#38BDF8', '#7DD3FC', '#0EA5E9'];
+      const count = isCompact ? 30 : 48;
+      // Soft ink charcoal, sage-paper mist, and subtle warm paper ember tones
+      const palette = ['#2A332D', '#495C46', '#9AB492', '#C5D4BE', '#E9CF82'];
 
-      const emitted: BurstParticle[] = [];
+      const spawned: SmokeWisp[] = [];
       for (let i = 0; i < count; i++) {
-        // Spread spawn points across the flag surface & rounded perimeter, biased slightly toward the whipping fly edge
-        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.28;
-        const ringT = 0.22 + Math.random() * 0.78;
-        const sx = cx + Math.cos(angle) * flagBoxW * 0.48 * ringT + (Math.random() - 0.35) * flagBoxW * 0.14;
-        const sy = cy + Math.sin(angle) * flagBoxH * 0.48 * ringT;
-        const outX = Math.cos(angle);
-        const outY = Math.sin(angle);
-        const speed = (isCompact ? 3.2 : 4.4) + Math.random() * (isCompact ? 6.4 : 9.2);
-        const isGold = i % 5 < 3; // 60% golden star dust, 40% ocean-blue sparks
-        const color = isGold
-          ? goldColors[i % goldColors.length]
-          : blueColors[i % blueColors.length];
-        emitted.push({
+        // Mix wisps originating off the central JACK DEV + flag artwork and lightly from edges
+        const fromCenter = i < count * 0.72;
+        const sx = fromCenter && rect.width > 0
+          ? rect.left + Math.random() * rect.width
+          : Math.random() * vw;
+        const sy = fromCenter && rect.height > 0
+          ? rect.top + Math.random() * rect.height
+          : Math.random() * vh;
+        const isEmber = i % 9 === 0;
+        spawned.push({
           x: sx,
           y: sy,
-          vx: outX * speed + (0.6 + Math.random() * 1.4), // subtle breeze drift rightward matching wave snap
-          vy: outY * speed - Math.random() * 0.6,
-          size: isGold ? 1.8 + Math.random() * 3.1 : 1.5 + Math.random() * 2.8,
-          alpha: 0.8 + Math.random() * 0.2,
+          vx: (Math.random() - 0.42) * (isCompact ? 1.1 : 1.5),
+          vy: -(0.7 + Math.random() * (isCompact ? 1.4 : 2.1)),
+          size: isEmber ? 2.2 + Math.random() * 2.5 : 10 + Math.random() * 22,
+          grow: isEmber ? 0.01 : 0.28 + Math.random() * 0.35,
+          alpha: isEmber ? 0.65 : 0.14 + Math.random() * 0.14,
           life: 0,
-          maxLife: 48 + Math.random() * 38,
-          color,
-          glow: isGold ? 'rgba(255, 214, 68, 0.55)' : 'rgba(56, 189, 248, 0.52)',
-          drag: 0.962 + Math.random() * 0.016,
-          kind: isGold ? 'gold' : 'blue',
+          maxLife: 48 + Math.random() * 44,
+          color: isEmber ? '#E9CF82' : palette[i % (palette.length - 1)],
         });
       }
-      burstParticlesRef.current = burstParticlesRef.current.concat(emitted);
-      canvas.dataset.burstCount = String(
-        (Number(canvas.dataset.burstCount || '0') || 0) + emitted.length
+      smokeWispsRef.current = smokeWispsRef.current.concat(spawned);
+      canvas.dataset.smokeCount = String(
+        (Number(canvas.dataset.smokeCount || '0') || 0) + spawned.length
       );
     };
 
@@ -298,7 +259,7 @@ export function StudioPreloader() {
       if (
         !pencilTipRef.current.active &&
         particlesRef.current.length === 0 &&
-        burstParticlesRef.current.length === 0
+        smokeWispsRef.current.length === 0
       ) {
         if (!clearedIdle) {
           ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
@@ -347,37 +308,26 @@ export function StudioPreloader() {
       }
       particlesRef.current = next;
 
-      // Render luminous golden star dust & ocean-blue burst sparks expanding outward
-      if (burstParticlesRef.current.length > 0) {
-        const nextBurst: BurstParticle[] = [];
-        for (const bp of burstParticlesRef.current) {
-          bp.life += 1;
-          if (bp.life >= bp.maxLife) continue;
-          bp.vx *= bp.drag;
-          bp.vy *= bp.drag;
-          bp.x += bp.vx;
-          bp.y += bp.vy;
-          const progress = bp.life / bp.maxLife;
-          const fade = (1 - progress) * (1 - progress * 0.35);
-          const radius = bp.size * (1 + progress * 0.55);
-
-          // Soft radial aura ring (lightweight double-circle avoids expensive shadowBlur)
-          ctx.globalAlpha = bp.alpha * fade * 0.36;
-          ctx.fillStyle = bp.glow;
+      // Render soft organic ink/smoke wisps drifting upward during dissolve
+      if (smokeWispsRef.current.length > 0) {
+        const nextSmoke: SmokeWisp[] = [];
+        for (const w of smokeWispsRef.current) {
+          w.life += 1;
+          if (w.life >= w.maxLife) continue;
+          w.x += w.vx + Math.sin(w.life * 0.08) * 0.35;
+          w.y += w.vy;
+          w.size += w.grow;
+          const t = w.life / w.maxLife;
+          // Smooth bell fade: gently appears then vanishes into air
+          const env = t < 0.2 ? t / 0.2 : 1 - (t - 0.2) / 0.8;
+          ctx.globalAlpha = w.alpha * Math.max(0, env);
+          ctx.fillStyle = w.color;
           ctx.beginPath();
-          ctx.arc(bp.x, bp.y, radius * 2.5, 0, Math.PI * 2);
+          ctx.arc(w.x, w.y, w.size, 0, Math.PI * 2);
           ctx.fill();
-
-          // Crisp luminous core
-          ctx.globalAlpha = bp.alpha * fade;
-          ctx.fillStyle = bp.color;
-          ctx.beginPath();
-          ctx.arc(bp.x, bp.y, radius, 0, Math.PI * 2);
-          ctx.fill();
-
-          nextBurst.push(bp);
+          nextSmoke.push(w);
         }
-        burstParticlesRef.current = nextBurst;
+        smokeWispsRef.current = nextSmoke;
       }
 
       ctx.globalAlpha = 1;
@@ -387,7 +337,7 @@ export function StudioPreloader() {
     rafId = window.requestAnimationFrame(tick);
     return () => {
       disposed = true;
-      emitBurstRef.current = () => {};
+      emitSmokeRef.current = () => {};
       if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
     };
@@ -414,7 +364,7 @@ export function StudioPreloader() {
 
     document.fonts?.ready?.catch(() => {});
 
-    // Deadman safety switch only (normal playback finishes via timeline onComplete at ~7.95s)
+    // Deadman safety switch only (normal playback finishes via timeline onComplete at ~4.2s)
     let failSafeId = 0;
     let raf1 = 0;
     let raf2 = 0;
@@ -430,7 +380,7 @@ export function StudioPreloader() {
             exitTweenRef.current?.kill();
             finishIntro();
           }
-        }, 26000);
+        }, 18000);
       });
     });
 
@@ -453,57 +403,28 @@ export function StudioPreloader() {
     () => {
       if (!visible) return;
       const overlay = overlayRef.current;
-      const navySky = navySkyRef.current;
       const stage = stageRef.current;
       const svg = svgRef.current;
       const foliageDiv = foliageRef.current;
-      const flag3dWrap = flag3dWrapRef.current;
-      const portalRing = portalRingRef.current;
-      const portalHalo = portalHaloRef.current;
+      const displaceMap = displaceMapRef.current;
+      const blurFilter = blurFilterRef.current;
+      const turbulence = turbulenceRef.current;
       const pencil = pencilRef.current;
-      const flagSketchGroup = flagSketchGroupRef.current;
-      const flagPole = flagPoleRef.current;
-      const flagPin = flagPinRef.current;
       const flagRed = flagRedFillRef.current;
       const flagStar = flagStarFillRef.current;
       const flagHatch = flagHatchRef.current;
-      const lettersGroup = lettersGroupRef.current;
       const lettersFill = lettersFillGroupRef.current;
-      const innerVines = innerVinesRef.current;
       const signature = signatureRef.current;
       const skipHint = skipHintRef.current;
 
-      if (
-        !overlay ||
-        !navySky ||
-        !stage ||
-        !svg ||
-        !pencil ||
-        !flagSketchGroup ||
-        !flagRed ||
-        !flagStar ||
-        !lettersGroup ||
-        !lettersFill ||
-        !signature ||
-        !flag3dWrap
-      ) {
+      if (!overlay || !stage || !svg || !pencil || !flagRed || !flagStar || !lettersFill || !signature) {
         finishIntro();
         return;
       }
 
       isExitingRef.current = false;
-      burstParticlesRef.current = [];
-      if (dustCanvasRef.current) {
-        dustCanvasRef.current.dataset.burstCount = '0';
-      }
-      flagShaderStateRef.current = {
-        morph: 0,
-        breeze: 0,
-        flutter: 0,
-        starGlow: 0,
-        opacity: 0,
-        dissolve: 0,
-      };
+      smokeWispsRef.current = [];
+      if (dustCanvasRef.current) dustCanvasRef.current.dataset.smokeCount = '0';
 
       const jackPaths = Array.from(svg.querySelectorAll<SVGPathElement>('[data-draw-group="jack"]'));
       const devPaths = Array.from(svg.querySelectorAll<SVGPathElement>('[data-draw-group="dev"]'));
@@ -521,33 +442,21 @@ export function StudioPreloader() {
         gsap.set(path, { strokeDasharray: len, strokeDashoffset: len, opacity: 1 });
       });
 
-      gsap.set(cornerClusters, { scale: 0, opacity: 0, force3D: true });
+      gsap.set(cornerClusters, { scale: 0, opacity: 0, y: 0, x: 0, filter: 'none', force3D: true });
       gsap.set([flagRed, flagStar], { opacity: 0 });
       if (flagHatch) gsap.set(flagHatch, { opacity: 0 });
       gsap.set(lettersFill, { opacity: 0 });
       gsap.set(innerLeafEls, { scale: 0, opacity: 0, transformOrigin: '0% 50%' });
-      gsap.set(signature, { opacity: 0, y: 12 });
-      gsap.set(navySky, { opacity: 0 });
-      // Anchor SVG transform directly at the real hand-drawn flag center (471 / 640, 125 / 300)
-      gsap.set(svg, {
-        x: 0,
-        y: 0,
-        scale: 1,
-        rotation: 0,
-        skewX: 0,
-        rotationY: 0,
-        rotationX: 0,
-        transformOrigin: '73.6% 41.7%',
-        backfaceVisibility: 'visible',
-        force3D: true,
-      });
-      gsap.set(flag3dWrap, { opacity: 0, scale: 1, force3D: true });
-      if (portalRing) gsap.set(portalRing, { opacity: 0, scale: 0.12 });
-      if (portalHalo) gsap.set(portalHalo, { opacity: 0, scale: 0.45 });
-      if (skipHint) gsap.set(skipHint, { opacity: 0, y: 6 });
-
-      overlay.style.maskImage = 'none';
+      gsap.set(signature, { opacity: 0, y: 12, filter: 'none' });
+      gsap.set(stage, { opacity: 1, y: 0, scale: 1, force3D: true });
+      gsap.set(overlay, { opacity: 1 });
+      svg.style.filter = 'none';
       overlay.style.webkitMaskImage = 'none';
+      overlay.style.maskImage = 'none';
+      if (displaceMap) displaceMap.setAttribute('scale', '0');
+      if (blurFilter) blurFilter.setAttribute('stdDeviation', '0');
+      if (turbulence) turbulence.setAttribute('baseFrequency', '0.02 0.03');
+      if (skipHint) gsap.set(skipHint, { opacity: 0, y: 6 });
 
       const movePencilTo = (x: number, y: number, rotation = -28) => {
         pencilTipRef.current = { x, y, active: true };
@@ -594,34 +503,37 @@ export function StudioPreloader() {
         );
       };
 
-      // --- PHASE 0 (0.00s - 0.16s): Pencil arrives & skip hint ---
+      const setPhaseAttr = (p: IntroPhase) => {
+        if (overlayRef.current) overlayRef.current.dataset.phase = p;
+      };
+
+      // --- PHASE 1 (0.00s - 1.62s): Pencil draws JACK DEV & rounded Vietnam flag ---
       if (skipHint) {
-        tl.to(skipHint, { opacity: 1, y: 0, duration: 0.3, ease: 'power2.out' }, 0.12);
+        tl.to(skipHint, { opacity: 1, y: 0, duration: 0.28, ease: 'power2.out' }, 0.12);
       }
       tl.to(pencil, { opacity: 1, duration: 0.18, ease: 'power2.out' }, 0.08);
 
-      // --- PHASE 1 (0.14s - 1.72s): Pencil draws JACK DEV & Vietnam flag ---
-      let cursor = 0.14;
-      const jackDurations = [0.12, 0.15, 0.06, 0.12, 0.07, 0.12];
+      let cursor = 0.12;
+      const jackDurations = [0.1, 0.13, 0.055, 0.1, 0.065, 0.1];
       jackPaths.forEach((p, idx) => {
-        const d = jackDurations[idx] ?? 0.09;
+        const d = jackDurations[idx] ?? 0.085;
         addPencilStroke(p, d, cursor);
         cursor += d + 0.01;
       });
-      cursor += 0.025;
-      const devDurations = [0.07, 0.12, 0.06, 0.05, 0.05, 0.05, 0.12];
+      cursor += 0.02;
+      const devDurations = [0.06, 0.1, 0.055, 0.045, 0.045, 0.045, 0.1];
       devPaths.forEach((p, idx) => {
-        const d = devDurations[idx] ?? 0.07;
+        const d = devDurations[idx] ?? 0.065;
         addPencilStroke(p, d, cursor);
         cursor += d + 0.01;
       });
 
-      let flagCursor = Math.max(cursor + 0.02, 1.18);
-      const flagDurations = [0.1, 0.25, 0.18];
+      let flagCursor = Math.max(cursor + 0.015, 1.08);
+      const flagDurations = [0.085, 0.22, 0.16];
       flagPaths.forEach((p, idx) => {
-        const d = flagDurations[idx] ?? 0.14;
+        const d = flagDurations[idx] ?? 0.13;
         addPencilStroke(p, d, flagCursor);
-        flagCursor += d + 0.015;
+        flagCursor += d + 0.012;
       });
 
       tl.call(
@@ -633,263 +545,164 @@ export function StudioPreloader() {
       );
       tl.to(
         pencil,
-        { x: 410, y: 234, rotation: -36, duration: 0.32, ease: 'power3.out' },
+        { x: 410, y: 234, rotation: -36, duration: 0.28, ease: 'power3.out' },
         flagCursor
       );
 
-      // --- PHASE 2 (1.50s - 2.15s): Shading fills & handwritten signature ---
-      tl.to(lettersFill, { opacity: 0.92, duration: 0.36, ease: 'power2.out' }, 1.48);
-      tl.to(flagRed, { opacity: 0.97, duration: 0.34, ease: 'power2.out' }, 1.56);
-      tl.to(flagStar, { opacity: 1, duration: 0.3, ease: 'power2.out' }, 1.66);
+      // Shading fills & handwritten signature
+      tl.to(lettersFill, { opacity: 0.92, duration: 0.34, ease: 'power2.out' }, 1.38);
+      tl.to(flagRed, { opacity: 0.98, duration: 0.32, ease: 'power2.out' }, 1.44);
+      tl.to(flagStar, { opacity: 1, duration: 0.28, ease: 'power2.out' }, 1.54);
       if (flagHatch) {
-        tl.to(flagHatch, { opacity: 0.35, duration: 0.32, ease: 'power2.out' }, 1.62);
+        tl.to(flagHatch, { opacity: 0.35, duration: 0.28, ease: 'power2.out' }, 1.5);
       }
-      tl.to(signature, { opacity: 1, y: 0, duration: 0.38, ease: 'power3.out' }, 1.72);
+      tl.to(signature, { opacity: 1, y: 0, duration: 0.36, ease: 'power3.out' }, 1.56);
 
-      const setPhaseAttr = (p: IntroPhase) => {
-        if (overlayRef.current) overlayRef.current.dataset.phase = p;
-      };
-
-      // --- PHASE 3 (1.56s - 2.68s): 4 sparse, small delicate corner clusters slowly emerge (never crowding center!) ---
-      tl.call(() => setPhaseAttr('foliage'), undefined, 1.56);
+      // --- PHASE 2 (1.50s - 2.65s): Sparse 4-corner clusters (28 tiny leaves) & inner vines grow smoothly ---
+      tl.call(() => setPhaseAttr('foliage'), undefined, 1.5);
 
       innerVinePaths.forEach((path, idx) => {
-        tl.to(path, { strokeDashoffset: 0, duration: 0.4, ease: 'power2.out' }, 1.56 + idx * 0.04);
+        tl.to(path, { strokeDashoffset: 0, duration: 0.42, ease: 'power2.out' }, 1.5 + idx * 0.04);
       });
       tl.to(
         innerLeafEls,
-        { scale: 1, opacity: 1, duration: 0.3, stagger: 0.016, ease: 'back.out(1.4)' },
-        1.7
+        { scale: 1, opacity: 1, duration: 0.32, stagger: 0.018, ease: 'back.out(1.4)' },
+        1.64
       );
-
       tl.to(
         cornerClusters,
         {
           scale: 1,
           opacity: 0.92,
-          duration: 0.85,
-          stagger: 0.09,
+          duration: 0.88,
+          stagger: 0.08,
           ease: 'power2.out',
           force3D: true,
         },
-        1.58
+        1.52
       );
 
-      // Mount dual-texture 3D flag silently ahead of the 1.6s spin landing so handoff is instantaneous
-      tl.call(() => setFlagMounted(true), undefined, 4.6);
+      // --- PHASE 3 (2.65s - 4.20s): Organic ink/smoke paper-erosion dissolve straight into main screen ---
+      tl.call(
+        () => {
+          setPhaseAttr('dissolve');
+          // Apply SVG turbulence displacement filter only during dissolve so drawing stays razor-sharp
+          svg.style.filter = 'url(#ink-dissolve-filter)';
+          emitSmokeRef.current();
+        },
+        undefined,
+        2.65
+      );
 
-      // --- PHASE 4 (2.66s - 3.22s): Corner leaves gently retract; letters, pencil & signature fade out ---
-      tl.call(() => setPhaseAttr('retract'), undefined, 2.66);
+      if (skipHint) {
+        tl.to(skipHint, { opacity: 0, duration: 0.32, ease: 'power2.in' }, 2.65);
+      }
 
+      // 1. Animate SVG displacement & soft feather blur (static baseFrequency avoids per-frame noise rebuild for silky FPS)
+      const noiseProxy = { disp: 0, blur: 0 };
       tl.to(
-        cornerClusters,
+        noiseProxy,
         {
-          scale: 0,
-          opacity: 0,
-          duration: 0.48,
-          stagger: 0.04,
+          disp: 56,
+          blur: 3.4,
+          duration: 1.32,
           ease: 'power2.in',
-          force3D: true,
+          onUpdate: () => {
+            if (displaceMap) displaceMap.setAttribute('scale', noiseProxy.disp.toFixed(2));
+            if (blurFilter) blurFilter.setAttribute('stdDeviation', noiseProxy.blur.toFixed(2));
+          },
         },
         2.66
       );
+
+      // Gently lift & fade central artwork + signature like ink-smoke drifting upward
       tl.to(
-        innerLeafEls,
-        { scale: 0, opacity: 0, duration: 0.26, stagger: { amount: 0.12, from: 'end' }, ease: 'power2.in' },
-        2.68
-      );
-      if (innerVines) {
-        tl.to(innerVines, { opacity: 0, duration: 0.28, ease: 'power2.in' }, 2.76);
-      }
-      tl.to(
-        [lettersGroup, lettersFill, pencil, signature],
-        { opacity: 0, y: -12, duration: 0.36, ease: 'power2.in' },
+        stage,
+        {
+          opacity: 0,
+          y: -18,
+          scale: 1.035,
+          duration: 1.18,
+          ease: 'power2.inOut',
+          force3D: true,
+        },
         2.74
       );
+      tl.to(
+        signature,
+        {
+          opacity: 0,
+          y: -14,
+          duration: 0.72,
+          ease: 'power2.in',
+        },
+        2.68
+      );
 
-      // --- PHASE 5 (3.14s - 3.96s): Zoom smoothly directly onto the REAL hand-drawn flag (preserving its natural tilt) ---
-      tl.call(
-        () => {
-          setPhaseAttr('zoom-flag');
-          const flagRect = flagSketchGroup.getBoundingClientRect();
-          const targetBoxW = Math.min(window.innerWidth * 0.86, 680) * 0.78;
-          const targetScale = Math.max(1.8, Math.min(4.8, targetBoxW / Math.max(flagRect.width, 1)));
-          const flagCenterX = flagRect.left + flagRect.width / 2;
-          const flagCenterY = flagRect.top + flagRect.height / 2;
-          const dx = window.innerWidth / 2 - flagCenterX;
-          const dy = window.innerHeight / 2 - flagCenterY;
-
-          gsap.to(svg, {
-            x: dx,
-            y: dy,
-            scale: targetScale,
-            duration: 0.82,
-            ease: 'power3.inOut',
+      // 2. Staggered soft organic dissolve on all 4 sparse corner clusters
+      cornerClusters.forEach((cluster, idx) => {
+        const isTop = idx < 2;
+        const isLeft = idx % 2 === 0;
+        tl.to(
+          cluster,
+          {
+            opacity: 0,
+            scale: 0.9,
+            x: isLeft ? -14 : 14,
+            y: isTop ? -12 : 12,
+            filter: 'blur(4px)',
+            duration: 1.02,
+            ease: 'power2.inOut',
             force3D: true,
-          });
-        },
-        undefined,
-        3.14
-      );
+          },
+          2.68 + idx * 0.07
+        );
+      });
 
-      // Gently fade wooden flagpole & pin near end of zoom so cloth spins freely
-      if (flagPole) {
-        tl.to(flagPole, { opacity: 0, duration: 0.38, ease: 'power2.in' }, 3.52);
-      }
-      if (flagPin) {
-        tl.to(flagPin, { opacity: 0, duration: 0.28, ease: 'power2.in' }, 3.52);
-      }
-
-      // --- PHASE 6 (3.92s - 5.52s): Calm 1.6s 360° 3D Y-axis spin unwinding hand-drawn tilt/skew to dead-level (0,0,0) ---
-      tl.call(() => setPhaseAttr('spin-straight'), undefined, 3.92);
-
-      // Slow, deliberate 1-turn 3D spin around vertical Y axis
-      tl.to(
-        svg,
-        {
-          rotationY: 360,
-          duration: 1.6,
-          ease: 'power1.inOut',
-          force3D: true,
-        },
-        3.92
-      );
-      // Unwind the hand-drawn flag's natural parallelogram skew (+14°) & edge tilt (-3.9°) right across edge-on 90°..270°
-      tl.to(
-        svg,
-        {
-          skewX: -14,
-          rotation: 3.9,
-          duration: 0.8,
-          ease: 'power1.inOut',
-          force3D: true,
-        },
-        4.32
-      );
-
-      // --- PHASE 7 (5.48s - 6.46s): Seamless flow straight from dead-level 360° landing into hoist-to-fly 3D wind wave ---
-      tl.call(() => setPhaseAttr('morph-3d'), undefined, 5.48);
-
-      // Smooth backdrop crossfade: sage-green #7F9D79 -> deep ocean navy #061A2E -> #024B7D
-      tl.to(navySky, { opacity: 1, duration: 1.18, ease: 'power2.inOut' }, 5.26);
-      if (skipHint) {
-        tl.to(skipHint, { color: 'rgba(232, 243, 252, 0.85)', duration: 0.5, ease: 'power2.out' }, 5.36);
-      }
-
-      // Exact (0°, 0°, 0°) handoff into rounded-corner dual-texture 3D shader starting at morph=0, breeze=0
-      tl.set(flag3dWrap, { opacity: 1 }, 5.48);
-      tl.to(
-        flagShaderStateRef.current,
-        { opacity: 1, duration: 0.2, ease: 'power2.out' },
-        5.48
-      );
-      tl.to(flagSketchGroup, { opacity: 0, duration: 0.22, ease: 'power2.in' }, 5.5);
-
-      // Hoist -> fly wind-wave sweep converts rounded sketch texture to billowing satin 3D silk
-      tl.to(
-        flagShaderStateRef.current,
-        { morph: 1, duration: 0.9, ease: 'power2.inOut' },
-        5.54
-      );
-      tl.to(
-        flagShaderStateRef.current,
-        { breeze: 1, duration: 0.86, ease: 'power2.out' },
-        5.62
-      );
-
-      // Soft warm star glow before the final wind-gust snap
-      tl.to(
-        flagShaderStateRef.current,
-        { starGlow: 0.9, duration: 0.42, ease: 'power2.out' },
-        6.22
-      );
-      if (portalHalo) {
-        tl.to(portalHalo, { opacity: 0.72, scale: 1.0, duration: 0.36, ease: 'power2.out' }, 6.26);
-      }
-
-      // --- PHASE 8 (6.38s - 6.96s): One energetic final gust flutter pushing gold star dust & ocean-blue sparks outward ---
-      tl.call(() => setPhaseAttr('flutter-burst'), undefined, 6.38);
-
-      tl.to(
-        flagShaderStateRef.current,
-        { flutter: 1, duration: 0.22, ease: 'power2.out' },
-        6.38
-      );
-      tl.call(
-        () => {
-          emitBurstRef.current();
-        },
-        undefined,
-        6.48
-      );
-      tl.to(
-        flagShaderStateRef.current,
-        { flutter: 0, duration: 0.38, ease: 'power2.inOut' },
-        6.6
-      );
-
-      // Wake Hero 3D Earth inside the final dissolve sweep for zero contention during spin & morph
+      // Wake Hero 3D Earth right as the ink/smoke clouds open up so it shines live beneath
       tl.call(
         () => {
           setBackgroundGpuPaused('studio-preloader', false);
           triggerHeroEarthReveal();
         },
         undefined,
-        7.18
+        3.05
       );
 
-      // --- PHASE 9 (6.78s - 7.95s): 3D flag & ocean navy backdrop softly dissolve from center outward ---
-      tl.call(() => setPhaseAttr('dissolve'), undefined, 6.78);
-
-      if (skipHint) {
-        tl.to(skipHint, { opacity: 0, duration: 0.28, ease: 'power2.in' }, 6.68);
-      }
-
+      // 3. Organic multi-lobe cloud erosion mask on the sage-green #7F9D79 paper (like burned/evaporating ink paper)
+      const paperProxy = { p: 0 };
+      const maxDim = Math.max(window.innerWidth, window.innerHeight);
       tl.to(
-        flagShaderStateRef.current,
-        { dissolve: 1, duration: 1.06, ease: 'power2.inOut' },
-        6.78
-      );
-      tl.to(
-        flag3dWrap,
-        { scale: 1.1, opacity: 0, duration: 1.08, ease: 'power2.inOut', force3D: true },
-        6.8
-      );
-
-      // Wide 2-stop soft feathered radial dissolve on the ocean navy overlay (zero hard edge)
-      const maxRadius = Math.ceil(Math.hypot(window.innerWidth, window.innerHeight) * 0.74);
-      const featherSpan = Math.max(150, Math.round(maxRadius * 0.26));
-      const dissolveProxy = { r: -featherSpan };
-
-      tl.to(
-        dissolveProxy,
+        paperProxy,
         {
-          r: maxRadius + featherSpan,
-          duration: 1.16,
+          p: 1,
+          duration: 1.48,
           ease: 'power2.inOut',
           onUpdate: () => {
-            const inner = Math.max(0, dissolveProxy.r - featherSpan * 0.72);
-            const outer = Math.max(1, dissolveProxy.r + featherSpan);
-            const maskVal = `radial-gradient(circle at 50% 50%, transparent ${inner.toFixed(1)}px, #000 ${outer.toFixed(1)}px)`;
-            overlay.style.webkitMaskImage = maskVal;
-            overlay.style.maskImage = maskVal;
+            const p = paperProxy.p;
+            // Four staggered organic openings drift from center & upper/lower lobes with wide feathered rims
+            const r1 = Math.max(0, (p * 1.38 - 0.02) * maxDim * 0.72);
+            const r2 = Math.max(0, (p * 1.24 - 0.14) * maxDim * 0.62);
+            const r3 = Math.max(0, (p * 1.28 - 0.18) * maxDim * 0.58);
+            const r4 = Math.max(0, (p * 1.18 - 0.24) * maxDim * 0.54);
+            const soft = Math.max(90, maxDim * 0.19);
+            const mask = [
+              `radial-gradient(circle at 48% 46%, transparent ${Math.max(0, r1 - soft).toFixed(1)}px, #000 ${(r1 + soft).toFixed(1)}px)`,
+              `radial-gradient(circle at 24% 34%, transparent ${Math.max(0, r2 - soft).toFixed(1)}px, #000 ${(r2 + soft).toFixed(1)}px)`,
+              `radial-gradient(circle at 76% 58%, transparent ${Math.max(0, r3 - soft).toFixed(1)}px, #000 ${(r3 + soft).toFixed(1)}px)`,
+              `radial-gradient(circle at 60% 24%, transparent ${Math.max(0, r4 - soft).toFixed(1)}px, #000 ${(r4 + soft).toFixed(1)}px)`,
+            ].join(', ');
+            overlay.style.webkitMaskImage = mask;
+            overlay.style.maskImage = mask;
+            overlay.style.setProperty('-webkit-mask-composite', 'source-in');
+            overlay.style.maskComposite = 'intersect';
           },
         },
-        6.78
+        2.72
       );
 
-      if (portalRing) {
-        const ringScaleEnd = Math.max(14, maxRadius / 48);
-        tl.set(portalRing, { opacity: 0.6, scale: 0.16 }, 6.52);
-        tl.to(
-          portalRing,
-          { scale: ringScaleEnd, opacity: 0, duration: 1.12, ease: 'power2.out', force3D: true },
-          6.54
-        );
-      }
-      if (portalHalo) {
-        tl.to(portalHalo, { scale: 2.6, opacity: 0, duration: 0.88, ease: 'power2.inOut' }, 6.72);
-      }
+      // Gentle overall tail opacity fade guarantees complete crisp evaporation with zero lingering rim
+      tl.to(overlay, { opacity: 0, duration: 0.58, ease: 'power2.inOut' }, 3.62);
 
       return () => {
         cancelled = true;
@@ -909,13 +722,13 @@ export function StudioPreloader() {
       ref={overlayRef}
       data-testid="studio-preloader"
       data-theme-paper="#7F9D79"
-      data-spin-duration="1.6"
+      data-dissolve-engine="gsap-svg-turbulence"
       data-phase="sketch"
       role="dialog"
       aria-modal="true"
       aria-label={locale === 'vi' ? 'Màn hình mở đầu JACK DEV' : 'JACK DEV Intro'}
       onClick={triggerSkip}
-      className="fixed inset-0 z-[90] flex cursor-pointer select-none flex-col items-center justify-center overflow-hidden text-[#1B221D] will-change-transform"
+      className="fixed inset-0 z-[90] flex cursor-pointer select-none flex-col items-center justify-center overflow-hidden text-[#1B221D] will-change-[opacity]"
       style={{
         backgroundColor: '#7F9D79',
         backgroundImage:
@@ -944,34 +757,22 @@ export function StudioPreloader() {
         }}
       />
 
-      {/* Deep ocean navy sky (#061A2E -> #024B7D) crossfading smoothly behind the morphing Vietnam flag */}
-      <div
-        ref={navySkyRef}
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-[5] opacity-0"
-        style={{
-          backgroundImage:
-            'radial-gradient(ellipse 74% 64% at 50% 48%, #024B7D 0%, #052544 52%, #061A2E 100%)',
-        }}
-      />
-
-      {/* Lightweight Canvas 2D Graphite Dust & Gold/Ocean-Blue Burst Particle Layer */}
+      {/* Lightweight Canvas 2D layer: graphite dust while sketching + drifting ink/smoke wisps on dissolve */}
       <canvas
         ref={dustCanvasRef}
-        data-testid="preloader-particles-canvas"
-        data-burst-count="0"
+        data-testid="preloader-smoke-canvas"
+        data-smoke-count="0"
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-[36] h-full w-full"
+        className="pointer-events-none absolute inset-0 z-30 h-full w-full"
       />
 
-      {/* Dense multi-layered perimeter & 4-corner botanical overgrowth */}
+      {/* 4 sparse, small delicate corner clusters (28 tiny leaves total) */}
       <LushFoliageOverlay ref={foliageRef} />
 
-      {/* Main Centered Hand-Drawn Sketch Lockup with true CSS 3D perspective for flag zoom */}
+      {/* Main Centered Hand-Drawn Sketch Lockup */}
       <div
         ref={stageRef}
-        className="relative z-20 flex w-full max-w-[780px] flex-col items-center px-4 sm:px-8"
-        style={{ perspective: '1100px' }}
+        className="relative z-20 flex w-full max-w-[780px] flex-col items-center px-4 will-change-transform sm:px-8"
       >
         <svg
           ref={svgRef}
@@ -979,9 +780,41 @@ export function StudioPreloader() {
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
           aria-label="JACK DEV"
-          className="h-auto w-full max-w-[680px] overflow-visible will-change-transform"
+          className="h-auto w-full max-w-[680px] overflow-visible"
         >
           <defs>
+            {/* Lightweight SVG organic ink/smoke erosion filter (activated strictly during dissolve phase) */}
+            <filter
+              id="ink-dissolve-filter"
+              x="-25%"
+              y="-30%"
+              width="150%"
+              height="160%"
+              colorInterpolationFilters="sRGB"
+            >
+              <feTurbulence
+                ref={turbulenceRef}
+                type="fractalNoise"
+                baseFrequency="0.02 0.03"
+                numOctaves="2"
+                seed="7"
+                result="noise"
+              />
+              <feDisplacementMap
+                ref={displaceMapRef}
+                in="SourceGraphic"
+                in2="noise"
+                scale="0"
+                xChannelSelector="R"
+                yChannelSelector="G"
+                result="displaced"
+              />
+              <feGaussianBlur
+                ref={blurFilterRef}
+                in="displaced"
+                stdDeviation="0"
+              />
+            </filter>
             <pattern
               id="graphite-hatch"
               width="7"
@@ -1004,7 +837,7 @@ export function StudioPreloader() {
           </defs>
 
           {/* 1. Inner botanical vines wrapping directly around JACK DEV + flag */}
-          <g ref={innerVinesRef} data-testid="preloader-vines">
+          <g data-testid="preloader-vines">
             {VINE_STEMS.map((d, idx) => (
               <path
                 key={`vine-${idx}`}
@@ -1079,7 +912,7 @@ export function StudioPreloader() {
           </g>
 
           {/* 3. Live Pencil Center-Line Strokes */}
-          <g ref={lettersGroupRef}>
+          <g>
             {JACK_STROKES.map((s) => (
               <path
                 key={s.id}
@@ -1106,9 +939,8 @@ export function StudioPreloader() {
             ))}
           </g>
 
-          {/* 4. Waving Vietnam Flag Right Beside JACK DEV (10% rounded corners synced with 2D & 3D) */}
+          {/* 4. Waving Vietnam Flag Right Beside JACK DEV (soft 10% rounded corners) */}
           <g
-            ref={flagSketchGroupRef}
             data-testid="preloader-vn-flag"
             data-corner-radius={FLAG_CORNER_RADIUS_RATIO.toFixed(2)}
           >
@@ -1116,7 +948,6 @@ export function StudioPreloader() {
             <path ref={flagHatchRef} d={FLAG_WAVE_D} fill="url(#red-pencil-hatch)" />
             <path ref={flagStarFillRef} d={FLAG_STAR_D} fill="#F2C94C" stroke="#8C6A10" strokeWidth="0.9" />
             <path
-              ref={flagPoleRef}
               data-draw-group="flag"
               d={FLAG_POLE_D}
               stroke="#2C241E"
@@ -1139,7 +970,7 @@ export function StudioPreloader() {
               strokeLinejoin="round"
               fill="none"
             />
-            <circle ref={flagPinRef} cx="401" cy="88" r="3.6" fill="#46382E" stroke="#1F2421" strokeWidth="1" />
+            <circle cx="401" cy="88" r="3.6" fill="#46382E" stroke="#1F2421" strokeWidth="1" />
           </g>
 
           {/* 5. Animated Wooden Pencil */}
@@ -1170,39 +1001,6 @@ export function StudioPreloader() {
           </p>
         </div>
       </div>
-
-      {/* Real 3D WebGL Dual-Texture Flag Stage (morphs directly from the zoomed hand-drawn flag via hoist-to-fly wind sweep!) */}
-      <div
-        ref={flag3dWrapRef}
-        className="pointer-events-none fixed left-1/2 top-1/2 z-30 aspect-[3/2] w-[86vw] max-w-[680px] -translate-x-1/2 -translate-y-1/2 opacity-0 will-change-transform"
-      >
-        {flagMounted && (
-          <WavingFlag3DStage active={flagMounted} shaderStateRef={flagShaderStateRef} />
-        )}
-      </div>
-
-      {/* Soft golden radiance centered directly over the star */}
-      <div
-        ref={portalHaloRef}
-        aria-hidden="true"
-        className="pointer-events-none fixed left-1/2 top-1/2 z-[34] h-56 w-56 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-0"
-        style={{
-          background:
-            'radial-gradient(circle, rgba(255, 214, 68, 0.62) 0%, rgba(255, 196, 20, 0.2) 45%, transparent 74%)',
-        }}
-      />
-
-      {/* Soft expanding golden mist ring framing the center-out dissolve */}
-      <div
-        ref={portalRingRef}
-        data-testid="preloader-star-portal-ring"
-        aria-hidden="true"
-        className="pointer-events-none fixed left-1/2 top-1/2 z-[35] h-[96px] w-[96px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-0"
-        style={{
-          background:
-            'radial-gradient(circle, transparent 42%, rgba(255, 214, 96, 0.36) 56%, rgba(255, 205, 0, 0.14) 68%, transparent 80%)',
-        }}
-      />
 
       {/* Whisper-quiet skip affordance */}
       <p
