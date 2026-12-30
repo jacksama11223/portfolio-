@@ -1,21 +1,24 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
+import path from 'node:path';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
+const OUT_DIR = path.join(process.cwd(), '.intro-verify');
+const SAVE_SHOTS = process.env.SAVE_INTRO_SHOTS === '1';
+
 /**
  * Dedicated E2E verification script for the ~4.8s OGL WebGL Thanos sand disintegration intro:
- * - Uses one-shot offscreen snapshot + OGL custom FBM noise dissolve shader + GPU Points
- *   (with automatic Canvas 2D fallback if WebGL context is unavailable)
+ * - Zero SVG Blob rasterization (uses exact shared vector artwork + live loaded Outfit/Fraunces/JetBrains Mono)
  * - Zero SVG #ink-dissolve-filter, zero flag zoom, zero spin-straight, zero 3D flag morph, zero fake duplicate flag
  * - Sparse, delicate 4-corner foliage (28 tiny leaves) on both desktop (1440x900) and portrait mobile (390x844)
  * - Clean 3-phase progression: sketch -> foliage -> sand-dissolve -> detach
  * - Emits crisp paper flakes (data-flake-count >= 100) & fine sand dust (data-sand-count >= 200)
  * - Releases pointer-events: none during sand-dissolve & disposes WebGL canvas cleanly on detach
- * - Zero JS/console errors
+ * - Optionally saves before/start/mid transition PNGs (SAVE_INTRO_SHOTS=1) for visual font-parity inspection
  */
-async function runViewportCheck(browser, baseUrl, label, viewport, isMobile = false) {
+async function runViewportCheck(browser, baseUrl, label, slug, viewport, isMobile = false) {
   const ctx = await browser.newContext({ viewport, hasTouch: isMobile, isMobile });
   const page = await ctx.newPage();
   const pageErrors = [];
@@ -97,7 +100,7 @@ async function runViewportCheck(browser, baseUrl, label, viewport, isMobile = fa
     }
   }
 
-  // 2. Track exact 3-phase flow, verify Thanos canvas mounts, emits flakes + sand, and releases pointer-events
+  // 2. Track exact 3-phase flow, verify fonts loaded, capture optional before/start/mid transition PNGs
   const seenPhases = new Set();
   const phaseOrder = [];
   const timelineLog = [];
@@ -106,12 +109,26 @@ async function runViewportCheck(browser, baseUrl, label, viewport, isMobile = fa
   let maxSandCount = 0;
   let canvasMounted = false;
   let pointerReleased = false;
+  let shotBefore = false;
+  let shotStart = false;
+  let shotMid = false;
+  let dissolveAt = 0;
+  let loadedFontsInfo = [];
+
+  if (SAVE_SHOTS) {
+    fs.mkdirSync(OUT_DIR, { recursive: true });
+  }
 
   while (Date.now() - startedAt < 45000) {
     const snap = await page.evaluate(() => {
       const overlay = document.querySelector('[data-testid="studio-preloader"]');
       if (!overlay) return { detached: true };
       const thanosCanvas = document.querySelector('[data-testid="preloader-thanos-canvas"]');
+      const sigP = document.querySelector('[data-testid="preloader-signature"] p');
+      const sigOpacity = sigP?.parentElement ? Number(getComputedStyle(sigP.parentElement).opacity || '0') : 0;
+      const loaded = Array.from(document.fonts || [])
+        .filter((f) => f.status === 'loaded')
+        .map((f) => `${f.family}:${f.weight}:${f.style}`);
       return {
         detached: false,
         phase: overlay.dataset.phase || '',
@@ -120,6 +137,9 @@ async function runViewportCheck(browser, baseUrl, label, viewport, isMobile = fa
         sandCount: Number(overlay.getAttribute('data-sand-count') || '0') || 0,
         pointerEvents: getComputedStyle(overlay).pointerEvents,
         hasCanvas: Boolean(thanosCanvas),
+        sigOpacity,
+        sigFont: sigP ? getComputedStyle(sigP).fontFamily : '',
+        loadedFonts: Array.from(new Set(loaded)),
       };
     });
 
@@ -133,20 +153,47 @@ async function runViewportCheck(browser, baseUrl, label, viewport, isMobile = fa
     if (snap.phase === 'sand-dissolve' && snap.pointerEvents === 'none') pointerReleased = true;
     if (snap.flakeCount > maxFlakeCount) maxFlakeCount = snap.flakeCount;
     if (snap.sandCount > maxSandCount) maxSandCount = snap.sandCount;
+    if (snap.loadedFonts?.length) loadedFontsInfo = snap.loadedFonts;
 
     if (!seenPhases.has(snap.phase)) {
       seenPhases.add(snap.phase);
       phaseOrder.push(snap.phase);
       timelineLog.push(`${snap.phase}@${Date.now() - startedAt}ms`);
+      if (snap.phase === 'sand-dissolve') {
+        dissolveAt = Date.now();
+      }
     }
 
-    await page.waitForTimeout(100);
+    if (SAVE_SHOTS) {
+      if (!shotBefore && snap.phase === 'foliage' && snap.sigOpacity > 0.85) {
+        await page.waitForTimeout(420);
+        // Double-check we are still inside foliage before snapping "before"
+        const stillFoliage = await page.evaluate(
+          () => document.querySelector('[data-testid="studio-preloader"]')?.getAttribute('data-phase') === 'foliage'
+        );
+        if (stillFoliage) {
+          await page.screenshot({ path: path.join(OUT_DIR, `${slug}-1-before-dissolve.png`) });
+          shotBefore = true;
+        }
+      }
+      if (!shotStart && snap.phase === 'sand-dissolve' && snap.hasCanvas) {
+        await page.screenshot({ path: path.join(OUT_DIR, `${slug}-2-dissolve-start.png`) });
+        shotStart = true;
+      }
+      if (shotStart && !shotMid && snap.phase === 'sand-dissolve' && dissolveAt > 0 && Date.now() - dissolveAt > 950) {
+        await page.screenshot({ path: path.join(OUT_DIR, `${slug}-3-dissolve-mid.png`) });
+        shotMid = true;
+      }
+    }
+
+    await page.waitForTimeout(60);
   }
 
   console.log(`PASS [${label}] phases: ${timelineLog.join(' -> ')}`);
   console.log(
-    `INFO [${label}] engine=${activeEngine}, corners=${JSON.stringify(structure.cornerRects)}, leaves=${structure.leafCount}, flakes=${maxFlakeCount}, sand=${maxSandCount}, canvasMounted=${canvasMounted}, pointerReleased=${pointerReleased}`
+    `INFO [${label}] engine=${activeEngine}, leaves=${structure.leafCount}, flakes=${maxFlakeCount}, sand=${maxSandCount}, canvasMounted=${canvasMounted}, pointerReleased=${pointerReleased}`
   );
+  console.log(`INFO [${label}] loadedFonts=[${loadedFontsInfo.slice(0, 12).join(', ')}]`);
 
   for (const forbidden of [
     'retract',
@@ -219,8 +266,8 @@ async function main() {
 
   const browser = await chromium.launch(launchOpts);
   try {
-    await runViewportCheck(browser, baseUrl, 'Desktop 1440x900', { width: 1440, height: 900 }, false);
-    await runViewportCheck(browser, baseUrl, 'Mobile Portrait 390x844', { width: 390, height: 844 }, true);
+    await runViewportCheck(browser, baseUrl, 'Desktop 1440x900', 'desktop', { width: 1440, height: 900 }, false);
+    await runViewportCheck(browser, baseUrl, 'Mobile Portrait 390x844', 'mobile', { width: 390, height: 844 }, true);
     console.log('ALL OGL WEBGL THANOS SAND DISINTEGRATION CHECKS PASSED.');
   } finally {
     await browser.close();

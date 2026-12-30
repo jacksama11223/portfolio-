@@ -1,4 +1,20 @@
 import { Geometry, Mesh, Program, Renderer, Texture, Transform, Triangle } from 'ogl';
+import {
+  BOTANICAL_LEAVES,
+  CORNER_BACK_LEAVES,
+  CORNER_FRONT_LEAVES,
+  CORNER_STEMS,
+  DEV_STROKES,
+  FLAG_POLE_D,
+  FLAG_STAR_D,
+  FLAG_WAVE_D,
+  JACK_STROKES,
+  PRELOADER_DATE_FONT,
+  PRELOADER_DISPLAY_FONT,
+  PRELOADER_SIGNATURE_FONT,
+  VINE_STEMS,
+  type CornerLeafSpec,
+} from './preloaderArtwork';
 
 export type DissolveEngineKind = 'webgl-ogl-thanos' | 'canvas-thanos-sand-fallback';
 
@@ -17,34 +33,6 @@ export interface SnapshotSource {
   viewportH: number;
   dpr: number;
 }
-
-interface CornerLeafSpec {
-  x: number;
-  y: number;
-  rot: number;
-  scale: number;
-  fill: string;
-  withRib?: boolean;
-}
-
-// Mirror of LushFoliageOverlay geometry so offscreen snapshot captures all 4 sparse corner clusters in <1ms
-const CORNER_STEMS = [
-  'M -6 -4 Q 58 26 118 82 Q 148 110 172 138',
-  'M 12 -6 Q 38 66 56 146',
-];
-
-const CORNER_BACK_LEAVES: CornerLeafSpec[] = [
-  { x: 14, y: 12, rot: 30, scale: 0.78, fill: '#2E4E27' },
-  { x: 56, y: 26, rot: 14, scale: 0.72, fill: '#3D6231' },
-  { x: 24, y: 66, rot: 76, scale: 0.74, fill: '#3D6231' },
-];
-
-const CORNER_FRONT_LEAVES: CornerLeafSpec[] = [
-  { x: 88, y: 54, rot: 26, scale: 0.66, fill: '#547F3D', withRib: true },
-  { x: 126, y: 92, rot: 42, scale: 0.58, fill: '#6D9950', withRib: true },
-  { x: 162, y: 128, rot: 48, scale: 0.48, fill: '#81AC5E', withRib: true },
-  { x: 46, y: 118, rot: 82, scale: 0.56, fill: '#6D9950', withRib: true },
-];
 
 const NOISE_SIZE = 128;
 
@@ -93,14 +81,12 @@ function buildSharedNoiseField(aspect: number): { rgba: Uint8Array; scalar: Floa
     const v = y / NOISE_SIZE;
     for (let x = 0; x < NOISE_SIZE; x++) {
       const u = x / NOISE_SIZE;
-      // Scattered irregular patch clusters across the entire screen simultaneously
       const n1 = periodicValueNoise(u * safeAspect, v, 5, 11.3);
       const n2 = periodicValueNoise(u * safeAspect, v, 11, 27.9);
       const n3 = periodicValueNoise(u * safeAspect, v, 23, 41.7);
       const n4 = periodicValueNoise(u, v, 47, 73.1);
 
-      const fbm = n1 * 0.44 + n2 * 0.30 + n3 * 0.17 + n4 * 0.09;
-      // Slight contrast stretch + tiny speckle break-up for authentic Thanos crumbling patches
+      const fbm = n1 * 0.44 + n2 * 0.3 + n3 * 0.17 + n4 * 0.09;
       const micro = hash2D(x, y, 91.5) * 0.11;
       const val = Math.max(0, Math.min(0.94, Math.pow(fbm, 1.08) * 0.88 + micro));
 
@@ -124,6 +110,75 @@ function sampleNoiseField(scalar: Float32Array, u: number, v: number): number {
   return scalar[cy * NOISE_SIZE + cx];
 }
 
+function createGraphiteHatchPattern(ctx: CanvasRenderingContext2D): CanvasPattern | string {
+  const scale = 2;
+  const tile = document.createElement('canvas');
+  tile.width = 7 * scale;
+  tile.height = 7 * scale;
+  const tctx = tile.getContext('2d');
+  if (!tctx) return '#242B26';
+
+  tctx.scale(scale, scale);
+  tctx.strokeStyle = 'rgba(38, 45, 39, 0.65)';
+  tctx.lineWidth = 1.6;
+  tctx.beginPath();
+  tctx.moveTo(0, 0);
+  tctx.lineTo(0, 7);
+  tctx.stroke();
+
+  tctx.strokeStyle = 'rgba(25, 31, 26, 0.4)';
+  tctx.lineWidth = 0.9;
+  tctx.beginPath();
+  tctx.moveTo(3.5, 0);
+  tctx.lineTo(3.5, 7);
+  tctx.stroke();
+
+  const pattern = ctx.createPattern(tile, 'repeat');
+  if (!pattern) return '#242B26';
+  try {
+    const matrix = new DOMMatrix().rotate(34).scale(1 / scale, 1 / scale);
+    pattern.setTransform(matrix);
+  } catch {
+    // Fallback without matrix transform if unavailable
+  }
+  return pattern;
+}
+
+function createRedHatchPattern(ctx: CanvasRenderingContext2D): CanvasPattern | string {
+  const scale = 2;
+  const tile = document.createElement('canvas');
+  tile.width = 6 * scale;
+  tile.height = 6 * scale;
+  const tctx = tile.getContext('2d');
+  if (!tctx) return 'rgba(140, 29, 21, 0.25)';
+
+  tctx.scale(scale, scale);
+  tctx.strokeStyle = 'rgba(140, 29, 21, 0.35)';
+  tctx.lineWidth = 1.1;
+  tctx.beginPath();
+  tctx.moveTo(0, 0);
+  tctx.lineTo(0, 6);
+  tctx.stroke();
+
+  const pattern = ctx.createPattern(tile, 'repeat');
+  if (!pattern) return 'rgba(140, 29, 21, 0.25)';
+  try {
+    const matrix = new DOMMatrix().rotate(-24).scale(1 / scale, 1 / scale);
+    pattern.setTransform(matrix);
+  } catch {
+    // Fallback without matrix transform if unavailable
+  }
+  return pattern;
+}
+
+function setCanvasLetterSpacing(ctx: CanvasRenderingContext2D, value: string) {
+  try {
+    (ctx as unknown as { letterSpacing: string }).letterSpacing = value;
+  } catch {
+    // Ignore on browsers without Canvas letterSpacing support
+  }
+}
+
 function drawCornerClusterCanvas(
   ctx: CanvasRenderingContext2D,
   cornerId: 'tl' | 'tr' | 'bl' | 'br',
@@ -133,8 +188,10 @@ function drawCornerClusterCanvas(
   const el = document.querySelector<HTMLElement>(`[data-foliage-cluster="${cornerId}"]`);
   const rect = el?.getBoundingClientRect();
   const isDesktop = vw >= 768;
-  const cw = rect && rect.width > 0 ? rect.width : Math.min(vw * (isDesktop ? 0.2 : 0.38), isDesktop ? 260 : 160);
-  const ch = rect && rect.height > 0 ? rect.height : Math.min(vh * (isDesktop ? 0.26 : 0.22), isDesktop ? 240 : 190);
+  const cw =
+    rect && rect.width > 0 ? rect.width : Math.min(vw * (isDesktop ? 0.2 : 0.38), isDesktop ? 260 : 160);
+  const ch =
+    rect && rect.height > 0 ? rect.height : Math.min(vh * (isDesktop ? 0.26 : 0.22), isDesktop ? 240 : 190);
   const scale = Math.min(cw / 240, ch / 240);
 
   let ox = 0;
@@ -166,11 +223,7 @@ function drawCornerClusterCanvas(
   ctx.lineCap = 'round';
   CORNER_STEMS.forEach((d, idx) => {
     ctx.lineWidth = idx === 0 ? 2.6 : 2.1;
-    try {
-      ctx.stroke(new Path2D(d));
-    } catch {
-      // Ignore if Path2D SVG string unsupported
-    }
+    ctx.stroke(new Path2D(d));
   });
 
   const drawLeafList = (list: CornerLeafSpec[]) => {
@@ -203,142 +256,205 @@ function drawCornerClusterCanvas(
   ctx.restore();
 }
 
-function drawVectorCenterFallback(
+function drawExactCenterLockup(
   ctx: CanvasRenderingContext2D,
+  svg: SVGSVGElement | null,
   left: number,
   top: number,
   width: number,
   height: number
 ) {
+  const graphitePattern = createGraphiteHatchPattern(ctx);
+  const redHatchPattern = createRedHatchPattern(ctx);
+
+  // Resolve exact live computed font families from SVG <text> nodes so ZERO font shift ever occurs
+  const textEls = svg ? Array.from(svg.querySelectorAll<SVGTextElement>('text')) : [];
+  const jackStyle = textEls[0] ? getComputedStyle(textEls[0]) : null;
+  const devStyle = textEls[1] ? getComputedStyle(textEls[1]) : null;
+
+  const jackFamily = jackStyle?.fontFamily || PRELOADER_DISPLAY_FONT;
+  const devFamily = devStyle?.fontFamily || PRELOADER_DISPLAY_FONT;
+
   ctx.save();
   ctx.translate(left, top);
   ctx.scale(width / 640, height / 300);
 
-  // Inner vines around lockup
+  // 1. Inner botanical vines & leaves wrapping around JACK DEV + flag
   ctx.strokeStyle = '#2C4A25';
-  ctx.lineWidth = 2.4;
+  ctx.lineWidth = 2.3;
   ctx.lineCap = 'round';
-  const vinePaths = [
-    'M 136 126 Q 92 108 58 66 Q 46 52 38 40',
-    'M 150 176 Q 108 196 74 176 Q 52 162 46 144',
-    'M 234 96 Q 246 52 278 36 Q 302 24 316 32',
-    'M 380 96 Q 396 54 434 38 Q 454 30 468 38',
-    'M 426 174 Q 486 198 548 182 Q 584 172 604 144',
-    'M 248 252 Q 214 274 182 260 Q 160 250 156 236',
-  ];
-  for (const d of vinePaths) {
-    try {
-      ctx.stroke(new Path2D(d));
-    } catch {
-      // noop
-    }
+  for (const d of VINE_STEMS) {
+    ctx.stroke(new Path2D(d));
+  }
+  const innerLeafPath = new Path2D('M 0 0 Q 10 -8 24 0 Q 10 8 0 0 Z');
+  for (const leaf of BOTANICAL_LEAVES) {
+    ctx.save();
+    ctx.translate(leaf.x, leaf.y);
+    ctx.rotate((leaf.rot * Math.PI) / 180);
+    ctx.scale(leaf.scale, leaf.scale);
+    ctx.fillStyle = leaf.fill;
+    ctx.strokeStyle = '#243D1E';
+    ctx.lineWidth = 0.9;
+    ctx.fill(innerLeafPath);
+    ctx.stroke(innerLeafPath);
+    ctx.globalAlpha = 0.55;
+    ctx.lineWidth = 0.6;
+    ctx.beginPath();
+    ctx.moveTo(1, 0);
+    ctx.lineTo(18, 0);
+    ctx.stroke();
+    ctx.restore();
   }
 
-  // JACK DEV bold sketch lettering
+  // 2. Exact hatched JACK DEV typography using live loaded Outfit 800 webfont (NO Blob SVG isolation!)
+  ctx.save();
+  ctx.globalAlpha = 0.92;
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left';
+  ctx.lineJoin = 'round';
+  ctx.miterLimit = 2;
+  ctx.strokeStyle = '#1C221E';
+  ctx.lineWidth = 2.4;
+
+  // JACK: rotate(-4 240 130), x=128, y=162, 90px, 800, letter-spacing 0.04em
   ctx.save();
   ctx.translate(240, 130);
   ctx.rotate((-4 * Math.PI) / 180);
-  ctx.font = "800 90px 'Outfit', sans-serif";
-  ctx.fillStyle = '#242B26';
-  ctx.fillText('JACK', -112, 32);
+  ctx.translate(-240, -130);
+  ctx.font = `800 90px ${jackFamily}`;
+  setCanvasLetterSpacing(ctx, '3.6px');
+  ctx.fillStyle = graphitePattern;
+  ctx.fillText('JACK', 128, 162);
+  ctx.strokeText('JACK', 128, 162);
   ctx.restore();
 
+  // DEV: rotate(-6 300 212), x=208, y=240, 82px, 800, letter-spacing 0.05em
   ctx.save();
   ctx.translate(300, 212);
   ctx.rotate((-6 * Math.PI) / 180);
-  ctx.font = "800 82px 'Outfit', sans-serif";
-  ctx.fillStyle = '#242B26';
-  ctx.fillText('DEV', -92, 28);
+  ctx.translate(-300, -212);
+  ctx.font = `800 82px ${devFamily}`;
+  setCanvasLetterSpacing(ctx, '4.1px');
+  ctx.fillStyle = graphitePattern;
+  ctx.fillText('DEV', 208, 240);
+  ctx.strokeText('DEV', 208, 240);
   ctx.restore();
 
-  // Soft 10% rounded Vietnam flag & gold star
-  try {
-    const flagPath = new Path2D(
-      'M 412 88 C 448 73, 478 106, 513 88 Q 521 84 523 93 L 535 147 Q 537 156 529 160 C 493 176, 464 146, 429 161 Q 421 164 419 155 L 407 100 Q 405 91 412 88 Z'
-    );
-    ctx.fillStyle = '#C93326';
-    ctx.fill(flagPath);
-    ctx.strokeStyle = '#1F2421';
-    ctx.lineWidth = 2.6;
-    ctx.stroke(flagPath);
+  setCanvasLetterSpacing(ctx, '0px');
+  ctx.restore();
 
-    ctx.strokeStyle = '#2C241E';
-    ctx.lineWidth = 4.4;
-    ctx.beginPath();
-    ctx.moveTo(402, 90);
-    ctx.lineTo(424, 184);
-    ctx.stroke();
-
-    // 5-point golden star
-    ctx.fillStyle = '#F2C94C';
-    ctx.strokeStyle = '#8C6A10';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    const cx = 471;
-    const cy = 125;
-    const outerR = 22;
-    const innerR = outerR * (Math.sin((18 * Math.PI) / 180) / Math.sin((54 * Math.PI) / 180));
-    for (let i = 0; i < 10; i++) {
-      const a = (-90 + i * 36) * (Math.PI / 180);
-      const r = i % 2 === 0 ? outerR : innerR;
-      const sx = cx + r * Math.cos(a);
-      const sy = cy + r * Math.sin(a);
-      if (i === 0) ctx.moveTo(sx, sy);
-      else ctx.lineTo(sx, sy);
-    }
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  } catch {
-    // noop
+  // 3. Hand-drawn live pencil center-line strokes on top of letters (exact z-order)
+  ctx.strokeStyle = '#1E241F';
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 3.8;
+  for (const s of JACK_STROKES) {
+    ctx.stroke(new Path2D(s.d));
   }
+  ctx.lineWidth = 3.6;
+  for (const s of DEV_STROKES) {
+    ctx.stroke(new Path2D(s.d));
+  }
+
+  // 4. Soft 10% rounded Vietnam flag with red pencil hatch, golden star & wooden pole
+  const flagPath = new Path2D(FLAG_WAVE_D);
+  const starPath = new Path2D(FLAG_STAR_D);
+  const polePath = new Path2D(FLAG_POLE_D);
+
+  ctx.save();
+  ctx.globalAlpha = 0.98;
+  ctx.fillStyle = '#C93326';
+  ctx.fill(flagPath);
+  ctx.restore();
+
+  ctx.save();
+  ctx.globalAlpha = 0.35;
+  ctx.fillStyle = redHatchPattern;
+  ctx.fill(flagPath);
+  ctx.restore();
+
+  ctx.fillStyle = '#F2C94C';
+  ctx.strokeStyle = '#8C6A10';
+  ctx.lineWidth = 0.9;
+  ctx.fill(starPath);
+  ctx.stroke(starPath);
+
+  ctx.strokeStyle = '#2C241E';
+  ctx.lineWidth = 4.4;
+  ctx.lineCap = 'round';
+  ctx.stroke(polePath);
+
+  ctx.strokeStyle = '#1F2421';
+  ctx.lineWidth = 2.5;
+  ctx.lineJoin = 'round';
+  ctx.stroke(flagPath);
+
+  ctx.strokeStyle = '#4B3B0A';
+  ctx.lineWidth = 1.6;
+  ctx.lineJoin = 'round';
+  ctx.stroke(starPath);
+
+  ctx.beginPath();
+  ctx.arc(401, 88, 3.6, 0, Math.PI * 2);
+  ctx.fillStyle = '#46382E';
+  ctx.fill();
+  ctx.strokeStyle = '#1F2421';
+  ctx.lineWidth = 1;
+  ctx.stroke();
 
   ctx.restore();
 }
 
-async function tryRasterizeSvg(svg: SVGSVGElement): Promise<HTMLImageElement | null> {
-  try {
-    const clone = svg.cloneNode(true) as SVGSVGElement;
-    clone.removeAttribute('style');
-    clone.setAttribute('width', '640');
-    clone.setAttribute('height', '300');
-    // Remove animated pencil & dissolve filter from frozen snapshot so the crumbling art looks clean
-    clone.querySelector('[data-testid="preloader-pencil"]')?.remove();
-    clone.querySelector('#ink-dissolve-filter')?.remove();
+function drawExactSignature(
+  ctx: CanvasRenderingContext2D,
+  signatureEl: HTMLElement | null,
+  vw: number,
+  fallbackTop: number
+) {
+  const lines = signatureEl ? Array.from(signatureEl.querySelectorAll<HTMLParagraphElement>('p')) : [];
 
-    const serializer = new XMLSerializer();
-    const svgString = serializer.serializeToString(clone);
-    const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
+  if (lines.length === 0) {
+    const isSm = vw >= 640;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#1B221D';
+    ctx.font = `italic 400 ${isSm ? 30 : 20}px ${PRELOADER_SIGNATURE_FONT}`;
+    ctx.fillText('Made by Hoang Dang Quang', vw * 0.5, fallbackTop);
+    ctx.fillStyle = 'rgba(34, 43, 36, 0.9)';
+    ctx.font = `600 ${isSm ? 14 : 12}px ${PRELOADER_DATE_FONT}`;
+    setCanvasLetterSpacing(ctx, '0.16em');
+    ctx.fillText('07/10/2004', vw * 0.5, fallbackTop + (isSm ? 38 : 26));
+    setCanvasLetterSpacing(ctx, '0px');
+    ctx.restore();
+    return;
+  }
 
-    return await new Promise<HTMLImageElement | null>((resolve) => {
-      const img = new Image();
-      const timer = window.setTimeout(() => {
-        URL.revokeObjectURL(url);
-        resolve(null);
-      }, 160);
-      img.onload = () => {
-        window.clearTimeout(timer);
-        URL.revokeObjectURL(url);
-        resolve(img);
-      };
-      img.onerror = () => {
-        window.clearTimeout(timer);
-        URL.revokeObjectURL(url);
-        resolve(null);
-      };
-      img.src = url;
-    });
-  } catch {
-    return null;
+  for (const p of lines) {
+    const cs = getComputedStyle(p);
+    const rect = p.getBoundingClientRect();
+    const text = p.textContent?.trim() || '';
+    if (!text || rect.height === 0) continue;
+
+    ctx.save();
+    ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    ctx.fillStyle = cs.color || '#1B221D';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const ls = cs.letterSpacing && cs.letterSpacing !== 'normal' ? cs.letterSpacing : '0px';
+    setCanvasLetterSpacing(ctx, ls);
+    ctx.fillText(text, rect.left + rect.width * 0.5, rect.top + rect.height * 0.5);
+    setCanvasLetterSpacing(ctx, '0px');
+    ctx.restore();
   }
 }
 
 /**
- * Captures the complete preloader composition (paper, grain, diagonal beam, 4 corner leaf clusters,
- * central JACK DEV + 10% rounded Vietnam flag, and author signature) once into an offscreen canvas.
+ * Synchronously captures the complete preloader composition straight onto an offscreen canvas
+ * using shared vector paths, hatch patterns, and live loaded document fonts (Outfit, Fraunces,
+ * JetBrains Mono). Zero sandboxed SVG Blob isolation, zero font shift, zero async race.
  */
-export async function capturePreloaderSnapshot(src: SnapshotSource): Promise<HTMLCanvasElement> {
+export function capturePreloaderSnapshot(src: SnapshotSource): HTMLCanvasElement {
   const { viewportW: vw, viewportH: vh, dpr, svg, signatureEl } = src;
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(vw * dpr));
@@ -348,10 +464,17 @@ export async function capturePreloaderSnapshot(src: SnapshotSource): Promise<HTM
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-  // 1. Sage-green #7F9D79 radial paper background
+  // 1. Exact sage-green #7F9D79 radial paper backdrop
   const rx = vw * 0.75;
   const ry = vh * 0.65;
-  const grad = ctx.createRadialGradient(vw * 0.46, vh * 0.42, 0, vw * 0.46, vh * 0.42, Math.max(rx, ry));
+  const grad = ctx.createRadialGradient(
+    vw * 0.46,
+    vh * 0.42,
+    0,
+    vw * 0.46,
+    vh * 0.42,
+    Math.max(rx, ry)
+  );
   grad.addColorStop(0, '#8FAB88');
   grad.addColorStop(0.52, '#7F9D79');
   grad.addColorStop(1, '#64825F');
@@ -369,13 +492,12 @@ export async function capturePreloaderSnapshot(src: SnapshotSource): Promise<HTM
   ctx.fillStyle = beam;
   ctx.fillRect(0, 0, vw, vh);
 
-  // 3. Fast seeded sage-paper grain stipple
+  // 3. Subtle seeded sage-paper grain stipple
   const grainDots = vw < 640 ? 900 : 1800;
   for (let i = 0; i < grainDots; i++) {
     const gx = hash2D(i, 1.3, 4.1) * vw;
     const gy = hash2D(i, 7.9, 2.7) * vh;
-    const light = i % 2 === 0;
-    ctx.fillStyle = light ? 'rgba(232, 242, 225, 0.08)' : 'rgba(28, 40, 26, 0.08)';
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(232, 242, 225, 0.08)' : 'rgba(28, 40, 26, 0.08)';
     ctx.fillRect(gx, gy, 1.4, 1.4);
   }
 
@@ -385,36 +507,17 @@ export async function capturePreloaderSnapshot(src: SnapshotSource): Promise<HTM
   drawCornerClusterCanvas(ctx, 'bl', vw, vh);
   drawCornerClusterCanvas(ctx, 'br', vw, vh);
 
-  // 5. Central JACK DEV + 10% rounded Vietnam flag + inner vines
+  // 5. Exact JACK DEV (Outfit 800 + graphite hatch) + hand-drawn strokes + 10% rounded Vietnam flag
   const svgRect = svg?.getBoundingClientRect();
   const drawW = svgRect && svgRect.width > 10 ? svgRect.width : Math.min(vw * 0.9, 680);
   const drawH = svgRect && svgRect.height > 10 ? svgRect.height : (drawW * 300) / 640;
   const drawX = svgRect && svgRect.width > 10 ? svgRect.left : (vw - drawW) * 0.5;
   const drawY = svgRect && svgRect.height > 10 ? svgRect.top : vh * 0.5 - drawH * 0.56;
 
-  const raster = svg ? await tryRasterizeSvg(svg) : null;
-  if (raster) {
-    ctx.drawImage(raster, drawX, drawY, drawW, drawH);
-  } else {
-    drawVectorCenterFallback(ctx, drawX, drawY, drawW, drawH);
-  }
+  drawExactCenterLockup(ctx, svg, drawX, drawY, drawW, drawH);
 
-  // 6. Signature lines ("Made by Hoang Dang Quang" & "07/10/2004") using crisp loaded webfonts
-  const sigRect = signatureEl?.getBoundingClientRect();
-  const sigCenterX = sigRect && sigRect.width > 0 ? sigRect.left + sigRect.width * 0.5 : vw * 0.5;
-  const sigTop = sigRect && sigRect.height > 0 ? sigRect.top : drawY + drawH + 8;
-  const isSm = vw >= 640;
-
-  ctx.save();
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'top';
-  ctx.fillStyle = '#1B221D';
-  ctx.font = `italic ${isSm ? 30 : 20}px 'Newsreader', 'Cormorant Garamond', Georgia, serif`;
-  ctx.fillText('Made by Hoang Dang Quang', sigCenterX, sigTop);
-  ctx.fillStyle = 'rgba(34, 43, 36, 0.9)';
-  ctx.font = `600 ${isSm ? 14 : 12}px 'JetBrains Mono', monospace`;
-  ctx.fillText('07/10/2004', sigCenterX, sigTop + (isSm ? 38 : 26));
-  ctx.restore();
+  // 6. Exact signature lines (Fraunces italic + JetBrains Mono) read directly from DOM computed styles
+  drawExactSignature(ctx, signatureEl, vw, drawY + drawH + 8);
 
   return canvas;
 }
@@ -466,7 +569,6 @@ function buildParticleBuffers(
   const seeds = new Float32Array(total * 3);
   const vels = new Float32Array(total * 2);
 
-  // Measure color distance from sage paper (#7F9D79) to bias particle density onto JACK DEV, flag & leaves
   const readPixelRgb = (u: number, v: number): [number, number, number] => {
     if (!pixels) return [0.498, 0.616, 0.475];
     const px = Math.max(0, Math.min(sampleW - 1, Math.floor(u * sampleW)));
@@ -482,27 +584,27 @@ function buildParticleBuffers(
 
   while (cursor < total && attempts < total * 4) {
     attempts += 1;
-    const isFlake = flakeCount < targetFlakes && (sandCount >= targetSand || hash2D(attempts, 3.1, 1.7) < 0.34);
+    const isFlake =
+      flakeCount < targetFlakes && (sandCount >= targetSand || hash2D(attempts, 3.1, 1.7) < 0.34);
     const u = hash2D(attempts, 9.2, 5.4);
     const v = hash2D(attempts, 4.7, 8.9);
     const [r, g, b] = readPixelRgb(u, v);
 
-    // Subtle importance sampling: boost chance of keeping ink, red flag, gold star, and dark green leaves
+    // Subtle importance sampling: boost density on JACK DEV ink, red flag, gold star & corner leaves
     const distFromPaper = Math.abs(r - 0.5) + Math.abs(g - 0.61) + Math.abs(b - 0.47);
     if (distFromPaper < 0.14 && hash2D(attempts, 12.1, 3.3) > 0.42) {
       continue;
     }
 
     const baseThreshold = sampleNoiseField(noiseScalar, u, v);
-    const jitter = (hash2D(attempts, 6.6, 2.2) - 0.5) * 0.04;
-    const threshold = Math.max(0.0, Math.min(0.92, baseThreshold + jitter));
+    const jitter = (hash2D(attempts, 6.6, 2.2) - 0.5) * 0.03;
+    const threshold = Math.max(0.01, Math.min(0.92, baseThreshold + jitter));
 
     const p2 = cursor * 2;
     const p3 = cursor * 3;
     positions[p2] = u;
     positions[p2 + 1] = v;
 
-    // Slight warm sand lightening on dust specks so airborne particles read crisply over dark ocean blue
     const lift = isFlake ? 0.03 : 0.08 + hash2D(attempts, 2.8, 7.1) * 0.06;
     colors[p3] = Math.min(1, r + lift);
     colors[p3 + 1] = Math.min(1, g + lift * 0.9);
@@ -520,11 +622,11 @@ function buildParticleBuffers(
     }
 
     seeds[p3] = hash2D(attempts, 1.1, 13.7) * Math.PI * 2;
-    seeds[p3 + 1] = (hash2D(attempts, 2.3, 17.5) - 0.5) * 7.5; // tumble speed
-    seeds[p3 + 2] = 0.65 + hash2D(attempts, 5.9, 19.3) * 0.55; // lifespan multiplier
+    seeds[p3 + 1] = (hash2D(attempts, 2.3, 17.5) - 0.5) * 7.5;
+    seeds[p3 + 2] = 0.65 + hash2D(attempts, 5.9, 19.3) * 0.55;
 
-    // Gentle upward-right Thanos breeze + radial swirl spread
-    const vx = (isFlake ? 0.08 : 0.14) + (hash2D(attempts, 8.4, 11.2) - 0.35) * (isFlake ? 0.18 : 0.28);
+    const vx =
+      (isFlake ? 0.08 : 0.14) + (hash2D(attempts, 8.4, 11.2) - 0.35) * (isFlake ? 0.18 : 0.28);
     const vy = (isFlake ? 0.06 : 0.12) + hash2D(attempts, 7.2, 15.4) * (isFlake ? 0.2 : 0.3);
     vels[p2] = vx;
     vels[p2 + 1] = vy;
@@ -555,6 +657,7 @@ const QUAD_VERTEX = /* glsl */ `
   }
 `;
 
+// Frame 0 is locked 100% untouched (active = 0, edge >= 0.09) so DOM->WebGL handoff is invisible
 const QUAD_FRAGMENT = /* glsl */ `
   precision mediump float;
   uniform sampler2D tMap;
@@ -565,33 +668,34 @@ const QUAD_FRAGMENT = /* glsl */ `
 
   void main() {
     float n = texture2D(tNoise, vUv).r;
-    // Slight scattered sweep across whole frame so dozens of irregular patches crumble simultaneously
-    float edge = n - uProgress * 1.06;
+    float sweep = uProgress * 1.18 - 0.09;
+    float edge = n - sweep;
 
     if (edge < 0.0) {
       discard;
     }
 
+    float active = smoothstep(0.0, 0.075, uProgress);
+
     // Subtle loosening tremor just before each patch detaches into sand & flakes
     vec2 sampleUv = vUv;
-    float loosen = smoothstep(0.055, 0.0, edge);
+    float loosen = smoothstep(0.055, 0.0, edge) * active;
     sampleUv.x += sin(vUv.y * 110.0 + uTime * 22.0) * 0.0022 * loosen;
     sampleUv.y += loosen * 0.0032;
 
     vec4 col = texture2D(tMap, clamp(sampleUv, 0.0, 1.0));
 
-    // Fine crumbly dry-sand edge tint (parchment cream + subtle shade) — zero neon sci-fi glow
-    float rim = smoothstep(0.055, 0.004, edge);
+    // Fine crumbly dry-sand edge tint — zero shift at frame 0, subtle parchment rim while peeling
+    float rim = smoothstep(0.055, 0.004, edge) * active;
     vec3 sandRim = vec3(0.88, 0.83, 0.67);
-    col.rgb = mix(col.rgb, sandRim, rim * 0.44);
+    col.rgb = mix(col.rgb, sandRim, rim * 0.42);
 
-    // Extra ragged edge transparency break-up
+    // Extra ragged edge transparency break-up (strictly gated after active > 0)
     float grit = fract(sin(dot(vUv * 420.0, vec2(12.9898, 78.233))) * 43758.5453);
-    if (edge < 0.022 && grit > edge / 0.022) {
+    if (active > 0.01 && edge < 0.022 && grit > edge / 0.022) {
       discard;
     }
 
-    // Ensure complete clean exit at tail end of dissolve
     float tailFade = 1.0 - smoothstep(0.90, 1.0, uProgress);
     gl_FragColor = vec4(col.rgb, col.a * tailFade);
   }
@@ -616,7 +720,7 @@ const PARTICLES_VERTEX = /* glsl */ `
   varying float vAngle;
 
   void main() {
-    float rawAge = uProgress * 1.12 - aThreshold;
+    float rawAge = (uProgress * 1.18 - 0.09) - aThreshold;
     float lifeSpan = mix(0.46, 0.56, aKind) * aSeed.z;
     float age = rawAge / max(0.08, lifeSpan);
 
@@ -627,7 +731,6 @@ const PARTICLES_VERTEX = /* glsl */ `
       return;
     }
 
-    // Smooth ease-out drift with swirling sine wind turbulence
     float easeAge = 1.0 - pow(1.0 - age, 1.85);
     float swirlX = sin(age * 6.2831 + aSeed.x + uTime * 1.4) * mix(0.022, 0.042, aKind);
     float swirlY = cos(age * 4.5 + aSeed.x * 1.7) * mix(0.015, 0.026, aKind);
@@ -636,7 +739,6 @@ const PARTICLES_VERTEX = /* glsl */ `
     vec2 clipPos = uvPos * 2.0 - 1.0;
     gl_Position = vec4(clipPos, 0.0, 1.0);
 
-    // Crisp pop-in right as the hole cracks open, then long drifting fade into ocean blue
     float popIn = smoothstep(0.0, 0.09, age);
     float fadeOut = 1.0 - smoothstep(0.48, 1.0, age);
     vAlpha = popIn * fadeOut * mix(0.95, 0.85, aKind);
@@ -661,7 +763,6 @@ const PARTICLES_FRAGMENT = /* glsl */ `
     vec2 p = gl_PointCoord - 0.5;
 
     if (vKind < 0.5) {
-      // Crisp tumbling paper/flag/leaf shard (slightly beveled irregular quad)
       float c = cos(vAngle);
       float s = sin(vAngle);
       vec2 rp = mat2(c, -s, s, c) * p;
@@ -669,11 +770,9 @@ const PARTICLES_FRAGMENT = /* glsl */ `
       float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
       if (d > 0.06) discard;
       float edgeSoft = 1.0 - smoothstep(-0.02, 0.06, d);
-      // Subtle paper fold lighting across shard
       float shade = 0.90 + rp.x * 0.28 + rp.y * 0.16;
       gl_FragColor = vec4(vColor * shade, vAlpha * edgeSoft);
     } else {
-      // Fine colored sand dust speck
       float dist = length(p);
       if (dist > 0.5) discard;
       float soft = 1.0 - smoothstep(0.14, 0.5, dist);
@@ -757,24 +856,36 @@ function createCanvasFallbackController(
     }
   }
 
-  const flakeCount = tiles.length;
-  const sandCount = tiles.length * 2;
-
   const update = (progress: number) => {
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, viewportW, viewportH);
 
-    // 1. Static un-crumbled tiles
+    // Frame 0 untouched
+    if (progress <= 0.001) {
+      ctx.drawImage(snapshot, 0, 0, viewportW, viewportH);
+      return;
+    }
+
+    const sweep = progress * 1.14 - 0.06;
     for (const tile of tiles) {
-      if (progress < tile.t) {
-        ctx.drawImage(snapshot, tile.sx, tile.sy, tile.sw, tile.sh, tile.x, tile.y, cell + 0.5, cell + 0.5);
+      if (sweep < tile.t) {
+        ctx.drawImage(
+          snapshot,
+          tile.sx,
+          tile.sy,
+          tile.sw,
+          tile.sh,
+          tile.x,
+          tile.y,
+          cell + 0.5,
+          cell + 0.5
+        );
       }
     }
 
-    // 2. Tumbling detached paper flakes + trailing colored sand dust
     for (const tile of tiles) {
-      const raw = progress * 1.1 - tile.t;
+      const raw = sweep - tile.t;
       if (raw <= 0 || raw >= 0.58) continue;
       const age = raw / 0.58;
       const alpha = (1 - age) * 0.92;
@@ -792,14 +903,13 @@ function createCanvasFallbackController(
         tile.sy,
         tile.sw,
         tile.sh,
-        (-cell * 0.5) * scale,
-        (-cell * 0.5) * scale,
+        -cell * 0.5 * scale,
+        -cell * 0.5 * scale,
         cell * scale,
         cell * scale
       );
       ctx.restore();
 
-      // 2 trailing fine sand specks per tile
       ctx.fillStyle = tile.color;
       ctx.globalAlpha = alpha * 0.8;
       ctx.fillRect(tile.x + dx * 1.28 + 4, tile.y + dy * 1.22 - 2, 2.5, 2.5);
@@ -808,18 +918,18 @@ function createCanvasFallbackController(
     ctx.globalAlpha = 1;
   };
 
-  const dispose = () => {
-    canvas.remove();
-    canvas.width = 0;
-    canvas.height = 0;
-  };
+  update(0);
 
   return {
     engine: 'canvas-thanos-sand-fallback',
-    flakeCount,
-    sandCount,
+    flakeCount: tiles.length,
+    sandCount: tiles.length * 2,
     update,
-    dispose,
+    dispose: () => {
+      canvas.remove();
+      canvas.width = 0;
+      canvas.height = 0;
+    },
   };
 }
 
@@ -860,7 +970,6 @@ export function mountThanosDissolveEngine(
 
     gl.clearColor(0, 0, 0, 0);
 
-    // 1. One-shot snapshot texture (NPOT safe settings)
     const snapshotTexture = new Texture(gl, {
       image: snapshot,
       flipY: true,
@@ -871,7 +980,6 @@ export function mountThanosDissolveEngine(
       generateMipmaps: false,
     });
 
-    // 2. Shared 128x128 FBM scattered cluster noise texture (matches particle builder 1:1)
     const noiseTexture = new Texture(gl, {
       image: noiseRgba,
       width: NOISE_SIZE,
@@ -889,7 +997,6 @@ export function mountThanosDissolveEngine(
 
     const scene = new Transform();
 
-    // 3. Fullscreen noise-discard dissolve quad
     const quadGeo = new Triangle(gl);
     const quadProgram = new Program(gl, {
       vertex: QUAD_VERTEX,
@@ -907,7 +1014,6 @@ export function mountThanosDissolveEngine(
     const quadMesh = new Mesh(gl, { geometry: quadGeo, program: quadProgram });
     quadMesh.setParent(scene);
 
-    // 4. Dual-layer GPU particles (crisp tumbling paper flakes + fine drifting sand dust)
     const buffers = buildParticleBuffers(snapshot, noiseScalar, viewportW);
     const particleGeo = new Geometry(gl, {
       position: { size: 2, data: buffers.positions },
@@ -948,35 +1054,33 @@ export function mountThanosDissolveEngine(
       renderer.render({ scene });
     };
 
-    // Draw frame 0 immediately so hiding the DOM underneath produces zero flash
+    // Draw untouched frame 0 immediately so hiding the DOM produces zero flash or shift
     update(0, 0);
-
-    const dispose = () => {
-      if (disposed) return;
-      disposed = true;
-      try {
-        quadGeo.remove();
-        particleGeo.remove();
-        quadProgram.remove();
-        particleProgram.remove();
-        if (snapshotTexture.texture) gl.deleteTexture(snapshotTexture.texture);
-        if (noiseTexture.texture) gl.deleteTexture(noiseTexture.texture);
-        const ext = gl.getExtension('WEBGL_lose_context');
-        ext?.loseContext();
-      } catch {
-        // Ignore disposal errors if context was already reclaimed by browser
-      }
-      canvas.remove();
-      canvas.width = 0;
-      canvas.height = 0;
-    };
 
     return {
       engine: 'webgl-ogl-thanos',
       flakeCount: buffers.flakeCount,
       sandCount: buffers.sandCount,
       update,
-      dispose,
+      dispose: () => {
+        if (disposed) return;
+        disposed = true;
+        try {
+          quadGeo.remove();
+          particleGeo.remove();
+          quadProgram.remove();
+          particleProgram.remove();
+          if (snapshotTexture.texture) gl.deleteTexture(snapshotTexture.texture);
+          if (noiseTexture.texture) gl.deleteTexture(noiseTexture.texture);
+          const ext = gl.getExtension('WEBGL_lose_context');
+          ext?.loseContext();
+        } catch {
+          // Ignore disposal errors if context already lost
+        }
+        canvas.remove();
+        canvas.width = 0;
+        canvas.height = 0;
+      },
     };
   } catch {
     return createCanvasFallbackController(container, snapshot, noiseScalar, viewportW, viewportH, dpr);

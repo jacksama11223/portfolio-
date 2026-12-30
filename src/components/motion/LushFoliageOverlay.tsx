@@ -1,37 +1,9 @@
 import { forwardRef } from 'react';
-
-interface LeafSpec {
-  x: number;
-  y: number;
-  rot: number;
-  scale: number;
-  fill: string;
-}
-
-// Restrained sage-forest palette harmonizing with #7F9D79 paper without overpowering the centerpiece
-const BACK_TONES = ['#2E4E27', '#3D6231'];
-const FRONT_TONES = ['#547F3D', '#6D9950', '#81AC5E'];
-
-// Two slim organic corner stems anchored at top-left (0, 0) in a 240x240 corner space
-const CORNER_STEMS = [
-  'M -6 -4 Q 58 26 118 82 Q 148 110 172 138',
-  'M 12 -6 Q 38 66 56 146',
-];
-
-// Sparse, small delicate leaves (7 per corner -> 28 leaves total across all 4 corners)
-// Leaves stay compact near the outer rim so both mobile & desktop keep full focus on JACK DEV and the flag
-const CORNER_BACK_LEAVES: LeafSpec[] = [
-  { x: 14, y: 12, rot: 30, scale: 0.78, fill: BACK_TONES[0] },
-  { x: 56, y: 26, rot: 14, scale: 0.72, fill: BACK_TONES[1] },
-  { x: 24, y: 66, rot: 76, scale: 0.74, fill: BACK_TONES[1] },
-];
-
-const CORNER_FRONT_LEAVES: LeafSpec[] = [
-  { x: 88, y: 54, rot: 26, scale: 0.66, fill: FRONT_TONES[0] },
-  { x: 126, y: 92, rot: 42, scale: 0.58, fill: FRONT_TONES[1] },
-  { x: 162, y: 128, rot: 48, scale: 0.48, fill: FRONT_TONES[2] },
-  { x: 46, y: 118, rot: 82, scale: 0.56, fill: FRONT_TONES[1] },
-];
+import {
+  CORNER_BACK_LEAVES,
+  CORNER_FRONT_LEAVES,
+  CORNER_STEMS,
+} from './preloaderArtwork';
 
 function TinyLeaf({ fill, withRib }: { fill: string; withRib?: boolean }) {
   return (
@@ -88,7 +60,7 @@ function CornerCluster({
             {CORNER_FRONT_LEAVES.map((leaf, i) => (
               <g key={`${cornerId}-f-${i}`} transform={`translate(${leaf.x}, ${leaf.y}) rotate(${leaf.rot})`}>
                 <g data-foliage-leaf="true" transform={`scale(${leaf.scale})`}>
-                  <TinyLeaf fill={leaf.fill} withRib />
+                  <TinyLeaf fill={leaf.fill} withRib={leaf.withRib} />
                 </g>
               </g>
             ))}
