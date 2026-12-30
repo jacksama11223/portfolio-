@@ -5,12 +5,14 @@ import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
 /**
- * Dedicated E2E verification script for the ~4.2s organic ink/smoke dissolve intro:
- * - Uses built-in GSAP + SVG turbulence noise filter (#ink-dissolve-filter: feTurbulence + feDisplacementMap)
- * - Zero flag zoom, zero spin-straight, zero 3D flag morph, zero flutter-burst, zero fake duplicate flag
+ * Dedicated E2E verification script for the ~4.8s OGL WebGL Thanos sand disintegration intro:
+ * - Uses one-shot offscreen snapshot + OGL custom FBM noise dissolve shader + GPU Points
+ *   (with automatic Canvas 2D fallback if WebGL context is unavailable)
+ * - Zero SVG #ink-dissolve-filter, zero flag zoom, zero spin-straight, zero 3D flag morph, zero fake duplicate flag
  * - Sparse, delicate 4-corner foliage (28 tiny leaves) on both desktop (1440x900) and portrait mobile (390x844)
- * - Clean 3-phase progression: sketch -> foliage -> dissolve -> detach
- * - Emits drifting ink/smoke wisps (data-smoke-count >= 20) & activates SVG displacement during dissolve
+ * - Clean 3-phase progression: sketch -> foliage -> sand-dissolve -> detach
+ * - Emits crisp paper flakes (data-flake-count >= 100) & fine sand dust (data-sand-count >= 200)
+ * - Releases pointer-events: none during sand-dissolve & disposes WebGL canvas cleanly on detach
  * - Zero JS/console errors
  */
 async function runViewportCheck(browser, baseUrl, label, viewport, isMobile = false) {
@@ -41,14 +43,12 @@ async function runViewportCheck(browser, baseUrl, label, viewport, isMobile = fa
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 25000 });
   await page.waitForSelector('[data-testid="studio-preloader"]', { timeout: 12000 });
 
-  // 1. Assert streamlined ink/smoke dissolve structure & sparse 4-corner foliage
+  // 1. Assert streamlined Thanos dissolve structure & sparse 4-corner foliage
   const structure = await page.evaluate(() => {
     const overlay = document.querySelector('[data-testid="studio-preloader"]');
     const duplicate = document.querySelector('[data-testid="preloader-flag-cartoon-hero"]');
     const flag3d = document.querySelector('[data-testid="preloader-flag-3d"]');
-    const filterEl = document.querySelector('#ink-dissolve-filter');
-    const hasTurbulence = Boolean(filterEl?.querySelector('feTurbulence'));
-    const hasDisplace = Boolean(filterEl?.querySelector('feDisplacementMap'));
+    const inkFilter = document.querySelector('#ink-dissolve-filter');
     const clusters = Array.from(document.querySelectorAll('[data-foliage-cluster]'));
     const leaves = Array.from(document.querySelectorAll('[data-foliage-leaf="true"]'));
     const cornerRects = clusters.map((el) => ({
@@ -61,9 +61,7 @@ async function runViewportCheck(browser, baseUrl, label, viewport, isMobile = fa
       dissolveEngine: overlay?.getAttribute('data-dissolve-engine') || '',
       hasDuplicateFlag: Boolean(duplicate),
       hasFlag3dStage: Boolean(flag3d),
-      hasInkFilter: Boolean(filterEl),
-      hasTurbulence,
-      hasDisplace,
+      hasInkFilter: Boolean(inkFilter),
       svgCornerRadius: flag?.getAttribute('data-corner-radius') || '',
       clusterCount: clusters.length,
       leafCount: leaves.length,
@@ -71,14 +69,14 @@ async function runViewportCheck(browser, baseUrl, label, viewport, isMobile = fa
     };
   });
 
-  assert.equal(structure.dissolveEngine, 'gsap-svg-turbulence', `[${label}] Must use GSAP + SVG turbulence dissolve`);
+  assert.ok(
+    structure.dissolveEngine === 'webgl-ogl-thanos' ||
+      structure.dissolveEngine === 'canvas-thanos-sand-fallback',
+    `[${label}] Unexpected dissolve engine: "${structure.dissolveEngine}"`
+  );
   assert.equal(structure.hasDuplicateFlag, false, `[${label}] Fake rectangular hero flag SVG must NOT exist`);
   assert.equal(structure.hasFlag3dStage, false, `[${label}] Secondary 3D WebGL flag stage must NOT exist`);
-  assert.equal(
-    structure.hasInkFilter && structure.hasTurbulence && structure.hasDisplace,
-    true,
-    `[${label}] #ink-dissolve-filter must contain feTurbulence and feDisplacementMap`
-  );
+  assert.equal(structure.hasInkFilter, false, `[${label}] Legacy SVG #ink-dissolve-filter must be removed`);
   assert.equal(structure.svgCornerRadius, '0.10', `[${label}] Flag SVG must retain 10% rounded corners`);
   assert.equal(structure.clusterCount, 4, `[${label}] Must render strictly 4 sparse corner clusters`);
   assert.ok(
@@ -99,28 +97,29 @@ async function runViewportCheck(browser, baseUrl, label, viewport, isMobile = fa
     }
   }
 
-  // 2. Track exact 3-phase flow, verify ink filter activates & smoke wisps emit during dissolve
+  // 2. Track exact 3-phase flow, verify Thanos canvas mounts, emits flakes + sand, and releases pointer-events
   const seenPhases = new Set();
   const phaseOrder = [];
   const timelineLog = [];
-  let maxSmokeCount = 0;
-  let filterActivated = false;
-  let maxDisplaceScale = 0;
+  let activeEngine = structure.dissolveEngine;
+  let maxFlakeCount = 0;
+  let maxSandCount = 0;
+  let canvasMounted = false;
+  let pointerReleased = false;
 
-  while (Date.now() - startedAt < 40000) {
+  while (Date.now() - startedAt < 45000) {
     const snap = await page.evaluate(() => {
       const overlay = document.querySelector('[data-testid="studio-preloader"]');
       if (!overlay) return { detached: true };
-      const phase = overlay.dataset.phase || '';
-      const svg = overlay.querySelector('svg[aria-label="JACK DEV"]');
-      const smokeCanvas = document.querySelector('[data-testid="preloader-smoke-canvas"]');
-      const dispEl = document.querySelector('#ink-dissolve-filter feDisplacementMap');
+      const thanosCanvas = document.querySelector('[data-testid="preloader-thanos-canvas"]');
       return {
         detached: false,
-        phase,
-        svgFilter: svg?.style?.filter || '',
-        dispScale: Number(dispEl?.getAttribute('scale') || '0') || 0,
-        smokeCount: Number(smokeCanvas?.getAttribute('data-smoke-count') || '0') || 0,
+        phase: overlay.dataset.phase || '',
+        engine: overlay.getAttribute('data-dissolve-engine') || '',
+        flakeCount: Number(overlay.getAttribute('data-flake-count') || '0') || 0,
+        sandCount: Number(overlay.getAttribute('data-sand-count') || '0') || 0,
+        pointerEvents: getComputedStyle(overlay).pointerEvents,
+        hasCanvas: Boolean(thanosCanvas),
       };
     });
 
@@ -129,9 +128,11 @@ async function runViewportCheck(browser, baseUrl, label, viewport, isMobile = fa
       break;
     }
 
-    if (snap.svgFilter.includes('ink-dissolve-filter')) filterActivated = true;
-    if (snap.dispScale > maxDisplaceScale) maxDisplaceScale = snap.dispScale;
-    if (snap.smokeCount > maxSmokeCount) maxSmokeCount = snap.smokeCount;
+    if (snap.engine) activeEngine = snap.engine;
+    if (snap.hasCanvas) canvasMounted = true;
+    if (snap.phase === 'sand-dissolve' && snap.pointerEvents === 'none') pointerReleased = true;
+    if (snap.flakeCount > maxFlakeCount) maxFlakeCount = snap.flakeCount;
+    if (snap.sandCount > maxSandCount) maxSandCount = snap.sandCount;
 
     if (!seenPhases.has(snap.phase)) {
       seenPhases.add(snap.phase);
@@ -139,39 +140,52 @@ async function runViewportCheck(browser, baseUrl, label, viewport, isMobile = fa
       timelineLog.push(`${snap.phase}@${Date.now() - startedAt}ms`);
     }
 
-    await page.waitForTimeout(120);
+    await page.waitForTimeout(100);
   }
 
   console.log(`PASS [${label}] phases: ${timelineLog.join(' -> ')}`);
   console.log(
-    `INFO [${label}] corners: ${JSON.stringify(structure.cornerRects)}, leaves=${structure.leafCount}, filterActive=${filterActivated}, maxDisp=${maxDisplaceScale.toFixed(1)}, smokeWisps=${maxSmokeCount}`
+    `INFO [${label}] engine=${activeEngine}, corners=${JSON.stringify(structure.cornerRects)}, leaves=${structure.leafCount}, flakes=${maxFlakeCount}, sand=${maxSandCount}, canvasMounted=${canvasMounted}, pointerReleased=${pointerReleased}`
   );
 
-  for (const forbidden of ['retract', 'zoom-flag', 'zoom-enter', 'spin-straight', 'morph-3d', 'flutter-burst']) {
+  for (const forbidden of [
+    'retract',
+    'zoom-flag',
+    'zoom-enter',
+    'spin-straight',
+    'morph-3d',
+    'flutter-burst',
+    'dissolve',
+  ]) {
     assert.equal(
       seenPhases.has(forbidden),
       false,
-      `[${label}] Old zoom/spin/morph phase "${forbidden}" must NOT appear`
+      `[${label}] Old phase "${forbidden}" must NOT appear`
     );
   }
-  for (const required of ['sketch', 'foliage', 'dissolve']) {
+  for (const required of ['sketch', 'foliage', 'sand-dissolve']) {
     assert.ok(seenPhases.has(required), `[${label}] Missing expected phase "${required}". Seen: ${[...seenPhases].join(', ')}`);
   }
   const foliageIdx = phaseOrder.indexOf('foliage');
-  const dissolveIdx = phaseOrder.indexOf('dissolve');
+  const dissolveIdx = phaseOrder.indexOf('sand-dissolve');
   assert.ok(
     foliageIdx >= 0 && dissolveIdx > foliageIdx,
-    `[${label}] Phase order mismatch. Expected foliage < dissolve. Got: ${phaseOrder.join(' -> ')}`
+    `[${label}] Phase order mismatch. Expected foliage < sand-dissolve. Got: ${phaseOrder.join(' -> ')}`
   );
-  assert.equal(filterActivated, true, `[${label}] SVG #ink-dissolve-filter must activate during dissolve`);
-  assert.ok(maxDisplaceScale > 1, `[${label}] feDisplacementMap scale must ramp upward during ink dissolve, got ${maxDisplaceScale}`);
-  assert.ok(maxSmokeCount >= 20, `[${label}] Must emit drifting ink/smoke wisps (>= 20), got ${maxSmokeCount}`);
+  assert.equal(canvasMounted, true, `[${label}] Thanos dissolve canvas must mount during sand-dissolve`);
+  assert.equal(pointerReleased, true, `[${label}] Overlay must set pointer-events: none during sand-dissolve`);
+  assert.ok(maxFlakeCount >= 100, `[${label}] Must spawn crisp paper flakes (>= 100), got ${maxFlakeCount}`);
+  assert.ok(maxSandCount >= 200, `[${label}] Must spawn fine sand dust (>= 200), got ${maxSandCount}`);
   assert.equal(pageErrors.length, 0, `[${label}] Page errors: ${pageErrors.join('; ')}`);
   assert.equal(consoleErrors.length, 0, `[${label}] Console errors: ${consoleErrors.join(' | ')}`);
 
-  // Confirm preloader detached completely
-  const stillThere = await page.locator('[data-testid="studio-preloader"]').count();
-  assert.equal(stillThere, 0, `[${label}] Preloader must detach completely into main screen`);
+  // Confirm preloader & Thanos canvas detached completely
+  const leftover = await page.evaluate(() => ({
+    preloader: document.querySelectorAll('[data-testid="studio-preloader"]').length,
+    thanosCanvas: document.querySelectorAll('[data-testid="preloader-thanos-canvas"]').length,
+  }));
+  assert.equal(leftover.preloader, 0, `[${label}] Preloader must detach completely into main screen`);
+  assert.equal(leftover.thanosCanvas, 0, `[${label}] Thanos canvas must unmount cleanly after detach`);
 
   await ctx.close();
 }
@@ -207,7 +221,7 @@ async function main() {
   try {
     await runViewportCheck(browser, baseUrl, 'Desktop 1440x900', { width: 1440, height: 900 }, false);
     await runViewportCheck(browser, baseUrl, 'Mobile Portrait 390x844', { width: 390, height: 844 }, true);
-    console.log('ALL ORGANIC INK/SMOKE DISSOLVE INTRO VERIFICATION CHECKS PASSED.');
+    console.log('ALL OGL WEBGL THANOS SAND DISINTEGRATION CHECKS PASSED.');
   } finally {
     await browser.close();
     await vite.close();

@@ -484,11 +484,12 @@ async function run() {
           !preloaderSrc.includes('morph-3d') &&
           !preloaderSrc.includes('flutter-burst') &&
           !preloaderSrc.includes('zoom-enter') &&
-          preloaderSrc.includes('ink-dissolve-filter') &&
-          preloaderSrc.includes('feTurbulence') &&
-          preloaderSrc.includes('feDisplacementMap') &&
-          preloaderSrc.includes('gsap-svg-turbulence') &&
-          preloaderSrc.includes('data-smoke-count') &&
+          !preloaderSrc.includes('ink-dissolve-filter') &&
+          preloaderSrc.includes('ThanosDissolveEngine') &&
+          preloaderSrc.includes('webgl-ogl-thanos') &&
+          preloaderSrc.includes('sand-dissolve') &&
+          preloaderSrc.includes('data-flake-count') &&
+          preloaderSrc.includes('data-sand-count') &&
           preloaderSrc.includes('FLAG_CORNER_RADIUS_RATIO') &&
           preloaderSrc.includes('triggerHeroEarthReveal') &&
           preloaderSrc.includes('Made by Hoang Dang Quang') &&
@@ -500,7 +501,7 @@ async function run() {
           foliageSrc.includes('data-foliage-stem') &&
           foliageSrc.includes('data-foliage-depth') &&
           levaSrc.includes('useControls'),
-        'Preloader (~4.2s sketch -> sparse 4-corner foliage -> organic ink/smoke SVG turbulence dissolve to main screen) & Leva debug modules required'
+        'Preloader (~4.8s sketch -> sparse 4-corner foliage -> OGL WebGL Thanos sand disintegration to main screen) & Leva debug modules required'
       );
       assert.ok(
         trustSrc.includes('KineticHeading') &&
@@ -981,7 +982,11 @@ async function run() {
         });
         assert.equal(firstLoadPreloader.present, true, 'Intro preloader must appear on fresh page load');
         assert.equal(firstLoadPreloader.paperColor, '#7F9D79', 'Preloader must use sage-green paper #7F9D79');
-        assert.equal(firstLoadPreloader.dissolveEngine, 'gsap-svg-turbulence', 'Preloader must use GSAP + SVG turbulence dissolve');
+        assert.ok(
+          firstLoadPreloader.dissolveEngine === 'webgl-ogl-thanos' ||
+            firstLoadPreloader.dissolveEngine === 'canvas-thanos-sand-fallback',
+          `Preloader must use OGL WebGL Thanos dissolve (or Canvas fallback), got "${firstLoadPreloader.dissolveEngine}"`
+        );
         assert.equal(firstLoadPreloader.hasFlagSvg, true, 'Preloader must render inline SVG Vietnam flag');
         assert.equal(firstLoadPreloader.hasCartoonHeroFlag, false, 'Must NOT render duplicate rectangular hero flag SVG');
         assert.equal(firstLoadPreloader.hasFlag3dStage, false, 'Must NOT mount secondary 3D WebGL flag stage');
@@ -992,7 +997,7 @@ async function run() {
           firstLoadPreloader.lushLeavesCount >= 20 && firstLoadPreloader.lushLeavesCount <= 36,
           `Corner foliage must stay small & sparse (20..36 leaves), got ${firstLoadPreloader.lushLeavesCount}`
         );
-        assert.equal(firstLoadPreloader.hasInkFilter, true, 'Preloader must mount SVG #ink-dissolve-filter');
+        assert.equal(firstLoadPreloader.hasInkFilter, false, 'Legacy SVG #ink-dissolve-filter must be removed');
         assert.ok(
           firstLoadPreloader.brandText.includes('JACK') && firstLoadPreloader.brandText.includes('DEV'),
           `Preloader must render JACK DEV sketch text, got "${firstLoadPreloader.brandText}"`
