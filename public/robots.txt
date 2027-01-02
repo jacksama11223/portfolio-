@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://jackdev-seven.vercel.app/sitemap.xml

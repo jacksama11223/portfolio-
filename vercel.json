@@ -9,6 +9,9 @@
     }
   },
   "rewrites": [
-    { "source": "/((?!api/|assets/|src/).*)", "destination": "/index.html" }
+    {
+      "source": "/((?!api/|assets/|src/|robots\\.txt|sitemap\\.xml|favicon\\.svg|og-jackdev\\.jpg|googlea631566981ca6e92\\.html).*)",
+      "destination": "/index.html"
+    }
   ]
 }
